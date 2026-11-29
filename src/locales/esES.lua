@@ -120,6 +120,7 @@ ns.locales.esES = {
     yours = "(tuyos)",
     ninja_footer = "%d ninja",
     ninja_row = "ninja loot",
+    offspec_row = "otra espec.",
     ninja_tip = "Ninja loot: ganado con Necesidad, pero no es un objeto para esta clase.",
     board = "Tablero",
     details = "Detalles",

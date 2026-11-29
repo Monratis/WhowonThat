@@ -120,6 +120,7 @@ ns.locales.itIT = {
     yours = "(tuoi)",
     ninja_footer = "%d ninja",
     ninja_row = "ninja loot",
+    offspec_row = "altra spec",
     ninja_tip = "Ninja loot: vinto con Bisogno, ma non è un oggetto per questa classe.",
     board = "Tabellone",
     details = "Dettagli",

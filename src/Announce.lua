@@ -688,6 +688,6 @@ ns.ANNOUNCE_DELAY_FALLBACK_MAX, ns.ANNOUNCE_DELAY_FALLBACK_MIN, ns.ANNOUNCE_DELA
 ns.AnnounceActive, ns.DropKey, ns.InAnyGroup, ns.IsSelfSender, ns.IsCheapItem = AnnounceActive, DropKey, InAnyGroup, IsSelfSender, IsCheapItem
 ns.ItemIDOf, ns.MAX_PENDING, ns.OnAddonMessage, ns.OnGroupChat = ItemIDOf, MAX_PENDING, OnAddonMessage, OnGroupChat
 ns.OnGroupRosterUpdate, ns.ProcessDrop, ns.RegisterComm, ns.SendVersionSoon = OnGroupRosterUpdate, ProcessDrop, RegisterComm, SendVersionSoon
-ns.StartVersionCheck = StartVersionCheck
+ns.StartVersionCheck, ns.SendComm, ns.GroupChannel = StartVersionCheck, SendComm, GroupChannel
 ns.RemindNewerVersion = RemindNewerVersion
 ns.WipeCoordination, ns.pendingDrops = WipeCoordination, pendingDrops

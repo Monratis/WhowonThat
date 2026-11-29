@@ -120,6 +120,7 @@ ns.locales.frFR = {
     yours = "(les vôtres)",
     ninja_footer = "%d ninja",
     ninja_row = "ninja loot",
+    offspec_row = "hors spé",
     ninja_tip = "Ninja loot : gagné avec Besoin, mais ce n'est pas un objet pour cette classe.",
     board = "Tableau",
     details = "Détails",

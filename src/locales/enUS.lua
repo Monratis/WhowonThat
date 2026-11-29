@@ -125,6 +125,7 @@ ns.locales.enUS = {
     yours = "(yours)",
     ninja_footer = "%d ninja",
     ninja_row = "ninja loot",
+    offspec_row = "off-spec",
     ninja_tip = "Ninja loot: won with Need, but it is not an item for this class.",
     board = "Board",
     details = "Details",

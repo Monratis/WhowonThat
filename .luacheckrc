@@ -41,6 +41,9 @@ globals = {
 
     -- Modern WoW APIs
     "C_LootHistory",
+    "C_SpecializationInfo",
+    "C_Traits",
+    "C_ClassTalents",
     "GetLootRollItemInfo",
     "GetLootRollItemLink",
     "GetLootRollTimeLeft",

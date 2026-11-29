@@ -120,6 +120,7 @@ ns.locales.zhTW = {
     yours = "（你的）",
     ninja_footer = "%d 次忍者",
     ninja_row = "忍者拾取",
+    offspec_row = "非當前專精",
     ninja_tip = "忍者拾取：用需求贏得，但這不是適合該職業的物品。",
     board = "看板",
     details = "詳細資料",
