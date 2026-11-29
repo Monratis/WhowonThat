@@ -149,4 +149,4 @@ end
 
 -- ===== shared with the other files =====
 ns.HandleSlash, ns.RunTest, ns.Welcome = HandleSlash, RunTest, Welcome
-ns.WindowIntro = WindowIntro
+ns.WindowIntro, ns.OpenPanel = WindowIntro, OpenPanel

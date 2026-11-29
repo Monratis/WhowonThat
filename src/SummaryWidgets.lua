@@ -303,6 +303,12 @@ local function ItemButtonEnter(self)
             or "auction_value"
         GameTooltip:AddLine(ns.L(label, ns.FormatMoney(price)), 1, 1, 1)
     end
+    if self.wishable then
+        if ns.Wishlist.Has(self.link) then
+            GameTooltip:AddLine(ns.Wishlist.STAR .. " " .. ns.L("wish_on"), 1, 0.82, 0)
+        end
+        GameTooltip:AddLine(ns.L("wish_hint"), 0.6, 0.6, 0.6, true)
+    end
     GameTooltip:Show()
 end
 
@@ -315,6 +321,14 @@ end
 local function ItemButtonClick(self)
     local link = self.link
     if not link then
+        return
+    end
+    if self.wishable and IsAltKeyDown and IsAltKeyDown() then
+        -- the loot book's items: Alt-click adds to or removes from the wishlist (the book redraws)
+        ns.Wishlist.Toggle(link, link:find("|H") and link or nil)
+        if self:IsMouseOver() then
+            ItemButtonEnter(self)
+        end
         return
     end
     if HandleModifiedItemClick then

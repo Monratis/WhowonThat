@@ -13,10 +13,11 @@ local LootTable, BookArt, Simple = ns.LootTable, ns.BookArt, ns.DungeonBook.Simp
 
 local BOOK_FRAME_NAME = "WhoWonThatLootBook"
 local BOOK_WIDTH, BOOK_HEIGHT = 720, 572
-local HEADER = 46                                          -- the book's own header: emblem, title, close button
+local HEADER = 58                                          -- the book's own header: emblem, title, close button
 local TOP = HEADER + 10                                    -- below the header and its rule
-local RUN_FOOT = 34                                        -- the strip under a run's list (its star and numbers)
-local EMBLEM = "Interface\\AddOns\\WhoWonThat\\icon.tga"
+local FOOT = 34                                            -- the strip under every list: the settings gear at the
+                                                           -- right, a run's star and numbers at the left
+local EMBLEM = "Interface\\AddOns\\WhoWonThat\\emblem.tga" -- the icon without its dark background
 local TITLE_FONT = "Fonts\\MORPHEUS.TTF"                  -- the game's book and journal face (Latin letters only)
 local LATIN = { enUS = true, enGB = true, deDE = true, frFR = true, esES = true, esMX = true, itIT = true,
     ptBR = true }
@@ -31,6 +32,7 @@ local FACE = 38                                            -- a boss's portrait 
 local TILE, TILE_GAP = 28, 3                               -- the item tiles of a boss's row
 local TILES = 11                                           -- tiles shown in a boss's row; more give "+N"
 local PAWN_ARROW = "Interface\\AddOns\\Pawn\\Textures\\UpgradeArrow"
+local WISH_STAR = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" -- the wishlist mark (a gold star)
 local WON_X = 440                                          -- where the "won by" column of an item row starts
 local FILTER_HEIGHT = 26                                   -- the search and filter bar of the front page
 local CHIP_HEIGHT = 22                                     -- a filter button inside its group
@@ -803,13 +805,19 @@ local function MakeBossRow()
     return b
 end
 
--- An item tile of a boss's row; Pawn's arrow in its corner when the item would be an upgrade for you.
+-- An item tile of a boss's row; Pawn's arrow in its corner when the item would be an upgrade for you, a star in
+-- the other corner when it is on your wishlist (Alt-click).
 local function MakeBossTile()
     local t = MakeTile(content, TILE)
     t.up = t:CreateTexture(nil, "OVERLAY", nil, 2)
     t.up:SetSize(12, 12)
     t.up:SetPoint("TOPLEFT", -2, 2)
     t.up:SetTexture(PAWN_ARROW)
+    t.wish = t:CreateTexture(nil, "OVERLAY", nil, 3)
+    t.wish:SetSize(13, 13)
+    t.wish:SetPoint("TOPRIGHT", 3, 3)
+    t.wish:SetTexture(WISH_STAR)
+    t.wishable = true
     return t
 end
 
@@ -846,6 +854,7 @@ local function RenderBosses(e)
                 tile.icon:SetTexture(ItemTexture(tile.link))
                 StyleItemBorder(tile, tile.link)
                 tile.up:SetShown(up ~= nil and up ~= false)
+                tile.wish:SetShown(ns.Wishlist.Has(id))
             end
         end
         local tilesLeft = INNER_WIDTH - 8 - shown * (TILE + TILE_GAP)
@@ -899,10 +908,12 @@ local function TableRow(id, s, kills, y, i)
     row:SetWidth(INNER_WIDTH)
     local link = ItemLink(id, s and s.link)
     row.link = link or ("item:" .. id)
+    row.wishable = true -- Alt-click: wishlist
     row.icon:SetTexture(ItemTexture(row.link))
     StyleItemBorder(row, row.link)
     local upgrade = BigUpgrade(link)
-    row.item:SetText(link and ((upgrade and (upgrade .. " ") or "") .. link) or ns.L("book_loading"))
+    local marks = (ns.Wishlist.Has(id) and (ns.Wishlist.STAR .. " ") or "") .. (upgrade and (upgrade .. " ") or "")
+    row.item:SetText(link and (marks .. link) or ns.L("book_loading"))
     if s and s.mine > 0 then
         row.winner:SetText(ns.L("book_you") .. (s.mine > 1 and (" x" .. s.mine) or ""))
         SetClassColor(row.winner, s.me.class)
@@ -1094,9 +1105,6 @@ Render = function(keepScroll)
     book.count:SetText("")
     book.back:SetShown(not home)
     book.emblem:SetShown(home)
-    -- only a run's page has something under its list (the star and the run's numbers)
-    book.pagePanel:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -SUMMARY_PAD,
-        view.level == "run" and RUN_FOOT or SUMMARY_PAD)
     if home then
         RenderHome(list)
         if not keepScroll then
@@ -1298,21 +1306,21 @@ local function MakeHeader(fr)
     Gradient(rule, "HORIZONTAL", r, g, b, 0.7, r, g, b, 0.05)
 
     fr.emblem = fr:CreateTexture(nil, "ARTWORK")
-    fr.emblem:SetSize(28, 28)
-    fr.emblem:SetPoint("LEFT", fr, "TOPLEFT", SUMMARY_PAD + 2, -(HEADER / 2) - 1)
+    fr.emblem:SetSize(50, 50)
+    fr.emblem:SetPoint("LEFT", fr, "TOPLEFT", SUMMARY_PAD, -(HEADER / 2) - 1)
     pcall(fr.emblem.SetTexture, fr.emblem, EMBLEM)
 
     local name = fr:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     if GetLocale and LATIN[GetLocale()] then
         pcall(name.SetFont, name, TITLE_FONT, 22, "")
     end
-    name:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD + 40, -8)
+    name:SetPoint("TOP", fr, "TOP", 0, -10) -- the name and the addon's name under it, centered over the book
     name:SetText(ns.L("book_title"))
     name:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
     name:SetShadowOffset(1, -1)
     name:SetShadowColor(0, 0, 0, 1)
     local sub = Text(fr)
-    sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 1, -1)
+    sub:SetPoint("TOP", name, "BOTTOM", 0, -2)
     sub:SetText("Who Won That")
     sub:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
 end
@@ -1342,6 +1350,61 @@ local function MakeChip(group, text, onClick)
     chip.label:SetText(text)
     chip:SetScript("OnClick", onClick)
     return chip
+end
+
+-- The game's settings window shares the book's strata: while it is open from the gear, the book steps one strata
+-- down so the settings show on top of it, and steps back up once they close. Only our own frame changes.
+local settingsHooked = false
+local function OpenSettingsOnTop()
+    local panel = _G.SettingsPanel
+    if not (ns.OpenPanel and ns.OpenPanel()) then
+        ns.Print(ns.L("book_settings_missing"))
+        return
+    end
+    if not (book and panel and panel.HookScript) then
+        return
+    end
+    book:SetFrameStrata("MEDIUM")
+    if not settingsHooked then
+        settingsHooked = true
+        panel:HookScript("OnHide", function()
+            if book then
+                book:SetFrameStrata("HIGH")
+            end
+        end)
+    end
+end
+
+-- A gear in the bottom right corner, under the lists: opens the addon's settings over the book.
+local GEAR_ATLAS, GEAR_FILE = "GM-icon-settings", "Interface\\Buttons\\UI-OptionsButton"
+local function MakeSettingsButton(fr)
+    local b = CreateFrame("Button", nil, fr)
+    b:SetSize(26, 26)
+    b:SetFrameLevel(fr:GetFrameLevel() + 10) -- above the page frames that cover the whole book, so it gets the click
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    local ok = icon.SetAtlas and pcall(icon.SetAtlas, icon, GEAR_ATLAS)
+    if not ok or (icon.GetAtlas and not icon:GetAtlas()) then
+        icon:SetTexture(GEAR_FILE)
+    end
+    icon:SetVertexColor(0.85, 0.85, 0.85)
+    b:SetScript("OnEnter", function(self)
+        icon:SetVertexColor(1, 1, 1)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:SetText(ns.L("book_settings"), 1, 1, 1)
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function()
+        icon:SetVertexColor(0.85, 0.85, 0.85)
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+    end)
+    b:SetScript("OnClick", OpenSettingsOnTop)
+    b:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -SUMMARY_PAD, (FOOT - 26) / 2)
+    return b
 end
 
 local function CreateBook()
@@ -1392,7 +1455,7 @@ local function CreateBook()
     end
     local homeScroll = Panel(fr, chrome, function(p)
         p:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -(TOP + FILTER_HEIGHT + 8))
-        p:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -SUMMARY_PAD, SUMMARY_PAD)
+        p:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -SUMMARY_PAD, FOOT)
     end)
     cards = CreateFrame("Frame", nil, homeScroll)
     cards:SetSize(INNER_WIDTH, 1)
@@ -1434,7 +1497,7 @@ local function CreateBook()
 
     local scroll = Panel(page, chrome, function(p)
         p:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -MAIN_TOP)
-        p:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -SUMMARY_PAD, SUMMARY_PAD)
+        p:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -SUMMARY_PAD, FOOT)
     end)
     fr.pagePanel = scroll:GetParent()
     content = CreateFrame("Frame", nil, scroll)
@@ -1484,7 +1547,7 @@ local function CreateBook()
     end)
 
     fr.star = MakeStarButton(fr)
-    fr.star:SetPoint("BOTTOMLEFT", SUMMARY_PAD + 2, (RUN_FOOT - 16) / 2)
+    fr.star:SetPoint("BOTTOMLEFT", SUMMARY_PAD + 2, (FOOT - 16) / 2)
     fr.count = Text(fr)
     fr.count:SetPoint("LEFT", fr.star, "RIGHT", 4, 0)
     fr.count:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
@@ -1505,6 +1568,7 @@ local function CreateBook()
         x:SetPoint("RIGHT", fr, "TOPRIGHT", -(SUMMARY_PAD - 2), -(HEADER / 2) - 1)
         x:SetScript("OnClick", Close)
     end
+    fr.gear = MakeSettingsButton(fr)
     if type(UISpecialFrames) == "table" then
         table.insert(UISpecialFrames, BOOK_FRAME_NAME) -- Esc closes it
     end

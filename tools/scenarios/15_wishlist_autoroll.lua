@@ -1,0 +1,142 @@
+-- The wishlist (alert when a wished item drops or its roll starts) and the opt-in auto roll rules (Greed or Pass
+-- after a 10 second countdown, never Need).
+local World = require("world")
+
+local CHEAP, PRICEY, PLATE, WISHED = 2001, 2002, 2003, 2004
+
+local function link(id, name)
+    return "|cff1eff00|Hitem:" .. id .. "::::::::60:::::|h[" .. (name or "Item") .. "]|h|r"
+end
+
+local ITEMS = {
+    [CHEAP] = { classID = 4, subClassID = 1, equipLoc = "INVTYPE_HAND", sellPrice = 500,
+        stats = { ITEM_MOD_INTELLECT_SHORT = 3 } },
+    [PRICEY] = { classID = 4, subClassID = 1, equipLoc = "INVTYPE_HAND", sellPrice = 90000,
+        stats = { ITEM_MOD_INTELLECT_SHORT = 9 } },
+    [PLATE] = { classID = 4, subClassID = 4, equipLoc = "INVTYPE_CHEST", sellPrice = 90000,
+        stats = { ITEM_MOD_STRENGTH_SHORT = 8 } },
+    [WISHED] = { classID = 4, subClassID = 1, equipLoc = "INVTYPE_HAND", sellPrice = 500,
+        stats = { ITEM_MOD_INTELLECT_SHORT = 3 } },
+}
+
+local function group(w, saved)
+    local me = w:addClient({ name = "Monra", class = "MAGE", items = ITEMS, savedVariables = saved })
+    local other = w:addClient({ name = "Brakk", class = "WARRIOR", items = ITEMS })
+    w:formGroup({ me, other })
+    w:advance(1)
+    return me
+end
+
+-- what the addon rolled for us, as a list of roll types
+local function rolled(c)
+    local kinds = {}
+    for _, r in ipairs(c.rolledOn) do
+        kinds[#kinds + 1] = r.kind
+    end
+    return kinds
+end
+
+local function wait(w, seconds)
+    for _ = 1, seconds do
+        w:advance(1)
+    end
+end
+
+return {
+    { "auto rolls are off until turned on: nothing is rolled for you", function(w, t)
+        local me = group(w)
+        t.eq(me.ns.db.autoGreedBelow, 0)
+        t.eq(me.ns.db.autoUnusable, "off")
+        me.startRoll(1, link(CHEAP), 60)
+        me.startRoll(2, link(PLATE), 60)
+        wait(w, 20)
+        t.eq(#me.rolledOn, 0)
+        t.eq(#me.errors, 0)
+    end },
+
+    { "a cheap item gets Greed only after the 10 second countdown, an expensive one never", function(w, t)
+        local me = group(w, { autoGreedBelow = 20 })
+        me.startRoll(1, link(CHEAP, "Cheap Gloves"), 60)
+        me.startRoll(2, link(PRICEY, "Fine Gloves"), 60)
+        wait(w, 8)
+        t.eq(#me.rolledOn, 0, "still counting down")
+        wait(w, 4)
+        t.eq(#me.rolledOn, 1)
+        t.eq(me.rolledOn[1].id, 1)
+        t.eq(me.rolledOn[1].kind, 2, "Greed")
+        t.has(World.chatText(me, 1), "Cheap Gloves")
+        wait(w, 20)
+        t.eq(#me.rolledOn, 1, "the expensive item is left to the player")
+        t.eq(#me.errors, 0)
+    end },
+
+    { "an item the class would not use: Pass when chosen", function(w, t)
+        local me = group(w, { autoUnusable = "pass" })
+        me.startRoll(1, link(PLATE, "Plate Chest"), 60)
+        wait(w, 12)
+        t.eq(rolled(me)[1], 0, "Pass")
+    end },
+
+    { "an item the class would not use: Greed when chosen, never Need", function(w, t)
+        local me = group(w, { autoUnusable = "greed" })
+        me.startRoll(1, link(PLATE, "Plate Chest"), 60)
+        wait(w, 12)
+        t.eq(rolled(me)[1], 2, "Greed")
+        for _, kind in ipairs(rolled(me)) do
+            t.ok(kind ~= 1, "never Need")
+        end
+    end },
+
+    { "a bind on pickup item never gets an auto Greed", function(w, t)
+        local me = group(w, { autoGreedBelow = 20 })
+        me.startRoll(1, link(CHEAP), 60, { bop = true })
+        wait(w, 15)
+        t.eq(#me.rolledOn, 0)
+    end },
+
+    { "a short roll leaves no time for a countdown: the player decides", function(w, t)
+        local me = group(w, { autoGreedBelow = 20 })
+        me.startRoll(1, link(CHEAP), 3)
+        wait(w, 5)
+        t.eq(#me.rolledOn, 0)
+    end },
+
+    { "a wished item: an alert with a sound, and no auto roll on it", function(w, t)
+        local me = group(w, { autoGreedBelow = 20 })
+        me.ns.Wishlist.Toggle(WISHED)
+        t.ok(me.ns.Wishlist.Has(link(WISHED)), "on the list")
+        local sounds = me.sounds or 0
+        me.startRoll(1, link(WISHED, "Wished Gloves"), 60)
+        w:advance(1)
+        t.has(World.chatText(me, 1), "Wishlist item")
+        t.ok((me.sounds or 0) > sounds, "a sound played")
+        wait(w, 15)
+        t.eq(#me.rolledOn, 0, "the wishlist keeps auto rolls away")
+        me.ns.Wishlist.Toggle(WISHED)
+        t.ok(not me.ns.Wishlist.Has(link(WISHED)), "Alt-click again takes it off")
+        t.eq(#me.errors, 0)
+    end },
+
+    { "the wishlist belongs to one character", function(w, t)
+        local me = group(w)
+        me.ns.Wishlist.Toggle(WISHED)
+        local keys = {}
+        for key in pairs(me.ns.db.wishlist) do
+            keys[#keys + 1] = key
+        end
+        t.eq(#keys, 1)
+        t.ok(keys[1]:find("^Monra%-") ~= nil, "stored under name-realm")
+        t.eq(me.ns.Wishlist.Count(), 1)
+    end },
+
+    { "the gear in the loot book opens the settings, and the book steps under them", function(w, t)
+        local me = group(w)
+        me.slash("/wwt book")
+        w:advance(1)
+        local book = me.env.WhoWonThatLootBook
+        t.ok(book and book.gear, "the book has a gear button")
+        book.gear:GetScript("OnClick")(book.gear)
+        t.ok(me.openedCategory ~= nil, "the addon's settings opened")
+        t.eq(#me.errors, 0)
+    end },
+}

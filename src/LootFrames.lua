@@ -142,6 +142,10 @@ local function ButtonEnter(self)
     if self.why then
         GameTooltip:AddLine(self.why, 1, 0.35, 0.3, true)
     end
+    local auto = self.entry and self.entry.auto
+    if auto and auto.type == self.def.type then
+        GameTooltip:AddLine(L("auto_tip", math.max(0, math.ceil(auto.at - GetTime())), auto.why), 1, 0.82, 0, true)
+    end
     GameTooltip:Show()
 end
 
@@ -149,6 +153,13 @@ local function ButtonClick(self)
     local e = self.entry
     if not e or not self.usable or not RollOnLoot then
         return
+    end
+    if e.auto then
+        -- your own pick stops the auto roll (also while the game asks to confirm a bind on pickup pick)
+        e.auto = nil
+        for _, b in ipairs(e.row.buttons) do
+            b.count:Hide()
+        end
     end
     if not pcall(RollOnLoot, e.id, self.def.type) then
         return
@@ -159,8 +170,9 @@ local function ButtonClick(self)
     Chosen(e, self.def.type)
 end
 
--- you picked (or confirmed a bind on pickup pick): the row shows your choice for a moment, then leaves
-function Chosen(e, rollType)
+-- you picked (or confirmed a bind on pickup pick, or an auto rule rolled): the row shows the choice for a moment,
+-- then leaves
+function Chosen(e, rollType, auto)
     if e.chosenAt then
         return
     end
@@ -175,7 +187,7 @@ function Chosen(e, rollType)
     for _, b in ipairs(row.buttons) do
         b:Hide()
     end
-    row.chosen:SetText(def and (MUTED .. Label(def) .. "|r") or "")
+    row.chosen:SetText(def and (MUTED .. Label(def) .. (auto and (" " .. L("auto_tag")) or "") .. "|r") or "")
     row.chosen:Show()
 end
 
@@ -215,6 +227,12 @@ local function MakeRow()
         b:SetScript("OnEnter", ButtonEnter)
         b:SetScript("OnLeave", ns.ItemButtonLeave)
         b:SetScript("OnClick", ButtonClick)
+        -- seconds left until an auto roll picks this button
+        b.count = b:CreateFontString(nil, "OVERLAY")
+        Theme.SetFont(b.count, 18, true)
+        b.count:SetPoint("CENTER", 0, 0)
+        b.count:SetTextColor(1, 0.82, 0)
+        b.count:Hide()
         row.buttons[i] = b
     end
     row.name = row:CreateFontString(nil, "OVERLAY")
@@ -250,7 +268,8 @@ local function Fill(e)
     TrySetFile(row.slot.icon, info[1] or ns.ItemTexture(e.link))
     StyleItemBorder(row.slot, e.link)
     local count = PlainNumber(info[3]) and info[3] > 1 and (" x" .. info[3]) or ""
-    row.name:SetText(ItemLabel(e.link) .. count)
+    local wish = ns.Wishlist.Marker(e.link)
+    row.name:SetText((wish and (wish .. " ") or "") .. ItemLabel(e.link) .. count)
     local worth = look.band >= 1 and "|cffd9b56a" or MUTED -- gold from 20 gold up, as in the roll window
     local upgrade = UpgradeMarker(e.link)
     if look.price then
@@ -269,6 +288,7 @@ local function Fill(e)
         local reason = def.reason and info[def.reason]
         local why = not usable and PlainNumber(reason) and _G["LOOT_ROLL_INELIGIBLE_REASON" .. reason] or nil
         b.entry, b.usable, b.why = e, usable, type(why) == "string" and why or nil
+        b.count:Hide()
         b:SetShown(not e.chosenAt and (usable or def.type ~= 3)) -- no Disenchant button when nobody can
         b:SetAlpha(usable and 1 or 0.3)
         local normal = b.GetNormalTexture and b:GetNormalTexture()
@@ -375,6 +395,73 @@ function Remove(id)
     end
 end
 
+-- ===== auto rolls (AutoRoll.lua decides; the rules are off unless the player turned them on) =====
+local AUTO_RETRY_FOR = 5 -- seconds an item without a decision is asked again (its value may still be loading)
+
+-- Starts the countdown when a rule picks a roll for the item. Too little time left: the player decides.
+local function TryAuto(e, now)
+    if e.auto or e.chosenAt or not ns.AutoRoll.Active() then
+        return
+    end
+    local rollType, why = ns.AutoRoll.Decide(e.link, RollInfo(e.id))
+    if not rollType then
+        return
+    end
+    local left = TimeLeft(e.id) or e.duration
+    local delay = math.min(ns.AutoRoll.DELAY, left - 2)
+    if delay >= 2 then
+        e.auto = { type = rollType, why = why, at = now + delay }
+    end
+end
+
+local function ButtonOf(e, rollType)
+    for _, b in ipairs(e.row.buttons) do
+        if b.def.type == rollType then
+            return b
+        end
+    end
+    return nil
+end
+
+-- The countdown ran out: asked once more (the item may be on the wishlist by now), then rolled.
+local function FireAuto(e)
+    local auto = e.auto
+    local b = ButtonOf(e, auto.type)
+    if b then
+        b.count:Hide()
+    end
+    local rollType = ns.AutoRoll.Decide(e.link, RollInfo(e.id))
+    e.auto = nil
+    if rollType ~= auto.type or not RollOnLoot or not pcall(RollOnLoot, e.id, auto.type) then
+        return
+    end
+    Chosen(e, auto.type, true)
+    ns.Print(L("auto_rolled", Label(b and b.def or BUTTONS[1]), e.link, auto.why))
+end
+
+local function AutoTick(e, now)
+    if e.chosenAt then
+        return
+    end
+    if not e.auto then
+        if now - e.addedAt < AUTO_RETRY_FOR and now >= (e.nextTry or 0) then
+            e.nextTry = now + 1
+            TryAuto(e, now)
+        end
+        return
+    end
+    local left = e.auto.at - now
+    if left <= 0 then
+        FireAuto(e)
+        return
+    end
+    local b = ButtonOf(e, e.auto.type)
+    if b then
+        b.count:SetText(math.ceil(left))
+        b.count:Show()
+    end
+end
+
 -- countdown bars; a row leaves once its roll is over or shortly after you chose
 local function PromptTick()
     local now = GetTime()
@@ -384,6 +471,7 @@ local function PromptTick()
         if (e.chosenAt and now - e.chosenAt >= CHOSEN_HOLD) or (left and left <= 0) then
             Remove(e.id)
         elseif left then
+            AutoTick(e, now)
             local frac = math.max(0, math.min(1, left / e.duration))
             local w = e.row.barBg:GetWidth() or 0
             e.row.bar:SetWidth(math.max(1, w * frac))
@@ -426,12 +514,13 @@ local function Add(id)
     if not ok or not UsableName(link) or #entries >= MAX_ROWS then
         return
     end
-    local e = { id = id, link = link, duration = durations[id] or TimeLeft(id) or 60 }
+    local e = { id = id, link = link, duration = durations[id] or TimeLeft(id) or 60, addedAt = GetTime() }
     e.duration = math.max(1, e.duration)
     e.row = TakeRow()
     entries[#entries + 1] = e
     Fill(e)
     Layout()
+    TryAuto(e, e.addedAt)
 end
 
 local function EntryOf(id)
@@ -772,6 +861,12 @@ if events then
         elseif event == "START_LOOT_ROLL" then
             if PlainNumber(a1) and PlainNumber(a2) and a2 > 0 then
                 durations[a1] = a2 > 1000 and a2 / 1000 or a2
+            end
+            if PlainNumber(a1) and GetLootRollItemLink then
+                local ok, link = pcall(GetLootRollItemLink, a1)
+                if ok then
+                    ns.SummaryCall(ns.Wishlist.Seen, link) -- a wished item: alert once
+                end
             end
             Add(a1)
         elseif event == "CANCEL_LOOT_ROLL" then

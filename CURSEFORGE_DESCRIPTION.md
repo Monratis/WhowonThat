@@ -38,6 +38,10 @@ After the last boss a small button shows up with what you and the others got. Cl
 
 **Loot book** (`/wwt book`): a dungeon journal for your own runs. Every dungeon as a picture card (search by dungeon, boss or item, filter by played / favorites / upgrades); every boss with its portrait and what it can drop - hover for the tooltip - who of your groups won it and how often it dropped; with Pawn, the items that would be a 20%+ upgrade for you are marked. Plus your runs of each dungeon - when, how long, with whom - and inside a run who won what, boss by boss. The last 5 runs per dungeon are kept, runs where you won an epic stay for good as starred favorites (click the star to change it). A `/reload` mid-dungeon no longer starts the run from zero.
 
+**Wishlist:** Alt-click an item in the loot book to wish for it. When it drops or its roll starts you get a message on screen, in chat and a sound. A gear in the book's corner opens the settings.
+
+**Optional auto rolls** (off until you turn them on): Greed on items below a value you choose, Greed or Pass on items your class would not use. Never Need, and a 10 second countdown on the button lets you pick yourself first.
+
 ## Also
 
 - Item prices from Auctionator, TradeSkillMaster, Booty Bay Broker, AuctionDB, Naowh Forever or Forever Ledger, if you have one. Cheap stuff under a limit you set is skipped.
