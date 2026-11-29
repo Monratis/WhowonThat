@@ -137,6 +137,8 @@ ns.locales.esES = {
 
     -- roll window
     hdr_window = "Ventana de tiradas",
+    hdr_general = "General",
+    hdr_buttons = "Botones de tirada",
     window_opt = "Mostrar la ventana de tiradas",
     window_opt_tip = "Una pequeña ventana que muestra cada tirada de botín en directo: quién eligió Necesidad, Codicia o Pasar, los números girando uno tras otro (el mejor al final) y el ganador. Entre tiradas muestra lo que ha ganado cada miembro del grupo. Se abre en mazmorras y bandas y cada vez que empieza una tirada. Arrástrala para moverla, tira de la esquina para ensancharla, Ctrl + rueda del ratón para escalarla.",
     rw_no_loot = "Aún no hay botín: las tiradas aparecerán aquí.",
@@ -177,6 +179,8 @@ ns.locales.esES = {
     chat_greed = "Codicia",
     rb_opt = "Tirar con los botones de la ventana de tiradas",
     rb_opt_tip = "Necesidad, Codicia y Pasar para cada objeto por el que puedes tirar, junto a la ventana de tiradas, en lugar de los marcos de tirada del juego. Desactivado: los marcos del juego como antes. Desactivarlo surte efecto tras un /reload.",
+    letters_opt = "Letras N / G en lugar de los iconos de Necesidad / Codicia",
+    letters_opt_tip = "Muestra Necesidad como una N naranja y Codicia como una G azul en lugar del dado y la moneda: en los botones de tirada, en la ventana de tiradas y en el resumen del botín. Pasar conserva su icono. Se aplica desde la siguiente tirada.",
     rb_reload = "Los marcos de tirada del juego vuelven tras un /reload.",
     toast_opt = "Aviso de botín propio",
     toast_opt_tip = "Cuando ganas una tirada, el addon muestra su propio aviso con el aspecto de la rareza del objeto en cuanto caen los números, en lugar de la alerta del juego.",

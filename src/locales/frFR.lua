@@ -137,6 +137,8 @@ ns.locales.frFR = {
 
     -- roll window
     hdr_window = "Fenêtre des jets",
+    hdr_general = "Général",
+    hdr_buttons = "Boutons de jet",
     window_opt = "Afficher la fenêtre des jets",
     window_opt_tip = "Une petite fenêtre qui montre chaque jet de butin en direct : qui a choisi Besoin, Cupidité ou Passer, les nombres qui défilent l'un après l'autre (le meilleur en dernier) et le gagnant. Entre les jets, elle montre ce que chacun de votre groupe a gagné. Elle s'ouvre en donjon et en raid et à chaque jet. Faites-la glisser pour la déplacer, tirez son coin pour l'élargir, Ctrl + molette pour la mettre à l'échelle.",
     rw_no_loot = "Pas encore de butin - les jets apparaîtront ici.",
@@ -177,6 +179,8 @@ ns.locales.frFR = {
     chat_greed = "Cupidité",
     rb_opt = "Lancer avec les boutons de la fenêtre des jets",
     rb_opt_tip = "Besoin, Cupidité et Passer pour chaque objet sur lequel vous pouvez lancer, directement à la fenêtre des jets, à la place des cadres de jet du jeu. Désactivé : les cadres du jeu comme avant. La désactivation prend effet après un /reload.",
+    letters_opt = "Lettres N / G au lieu des icônes Besoin / Cupidité",
+    letters_opt_tip = "Affiche Besoin par un N orange et Cupidité par un G bleu au lieu du dé et de la pièce : sur les boutons de jet, dans la fenêtre des jets et dans le résumé du butin. Passer garde son icône. Prend effet au prochain jet.",
     rb_reload = "Les cadres de jet du jeu reviennent après un /reload.",
     toast_opt = "Notification de butin propre",
     toast_opt_tip = "Quand vous gagnez un jet, l'addon affiche sa propre notification aux couleurs de la rareté de l'objet une fois les nombres tombés, à la place de l'alerte du jeu.",

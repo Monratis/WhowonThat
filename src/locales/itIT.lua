@@ -137,6 +137,8 @@ ns.locales.itIT = {
 
     -- roll window
     hdr_window = "Finestra dei tiri",
+    hdr_general = "Generale",
+    hdr_buttons = "Pulsanti di tiro",
     window_opt = "Mostra la finestra dei tiri",
     window_opt_tip = "Una piccola finestra che mostra ogni tiro sul bottino in diretta: chi ha scelto Necessità, Avidità o Passa, i numeri che girano uno dopo l'altro (il migliore per ultimo) e il vincitore. Tra un tiro e l'altro mostra cosa ha vinto ognuno nel gruppo. Si apre nelle spedizioni e nelle incursioni e a ogni tiro. Trascinala per spostarla, tira l'angolo per allargarla, Ctrl + rotellina per ridimensionarla.",
     rw_no_loot = "Ancora nessun bottino: i tiri appariranno qui.",
@@ -177,6 +179,8 @@ ns.locales.itIT = {
     chat_greed = "Avidità",
     rb_opt = "Tira con i pulsanti della finestra dei tiri",
     rb_opt_tip = "Necessità, Avidità e Passa per ogni oggetto su cui puoi tirare, direttamente alla finestra dei tiri, al posto dei riquadri di tiro del gioco. Disattivato: i riquadri del gioco come prima. La disattivazione ha effetto dopo un /reload.",
+    letters_opt = "Lettere N / G al posto delle icone Necessità / Avidità",
+    letters_opt_tip = "Mostra Necessità come una N arancione e Avidità come una G blu al posto del dado e della moneta: sui pulsanti di tiro, nella finestra dei tiri e nel riepilogo del bottino. Passa mantiene la sua icona. Vale dal tiro successivo.",
     rb_reload = "I riquadri di tiro del gioco tornano dopo un /reload.",
     toast_opt = "Avviso di bottino proprio",
     toast_opt_tip = "Quando vinci un tiro, l'addon mostra il proprio avviso con l'aspetto della rarità dell'oggetto non appena i numeri sono caduti, al posto dell'avviso del gioco.",

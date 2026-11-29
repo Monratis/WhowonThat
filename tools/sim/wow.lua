@@ -528,13 +528,18 @@ function Wow.new(opts)
             return c
         end,
         RegisterAddOnCategory = function() end,
+        RegisterVerticalLayoutSubcategory = function(parent, name)
+            local c = { name = name, parent = parent, GetID = function() return 3 end }
+            client.settings.subcategories[#client.settings.subcategories + 1] = c
+            return c
+        end,
         RegisterCanvasLayoutSubcategory = function(parent, frame, name)
             local c = { name = name, parent = parent, frame = frame, GetID = function() return 2 end }
             client.settings.subcategories[#client.settings.subcategories + 1] = c
             return c
         end,
-        RegisterAddOnSetting = function(_, id, key, tbl, _, label, default)
-            local s = { id = id, key = key, tbl = tbl, label = label, default = default,
+        RegisterAddOnSetting = function(category, id, key, tbl, _, label, default)
+            local s = { category = category, id = id, key = key, tbl = tbl, label = label, default = default,
                 SetValueChangedCallback = function(self, fn) self.onChange = fn end }
             client.settings.settings[#client.settings.settings + 1] = s
             return s

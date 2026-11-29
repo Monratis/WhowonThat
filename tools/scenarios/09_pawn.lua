@@ -40,9 +40,14 @@ local function Texts(frame, out)
     return out
 end
 
+-- the Integrations page: the one sub-page drawn by the addon itself (a frame), not a list of settings
 local function Page(c)
-    local sub = c.settings.subcategories[1]
-    return sub and sub.frame, sub
+    for _, sub in ipairs(c.settings.subcategories) do
+        if sub.frame then
+            return sub.frame, sub
+        end
+    end
+    return nil
 end
 
 return {

@@ -299,6 +299,10 @@ local function MakeRollRow()
     row.choice:SetSize(16, 16)
     row.choice:SetPoint("RIGHT", -48, 0)
     row.choicePop = MakePop(row.choice, 1.8, 0.3)
+    -- N / G in place of the dice and the coin (the "letters" setting)
+    row.letter = Text(row, 15, true)
+    row.letter:SetPoint("CENTER", row.choice, "CENTER", 0, 0)
+    row.letterPop = MakePop(row.letter, 1.8, 0.3)
     row.tag = Text(row, 9, true)
     row.tag:SetPoint("RIGHT", row.choice, "LEFT", -1, 0)
     row.box = CreateFrame("Frame", nil, row)
@@ -1194,15 +1198,20 @@ local function PaintRollRow(row, p, d, leader, index)
         row.ninja:ClearAllPoints()
         row.ninja:SetPoint("LEFT", row.name, "LEFT", math.min(row.name:GetStringWidth() or 0, nameW) + 4, 0)
     end
-    if st then
+    local letter = st and ns.KindLetter(st.kind)
+    if letter then
+        local c = KIND_RGB[st.kind]
+        row.letter:SetText(letter)
+        row.letter:SetTextColor(c[1], c[2], c[3])
+    elseif st then
         TrySetFile(row.choice, KIND_TEXTURE[st.kind])
-        row.choice:Show()
-        if row.shownSt ~= st then
-            row.shownSt = st
-            Play(row.choicePop)
-        end
-    else
-        row.choice:Hide()
+    end
+    row.letter:SetShown(letter ~= nil)
+    row.choice:SetShown(st ~= nil and letter == nil)
+    if st and row.shownSt ~= st then
+        row.shownSt = st
+        Play(letter and row.letterPop or row.choicePop)
+    elseif not st then
         row.shownSt = nil
     end
     local tagColor = st and KIND_RGB[st.kind]

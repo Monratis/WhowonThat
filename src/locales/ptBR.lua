@@ -137,6 +137,8 @@ ns.locales.ptBR = {
 
     -- roll window
     hdr_window = "Janela de rolagens",
+    hdr_general = "Geral",
+    hdr_buttons = "Botões de rolagem",
     window_opt = "Mostrar a janela de rolagens",
     window_opt_tip = "Uma pequena janela que mostra cada rolagem de saque ao vivo: quem escolheu Necessidade, Ganância ou Passar, os números girando um após o outro (o melhor por último) e o vencedor. Entre as rolagens mostra o que cada um do grupo ganhou. Abre em masmorras e raides e sempre que uma rolagem começa. Arraste para mover, puxe o canto para alargar, Ctrl + roda do mouse para mudar a escala.",
     rw_no_loot = "Nenhum saque ainda - as rolagens aparecerão aqui.",
@@ -177,6 +179,8 @@ ns.locales.ptBR = {
     chat_greed = "Ganância",
     rb_opt = "Rolar com os botões da janela de rolagens",
     rb_opt_tip = "Necessidade, Ganância e Passar para cada item em que você pode rolar, direto na janela de rolagens, no lugar dos quadros de rolagem do jogo. Desligado: os quadros do jogo como antes. Desligar vale depois de um /reload.",
+    letters_opt = "Letras N / G em vez dos ícones de Necessidade / Ganância",
+    letters_opt_tip = "Mostra Necessidade como um N laranja e Ganância como um G azul em vez do dado e da moeda: nos botões de rolagem, na janela de rolagens e no resumo do saque. Passar mantém seu ícone. Vale a partir da próxima rolagem.",
     rb_reload = "Os quadros de rolagem do jogo voltam depois de um /reload.",
     toast_opt = "Aviso de saque próprio",
     toast_opt_tip = "Quando você ganha uma rolagem, o addon mostra o próprio aviso no visual da raridade do item assim que os números caem, no lugar do alerta do jogo.",

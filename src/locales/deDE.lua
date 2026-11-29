@@ -137,6 +137,8 @@ ns.locales.deDE = {
 
     -- roll window
     hdr_window = "Würfelfenster",
+    hdr_general = "Allgemein",
+    hdr_buttons = "Würfelknöpfe",
     window_opt = "Würfelfenster anzeigen",
     window_opt_tip = "Ein kleines Fenster, das jeden Beutewurf live zeigt: wer Bedarf, Gier oder Passen gewählt hat, die Zahlen, die nacheinander einrollen (die beste zuletzt), und den Gewinner. Zwischen den Würfen zeigt es, was jeder in deiner Gruppe gewonnen hat. Es öffnet sich in Dungeons und Schlachtzügen und bei jedem Wurf. Ziehen zum Verschieben, an der Ecke ziehen für mehr Breite, Strg + Mausrad zum Skalieren.",
     rw_no_loot = "Noch keine Beute - Würfe erscheinen hier.",
@@ -177,6 +179,8 @@ ns.locales.deDE = {
     chat_greed = "Gier",
     rb_opt = "Mit den Knöpfen des Würfelfensters würfeln",
     rb_opt_tip = "Bedarf, Gier und Passen für jeden Gegenstand, auf den du würfeln kannst, direkt am Würfelfenster statt der Würfelfenster des Spiels. Aus: die Würfelfenster des Spiels wie bisher. Das Ausschalten wirkt nach einem /reload.",
+    letters_opt = "Buchstaben N / G statt Bedarf-/Gier-Symbolen",
+    letters_opt_tip = "Zeigt Bedarf als orangefarbenes N und Gier als blaues G statt Würfel und Münze: auf den Würfelknöpfen, im Würfelfenster und in der Beuteübersicht. Passen behält sein Symbol. Gilt ab dem nächsten Wurf.",
     rb_reload = "Die Würfelfenster des Spiels kommen nach einem /reload zurück.",
     toast_opt = "Eigene Beutemeldung",
     toast_opt_tip = "Gewinnst du einen Wurf, zeigt das Addon seine eigene Meldung im Seltenheitslook des Gegenstands, sobald die Zahlen gefallen sind, statt der Meldung des Spiels.",
