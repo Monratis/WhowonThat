@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.16.1
+
+- Fixed: the end-of-dungeon pop-up button could show an empty square instead of the dungeon's picture. It now uses the loot book's dungeon picture, and the item you won (or the loot bag) always shows underneath when the game has no picture.
+- Fixed: auto rolls now always leave Pawn upgrades to you, even with Pawn's upgrade arrows hidden in the settings, and while Pawn has not finished checking an item.
+
 ## 4.16.0
 
 - New: a wishlist. Alt-click an item in the loot book to put it on your wishlist (a gold star marks it). When a wished item drops or its roll starts, you get a message in the middle of the screen, a line in chat and a sound, and the roll buttons and the roll window show the star.

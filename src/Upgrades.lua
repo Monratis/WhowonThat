@@ -75,11 +75,10 @@ end
 
 -- Pawn's answer for an item ({ pct, scale } or { ilvl }), or nil when it is no upgrade for you (or Pawn is not
 -- there, or the option is off).
-local function Answer(link)
-    if type(link) ~= "string" or (issecretvalue and issecretvalue(link)) then
-        return nil
-    end
-    if not (ns.db and ns.db.showUpgrades) or not PawnReady() then
+-- Pawn's answer whatever the display option says: an answer table, false (no upgrade) or nil (no Pawn, or it
+-- cannot tell yet). Kept until your gear changes.
+local function RawAnswer(link)
+    if type(link) ~= "string" or (issecretvalue and issecretvalue(link)) or not PawnReady() then
         return nil
     end
     local answer = answers[link]
@@ -89,7 +88,23 @@ local function Answer(link)
             answers[link] = answer
         end
     end
-    return answer or nil
+    return answer
+end
+
+local function Answer(link)
+    if not (ns.db and ns.db.showUpgrades) then
+        return nil
+    end
+    return RawAnswer(link) or nil
+end
+
+-- For auto rolls: true when the item may be an upgrade for you. With Pawn, only its firm "no" counts as no (an item
+-- still loading is treated as a possible upgrade); without Pawn there is nothing to protect.
+local function MaybeUpgrade(link)
+    if not PawnReady() then
+        return false
+    end
+    return RawAnswer(link) ~= false
 end
 
 -- True when Pawn already answered for this item, so asking again costs nothing.
@@ -131,3 +146,4 @@ end)
 -- ===== shared with the other files =====
 ns.PawnReady, ns.UpgradeMarker, ns.UpgradeGain, ns.UpgradeAnswered = PawnReady, UpgradeMarker, UpgradeGain,
     UpgradeAnswered
+ns.MaybeUpgrade = MaybeUpgrade

@@ -27,7 +27,7 @@ local function Decide(link, info)
     if not (db and UsableName(link) and type(info) == "table") then
         return nil
     end
-    if ns.Wishlist.Has(link) or ns.UpgradeMarker(link) then
+    if ns.Wishlist.Has(link) or ns.MaybeUpgrade(link) then
         return nil
     end
     local canGreed = info[7] == true and info[5] ~= true

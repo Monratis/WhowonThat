@@ -89,14 +89,18 @@ local function BuildSummaryButton()
     Gradient(sheen, "VERTICAL", ar, ag, ab, 0, ar, ag, ab, themed and 0.08 or 0.14)
 
     -- icon tile with a gold ring (a 1 pixel edge under a flat UI); a soft glow behind it pulses
-    local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(34, 34)
-    icon:SetPoint("LEFT", 14, 0)
-    if not TrySetFile(icon, BAG_ICON) then
-        icon:SetColorTexture(0.3, 0.22, 0.08, 1)
+    -- Two layers: the dungeon picture on top of an item or bag icon. A file the client lacks draws nothing (and a
+    -- file ID cannot be checked beforehand), so the tile below always shows through instead of an empty square.
+    local under = b:CreateTexture(nil, "ARTWORK", nil, 0)
+    under:SetSize(34, 34)
+    under:SetPoint("LEFT", 14, 0)
+    if not TrySetFile(under, BAG_ICON) then
+        under:SetColorTexture(0.3, 0.22, 0.08, 1)
     else
-        icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        under:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     end
+    local icon = b:CreateTexture(nil, "ARTWORK", nil, 1)
+    icon:SetAllPoints(under)
     local ring = b:CreateTexture(nil, "OVERLAY")
     if themed then
         ring:Hide()
@@ -135,7 +139,7 @@ local function BuildSummaryButton()
     b.text:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 1)
     b.text:SetJustifyH("LEFT")
     b.text:SetText(ns.L("loot_summary"))
-    b.icon = icon
+    b.icon, b.iconUnder = icon, under
     if themed then
         b.text:SetTextColor(ar, ag, ab)
     else
@@ -313,20 +317,21 @@ local function SetButtonInfo(b, run, count)
         hint = ns.Count("items", count) .. SUMMARY_DOT .. ns.Count("players", run.rosterCount)
     end
     b.hint:SetText(hint)
-    -- the dungeon's own icon (only a file the game really has: an empty tile otherwise), else the loot book's
-    -- picture of the dungeon, else the item you won, else the loot bag
+    -- below: the item you won, else the loot bag; on top: the loot book's picture of the dungeon (its files are
+    -- checked to exist), else the dungeon's own icon, else nothing
+    if not (icon and TrySetFile(b.iconUnder, icon)) then
+        TrySetFile(b.iconUnder, BAG_ICON)
+    end
+    b.iconUnder:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    if ns.BookArt.SetDungeonArt(b.icon, run.name, ns.LootTable.KeyOfRun(run), 1) then
+        return
+    end
     if dungeon and ns.BookArt.Exists(dungeon.file) and TrySetFile(b.icon, dungeon.file) then
         local c = dungeon.coords
         b.icon:SetTexCoord(c and c[1] or 0, c and c[2] or 1, c and c[3] or 0, c and c[4] or 1)
         return
     end
-    if ns.BookArt.SetDungeonArt(b.icon, run.name, ns.LootTable.KeyOfRun(run), 1) then
-        return
-    end
-    if not (icon and TrySetFile(b.icon, icon)) then
-        TrySetFile(b.icon, BAG_ICON)
-    end
-    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.icon:SetTexture(nil)
 end
 
 ns.ShowSummaryButton = function(run)
@@ -383,8 +388,9 @@ local function ShowPlacementPreview()
     b.placing, b.run, b.leaders = true, nil, nil
     b.text:SetText(ns.L("loot_summary"))
     b.hint:SetText(ns.L("btn_placing_hint"))
-    TrySetFile(b.icon, BAG_ICON)
-    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    TrySetFile(b.iconUnder, BAG_ICON)
+    b.iconUnder:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.icon:SetTexture(nil)
     b:Show()
     b:Raise()
     b.pulse:Play()
