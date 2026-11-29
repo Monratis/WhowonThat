@@ -619,6 +619,9 @@ function Wow.new(opts)
             local f = line:match("^(%S+%.lua)%s*$")
             if f then files[#files + 1] = f end
         end
+        for k, v in pairs(opts.toc or {}) do -- a scenario can pretend to run another version
+            client.toc[k] = v
+        end
         for _, f in ipairs(files) do
             local chunk, err = loadfile(root .. "/" .. f, "t", env)
             if not chunk then error(err) end

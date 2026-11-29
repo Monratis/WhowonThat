@@ -233,6 +233,29 @@ local function StartVersionCheck()
     end)
 end
 
+-- Reminds about a newer version heard of in an earlier session (in a group or the guild), on every login until
+-- the addon is updated. Once our own version has caught up, the remembered one is forgotten.
+local function RemindNewerVersion()
+    local known = ParseVersion(ns.db and ns.db.newestVersion)
+    if not known or not myVersion or CompareVersions(myVersion, known) >= 0 then
+        if ns.db then
+            ns.db.newestVersion = nil
+        end
+        return
+    end
+    local function Remind()
+        if not newerNoticed then
+            newerNoticed = true
+            Print(ns.L("newer_version", table.concat(known, "."), table.concat(myVersion, ".")))
+        end
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(6, Remind) -- after the login chat spam and the first-run hints
+    else
+        Remind()
+    end
+end
+
 local function OnVersion(v, channel)
     local theirs = ParseVersion(v)
     if not theirs or not myVersion then
@@ -240,6 +263,10 @@ local function OnVersion(v, channel)
     end
     local cmp = CompareVersions(myVersion, theirs)
     if cmp < 0 then
+        local known = ParseVersion(ns.db and ns.db.newestVersion)
+        if ns.db and (not known or CompareVersions(known, theirs) < 0) then
+            ns.db.newestVersion = table.concat(theirs, ".") -- remembered, so later logins remind us too
+        end
         if not newerNoticed then
             newerNoticed = true
             Print(ns.L("newer_version", table.concat(theirs, "."), table.concat(myVersion, ".")))
@@ -662,4 +689,5 @@ ns.AnnounceActive, ns.DropKey, ns.InAnyGroup, ns.IsSelfSender, ns.IsCheapItem = 
 ns.ItemIDOf, ns.MAX_PENDING, ns.OnAddonMessage, ns.OnGroupChat = ItemIDOf, MAX_PENDING, OnAddonMessage, OnGroupChat
 ns.OnGroupRosterUpdate, ns.ProcessDrop, ns.RegisterComm, ns.SendVersionSoon = OnGroupRosterUpdate, ProcessDrop, RegisterComm, SendVersionSoon
 ns.StartVersionCheck = StartVersionCheck
+ns.RemindNewerVersion = RemindNewerVersion
 ns.WipeCoordination, ns.pendingDrops = WipeCoordination, pendingDrops

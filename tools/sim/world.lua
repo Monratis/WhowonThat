@@ -37,7 +37,7 @@ function World.new(opts)
 end
 
 -- ===== clients =====
--- spec: name, class, realm, savedVariables, noLootHistory, globals, ...
+-- spec: name, class, realm, savedVariables, noLootHistory, globals, toc (overrides of .toc fields), ...
 function World:addClient(spec)
     spec.root = self.root
     -- the one-time welcome sample would mix into every transcript; scenarios opt in with hintSeen = false

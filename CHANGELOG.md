@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.13.1
+
+- The "newer version available" notice is remembered: once the addon hears of a newer version from your group or guild, it reminds you in chat at every login until you update.
+
 ## 4.13.0
 
 - New: the loot book (`/wwt book`), a dungeon journal for your own runs. The front page shows every dungeon as a picture card in level order, also the ones you have not played yet.

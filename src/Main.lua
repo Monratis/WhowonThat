@@ -65,6 +65,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         end
         ns.RegisterMovers() -- after every addon has loaded, so the UI addons' mover screens exist
         SummaryCall(ns.MinimapButton.Apply)
+        ns.RemindNewerVersion() -- a newer version heard of in an earlier session
         if ns.commReady then
             ns.StartVersionCheck() -- tells the guild which version we run, so an outdated copy can notice
         end

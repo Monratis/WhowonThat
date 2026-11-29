@@ -155,4 +155,25 @@ return {
         local n = select(2, text:gsub("A newer version", ""))
         t.eq(n, 1, "notice printed once")
     end },
+
+    { "version notice: a newer version heard of is remembered for later logins", function(w, t)
+        local a = w:addClient({ name = "Monra", class = "MAGE" })
+        local b = w:addClient({ name = "Brakk", class = "WARRIOR" })
+        w:formGroup({ a, b })
+        a.fire("CHAT_MSG_ADDON", "WWT", "V:9.9.9", "PARTY", "Brakk-Testrealm")
+        local saved = a.reload()
+        t.eq(saved.newestVersion, "9.9.9")
+        -- next session, alone: the reminder comes without anyone to hear it from
+        local a2 = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved })
+        w:advance(10)
+        local text = World.chatText(a2, 1)
+        t.has(text, "A newer version (9.9.9)")
+        t.eq(select(2, text:gsub("A newer version", "")), 1, "reminder printed once")
+        -- after updating, the remembered version is forgotten and nothing is printed
+        local saved2 = a2.reload()
+        local a3 = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved2, toc = { Version = "9.9.9" } })
+        w:advance(10)
+        t.lacks(World.chatText(a3, 1), "A newer version")
+        t.eq(saved2.newestVersion, nil)
+    end },
 }
