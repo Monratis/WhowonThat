@@ -69,9 +69,9 @@ return {
         local rfc = { name = "Ragefire Chasm", id = 389, type = "party", mapID = 213, journalID = 226,
             encounters = { { id = 430, name = "Oggleflint" } } }
         local me = setup(w, nil, rfc)
-        w:encounter(433, "Bazzalan")
-        w:drop(433, item(12640, "Lionheart Helm")):roll("Monra", "need", 90):finish("Monra")
         kill(w, me, 430, "Oggleflint")
+        w:encounter(430, "Oggleflint")
+        w:drop(430, item(12640, "Lionheart Helm")):roll("Monra", "need", 90):finish("Monra")
         kill(w, me, 431, "Taragaman the Hungerer")
         kill(w, me, 432, "Jergosh the Invoker")
         w:advance(40)

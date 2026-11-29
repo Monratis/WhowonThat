@@ -44,11 +44,11 @@ local LAST_BOSSES = {
 }
 
 -- Dungeons with no single last boss: over when every boss of the set is down.
--- { instance name, { boss name, fight ID, ... }, ... }
+-- { instance name, { boss name, fight ID, ... }, ... }; order = its place among LAST_BOSSES (by level).
 local BOSS_SETS = {
-    { "ragefire chasm", { "oggleflint", 430, 2732 }, { "taragaman the hungerer", 431, 2733 },
+    { "ragefire chasm", order = 0.5, { "oggleflint", 430, 2732 }, { "taragaman the hungerer", 431, 2733 },
         { "jergosh the invoker", 432, 2734 }, { "bazzalan", 433, 2735 } },
-    { "stockade", { "targorr the dread", 2756 }, { "kam deepfury", 2757 }, { "hamhock", 2758 },
+    { "stockade", order = 3.5, { "targorr the dread", 2756 }, { "kam deepfury", 2757 }, { "hamhock", 2758 },
         { "dextren ward", 2759 }, { "bazil thredd", 2760 } },
 }
 
@@ -62,9 +62,11 @@ end
 -- Boss objects, found by fight ID or name. A boss of a set carries the list of its set.
 local LAST_BY_ID, LAST_BY_NAME, SET_BY_ID, SET_BY_NAME = {}, {}, {}, {}
 local KNOWN_INSTANCES, KNOWN_FAMILIES = {}, {}
+local ORDER = {} -- [instance name] = place in the dungeon list of the loot book (by level, like the journal)
 
-for _, entry in ipairs(LAST_BOSSES) do
-    local boss = { name = entry[2] }
+for i, entry in ipairs(LAST_BOSSES) do
+    ORDER[entry[1]] = ORDER[entry[1]] or i
+    local boss = { name = entry[2], instance = entry[1] }
     LAST_BY_NAME[boss.name] = boss
     for i = 3, #entry do
         LAST_BY_ID[entry[i]] = boss
@@ -78,9 +80,10 @@ end
 
 for _, set in ipairs(BOSS_SETS) do
     KNOWN_INSTANCES[set[1]] = true
+    ORDER[set[1]] = set.order
     local members = {}
     for i = 2, #set do
-        local boss = { name = set[i][1], members = members }
+        local boss = { name = set[i][1], members = members, instance = set[1] }
         members[#members + 1] = boss
         SET_BY_NAME[boss.name] = boss
         for j = 2, #set[i] do
@@ -107,10 +110,34 @@ local function KnowsInstance(instanceName)
     return false
 end
 
+-- Place of a dungeon in the loot book's list (wings of one dungeon sit together); nil for dungeons not in the book.
+local function Order(instanceName)
+    local name = Simple(instanceName)
+    name = name and name:gsub("^the ", "")
+    if not name then
+        return nil
+    end
+    if ORDER[name] then
+        return ORDER[name]
+    end
+    for family in pairs(KNOWN_FAMILIES) do
+        if name:find(family, 1, true) == 1 then
+            return ORDER[family]
+        end
+    end
+    return nil
+end
+
 local function BossOf(encounterID, name)
     name = Simple(name)
     return (encounterID and (LAST_BY_ID[encounterID] or SET_BY_ID[encounterID]))
         or (name and (LAST_BY_NAME[name] or SET_BY_NAME[name]))
+end
+
+-- The dungeon (in this book's lowercase form) a boss fight belongs to: names differ by client language, IDs do not.
+local function InstanceOf(encounterID)
+    local boss = encounterID and (LAST_BY_ID[encounterID] or SET_BY_ID[encounterID])
+    return boss and boss.instance
 end
 
 -- Notes a boss kill in the run and answers: true = this kill finishes the dungeon, false = it does not,
@@ -122,9 +149,9 @@ local function EndedBy(run, encounterID, name)
     end
     if boss then
         run.killedBosses = run.killedBosses or {}
-        run.killedBosses[boss] = true
+        run.killedBosses[boss.name] = true -- by name: the run is saved, and saved tables cannot be keys
         for _, member in ipairs(boss.members) do
-            if not run.killedBosses[member] then
+            if not run.killedBosses[member.name] then
                 return false
             end
         end
@@ -137,7 +164,7 @@ local function EndedBy(run, encounterID, name)
 end
 
 local function WasKilled(run, boss)
-    return run.killedBosses ~= nil and run.killedBosses[boss] == true
+    return type(run.killedBosses) == "table" and run.killedBosses[boss.name] == true
 end
 
 -- The boss named in a combat death message ("Edwin VanCleef dies.", "You have slain Edwin VanCleef!"), if it is a
@@ -167,4 +194,5 @@ local function BossOfDeathMessage(text)
 end
 
 -- ===== shared with the other files =====
-ns.DungeonBook = { EndedBy = EndedBy, WasKilled = WasKilled, BossOfDeathMessage = BossOfDeathMessage }
+ns.DungeonBook = { EndedBy = EndedBy, WasKilled = WasKilled, BossOfDeathMessage = BossOfDeathMessage, Order = Order, Simple = Simple,
+    InstanceOf = InstanceOf }

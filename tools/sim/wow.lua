@@ -177,7 +177,7 @@ function Wow.new(opts)
     for ev in ([[ADDON_LOADED PLAYER_LOGIN PLAYER_ENTERING_WORLD ZONE_CHANGED_NEW_AREA ENCOUNTER_END BOSS_KILL CHAT_MSG_COMBAT_HOSTILE_DEATH
         LFG_COMPLETION_REWARD CHALLENGE_MODE_COMPLETED SCENARIO_COMPLETED GROUP_ROSTER_UPDATE
         LOOT_HISTORY_UPDATE_DROP CHAT_MSG_LOOT CHAT_MSG_ADDON START_LOOT_ROLL GET_ITEM_INFO_RECEIVED
-        CANCEL_LOOT_ROLL CANCEL_ALL_LOOT_ROLLS LOOT_ITEM_ROLL_WON PLAYER_EQUIPMENT_CHANGED]]):gmatch("%S+") do
+        CANCEL_LOOT_ROLL CANCEL_ALL_LOOT_ROLLS LOOT_ITEM_ROLL_WON PLAYER_EQUIPMENT_CHANGED PLAYER_LOGOUT]]):gmatch("%S+") do
         client.knownEvents[ev] = true
     end
     for _, ev in ipairs(opts.unknownEvents or {}) do client.knownEvents[ev] = nil end
@@ -221,6 +221,9 @@ function Wow.new(opts)
 
     -- ----- time and timers -----
     env.GetTime = function() return client.now end
+    -- wall clock: opts.epoch lets a scenario continue the same day in a new client (a /reload)
+    env.time = function() return (opts.epoch or 1764400000) + math.floor(client.now) end
+    env.date = function(fmt, t) return os.date(fmt, t) end
     env.GetLocale = function() return opts.locale or "enUS" end
     local function addTimer(delay, fn, repeating)
         client.seq = client.seq + 1
@@ -258,6 +261,8 @@ function Wow.new(opts)
     -- ----- frames and chat windows -----
     env.UIParent = client.makeFrame("Frame", "UIParent")
     env.UIParent._w, env.UIParent._h = 1920, 1080
+    env.Minimap = client.makeFrame("Frame", "Minimap", env.UIParent)
+    env.Minimap._w, env.Minimap._h = 140, 140
     env.CreateFrame = function(kind, name, parent, template)
         local f = client.makeFrame(kind, name, parent or env.UIParent)
         if template and tostring(template):find("Backdrop") then client.missing["template:" .. template] = nil end

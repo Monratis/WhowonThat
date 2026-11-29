@@ -149,8 +149,26 @@ local function RenderBoard(run, mineOnly, width)
     return y
 end
 
+-- A boss line over that boss's drops: its name and when it died (or when its first item was won).
+local function BossHeader(run, d, y)
+    PlaceBand(y, DETAIL_HEAD, "head")
+    local name = Acquire("text", MakeText)
+    name:SetPoint("LEFT", ns.summaryContent, "TOPLEFT", 6, -(y + DETAIL_HEAD / 2))
+    name:SetText(d.boss or ns.L("boss_other"))
+    name:SetTextColor(Accent())
+    local at = d.boss and ns.RunLog.KillTime(run, d.boss) or d.at
+    if type(at) == "number" and date then
+        local clock = Acquire("text", MakeText)
+        clock:SetPoint("RIGHT", ns.summaryContent, "TOPRIGHT", -6, -(y + DETAIL_HEAD / 2))
+        clock:SetText(date("%H:%M", at))
+        clock:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    end
+    return y + DETAIL_HEAD
+end
+
 -- Details view: a column header strip, then one row per item: [icon] item, [class icon] winner, roll icon
--- (+ "OS") and number. Returns the height.
+-- (+ "OS") and number. Runs that know where their items came from list them under a line per boss.
+-- Returns the height.
 local function RenderDetails(run, mineOnly, width)
     PlaceBand(0, DETAIL_HEAD, "head")
     local heads = { { ns.L("col_item"), "LEFT", 32 }, { ns.L("col_winner"), "LEFT", 244 }, { ns.L("col_roll"), "RIGHT", -6 } }
@@ -161,8 +179,21 @@ local function RenderDetails(run, mineOnly, width)
         fs:SetTextColor(Accent())
     end
     local y, n = DETAIL_HEAD + 2, 0
+    local byBoss = false
+    for _, d in ipairs(run.drops) do
+        if d.boss then
+            byBoss = true
+            break
+        end
+    end
+    local lastBoss = false -- drops are in the order they were won: a new line whenever the boss changes
     for _, d in ipairs(run.drops) do
         if not mineOnly or d.player.isSelf then
+            if byBoss and d.boss ~= lastBoss then
+                lastBoss = d.boss
+                y = BossHeader(run, d, y)
+                n = 0
+            end
             n = n + 1
             local bad = CantUse(d)
             if bad then
@@ -205,7 +236,11 @@ function ns.RenderSummary()
     local mineOnly = ns.db and ns.db.summary == "mine"
     local count = VisibleCount(run, mineOnly)
     fr.sub:SetText(run.name .. SUMMARY_DOT .. ns.Count("players", run.rosterCount))
-    fr.dur:SetText(FormatDuration((run.endTime or GetTime()) - run.startTime))
+    local duration = FormatDuration(ns.RunLog.Duration(run))
+    if run.archived then
+        duration = ns.RunLog.FormatDate(run.startedAt) .. SUMMARY_DOT .. duration -- an older run: when it was
+    end
+    fr.dur:SetText(duration)
     local width = ns.summaryDetails and SUMMARY_DETAILS_WIDTH or SUMMARY_WIDTH
     fr:SetWidth(width)
     local inner = width - 2 * SUMMARY_PAD - 8
@@ -621,8 +656,8 @@ local function OpenSummary(run, origin)
     end
     local fr = ns.summaryFrame
     ns.summaryShowing = run
-    if run.id ~= "sample" then
-        ns.summaryLast = run -- the /wwt test sample never replaces the last real dungeon
+    if run.id ~= "sample" and not run.archived then
+        ns.summaryLast = run -- neither the /wwt test sample nor an old run from the loot book replaces the last dungeon
     end
     StopSlide(fr)
     ns.RenderSummary()
@@ -636,3 +671,6 @@ end
 
 -- ===== shared with the other files =====
 ns.AddEdges, ns.OpenSummary, ns.SnapPixelLines = AddEdges, OpenSummary, SnapPixelLines
+-- the loot book window is dressed like this one
+ns.SummaryChrome = { DecorateDialog = DecorateDialog, DecorateFlat = DecorateFlat, MakeButton = MakeButton,
+    MakeListPanel = MakeListPanel, FitButton = FitButton }

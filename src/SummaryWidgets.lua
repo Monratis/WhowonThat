@@ -418,12 +418,14 @@ local function PlaceBand(y, h, kind)
     return band
 end
 
-local function MakeTile()
-    local b = CreateFrame("Button", nil, ns.summaryContent)
-    b:SetSize(SUMMARY_TILE, SUMMARY_TILE)
-    if MakeSlot(b, function(t) t:SetPoint("CENTER") end, SUMMARY_TILE) then
+-- an item tile (icon in a quality frame, tooltip, shift-click); by default for the summary window's board
+local function MakeTile(parent, size)
+    size = size or SUMMARY_TILE
+    local b = CreateFrame("Button", nil, parent or ns.summaryContent)
+    b:SetSize(size, size)
+    if MakeSlot(b, function(t) t:SetPoint("CENTER") end, size) then
         b.glow = b:CreateTexture(nil, "OVERLAY", nil, 1)
-        b.glow:SetSize(SUMMARY_TILE * 1.8, SUMMARY_TILE * 1.8)
+        b.glow:SetSize(size * 1.8, size * 1.8)
         b.glow:SetPoint("CENTER")
         if TrySetFile(b.glow, ART.glow) then
             b.glow:SetBlendMode("ADD")
@@ -475,8 +477,9 @@ local function MakeStar()
     return t
 end
 
-local function MakeDetailRow()
-    local b = CreateFrame("Button", nil, ns.summaryContent)
+-- parent: the summary window's list unless given (the loot book has its own)
+local function MakeDetailRow(parent)
+    local b = CreateFrame("Button", nil, parent or ns.summaryContent)
     b:SetHeight(DETAIL_ROW)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()

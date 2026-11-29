@@ -1,0 +1,1318 @@
+-- Who Won That: the loot book. A dungeon journal for your own runs. The front page shows every dungeon as a picture
+-- card (in level order, also the ones you have not played); a dungeon's page has two tabs: Bosses (what each boss
+-- can drop, who of your groups won it and how often it dropped) and My runs (your saved runs, and in one who won what).
+local _, ns = ...
+
+local ClassColor, DungeonBook, FormatDuration, KIND_ICON = ns.ClassColor, ns.DungeonBook, ns.FormatDuration, ns.KIND_ICON
+local LABEL_COLOR, MakeDetailRow, MatchFont, MUTED_B = ns.LABEL_COLOR, ns.MakeDetailRow, ns.MatchFont, ns.MUTED_B
+local MUTED_G, MUTED_R, SetClassColor, SetClassIcon = ns.MUTED_G, ns.MUTED_R, ns.SetClassColor, ns.SetClassIcon
+local ItemTexture, StyleItemBorder, Accent, Gradient = ns.ItemTexture, ns.StyleItemBorder, ns.SummaryAccent, ns.Gradient
+local MakeTile = ns.MakeTile
+local SUMMARY_DOT, SUMMARY_FOOT, SUMMARY_PAD = ns.SUMMARY_DOT, ns.SUMMARY_FOOT, ns.SUMMARY_PAD
+local LootTable, BookArt, Simple = ns.LootTable, ns.BookArt, ns.DungeonBook.Simple
+
+local BOOK_FRAME_NAME = "WhoWonThatLootBook"
+local BOOK_WIDTH, BOOK_HEIGHT = 720, 560
+local TOP = 34                                             -- below the title band
+local INNER_WIDTH = BOOK_WIDTH - 2 * SUMMARY_PAD - 8       -- width of the rows in a list panel
+local CARD_GAP = 10
+local CARD_WIDTH = (INNER_WIDTH - CARD_GAP) / 2
+local CARD_HEIGHT = 112
+local BANNER_HEIGHT = 84                                   -- the dungeon's picture on its page
+local MAIN_TOP = TOP + BANNER_HEIGHT + 34                  -- the list of a dungeon's page, under the banner and tabs
+local BOSS_ROW, RUN_ROW, ITEM_ROW, HEAD_ROW = 48, 38, 24, 22
+local FACE = 38                                            -- a boss's portrait in its row
+local TILE, TILE_GAP = 28, 3                               -- the item tiles of a boss's row
+local TILES = 11                                           -- tiles shown in a boss's row; more give "+N"
+local PAWN_ARROW = "Interface\\AddOns\\Pawn\\Textures\\UpgradeArrow"
+local WON_X = 440                                          -- where the "won by" column of an item row starts
+local FILTER_HEIGHT = 26                                   -- the search and filter bar of the front page
+local FILTERS = { { id = "all", text = "book_filter_all" }, { id = "played", text = "book_filter_played" },
+    { id = "new", text = "book_filter_new" }, { id = "favorites", text = "book_filter_favorites" },
+    { id = "upgrades", text = "book_filter_upgrades" } }
+local UPGRADE_GREEN = "|cff00ff00" -- Pawn's color for upgrades
+local UPGRADE_MIN = 0.20 -- the book counts an item as an upgrade from this Pawn gain on (item level alone: never)
+local GOLD_R, GOLD_G, GOLD_B = 1, 0.82, 0                  -- the journal's title gold
+local STAR_FILE = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" -- the star of a favorite run
+
+local book          -- the window, made on first use
+local cards, content -- scroll children: the front page's cards and a dungeon page's list
+-- level: "home", or a page of view.dungeon: "bosses", "boss" (view.boss), "runs" or "run" (view.run)
+local view = { level = "home" } -- also filter ("all", "played", "new", "favorites", "upgrades") and search
+local trail = {}    -- pages Back leads to, newest last
+local Render        -- draws everything (defined below the pages)
+
+-- ----- reused widgets -----
+local pools = {}
+local function Take(kind, make)
+    local p = pools[kind]
+    if not p then
+        p = { list = {}, used = 0 }
+        pools[kind] = p
+    end
+    p.used = p.used + 1
+    local w = p.list[p.used]
+    if not w then
+        w = make()
+        p.list[p.used] = w
+    end
+    w:ClearAllPoints()
+    w:Show()
+    return w
+end
+
+local function ReleaseAll()
+    for _, p in pairs(pools) do
+        for i = 1, #p.list do
+            p.list[i]:Hide()
+        end
+        p.used = 0
+    end
+end
+
+local function Text(parent, template)
+    local fs = MatchFont(parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall"))
+    fs:SetWordWrap(false)
+    return fs
+end
+
+local function MakeBand()
+    return content:CreateTexture(nil, "BACKGROUND")
+end
+
+local function MakeLabel()
+    return Text(content)
+end
+
+local function Highlight(b, alpha)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(Accent())
+    hl:SetAlpha(alpha)
+end
+
+local function SetTab(tab, active)
+    local r, g, b = Accent()
+    tab.line:SetColorTexture(r, g, b, 1)
+    tab.line:SetShown(active)
+    if active then
+        tab.label:SetTextColor(1, 1, 1)
+    else
+        tab.label:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    end
+    tab:SetWidth(math.max(60, (tab.label:GetStringWidth() or 0) + 24))
+end
+
+local function OnClickOpen(self)
+    if self.open then
+        self.open()
+    end
+end
+
+-- a clickable row of the runs list: title on the left, a note on the right, a second line under the title
+local function MakeNavRow()
+    local b = CreateFrame("Button", nil, content)
+    Highlight(b, 0.1)
+    b.title = Text(b, "GameFontHighlight")
+    b.title:SetJustifyH("LEFT")
+    b.note = Text(b)
+    b.note:SetPoint("RIGHT", -8, 0)
+    b.note:SetJustifyH("RIGHT")
+    b.note:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    b.line = Text(b)
+    b.line:SetJustifyH("LEFT")
+    b:SetScript("OnClick", OnClickOpen)
+    return b
+end
+
+local function Band(y, h, r, g, b, a)
+    local t = Take("band", MakeBand)
+    t:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+    t:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -y)
+    t:SetHeight(h)
+    t:SetColorTexture(r, g, b, a)
+end
+
+local function Zebra(y, h, i)
+    if i % 2 == 0 then
+        Band(y, h, 1, 1, 1, 0.03)
+    end
+end
+
+-- a muted text in the main list (own pool: these get a width the other labels do not reset)
+local function Label(text, x, y, width, justify)
+    local fs = Take("label", MakeLabel)
+    fs:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
+    fs:SetWidth(width)
+    fs:SetWordWrap(false)
+    fs:SetJustifyH(justify or "LEFT")
+    fs:SetText(text)
+    fs:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    return fs
+end
+
+local function Colored(p)
+    local c = p.class and ClassColor(p.class)
+    if not c then
+        return p.short
+    end
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5),
+        math.floor(c.b * 255 + 0.5), p.short)
+end
+
+local function FormatDate(t)
+    return ns.RunLog.FormatDate(t)
+end
+
+local function ItemID(link)
+    return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+end
+
+local function SameBoss(a, b)
+    return type(a) == "string" and type(b) == "string" and Simple(a) == Simple(b)
+end
+
+-- ----- data -----
+-- The loot table's key of a dungeon you played: by its name, or (other client languages) by a kill's fight ID.
+local function TableKey(runs)
+    for _, run in ipairs(runs) do
+        local key = LootTable.KeyOfRun(run)
+        if key then
+            return key
+        end
+    end
+    return nil
+end
+
+-- Every dungeon of the front page: the ones with saved runs and the ones the loot table knows, in level order
+-- (dungeons neither book knows: by name, last). { name, key = loot table key, runs = { newest first } }
+local function Dungeons()
+    local list, byName, byKey = {}, {}, {}
+    for _, run in ipairs(ns.RunLog.List()) do
+        local e = byName[run.name]
+        if not e then
+            e = { name = run.name, runs = {} }
+            byName[run.name] = e
+            list[#list + 1] = e
+        end
+        e.runs[#e.runs + 1] = run
+    end
+    for _, e in ipairs(list) do
+        e.key = TableKey(e.runs)
+        if e.key then
+            byKey[e.key] = true
+        end
+    end
+    for _, d in ipairs(LootTable.List()) do
+        if not byKey[d.key] then
+            list[#list + 1] = { name = d.name, key = d.key, runs = {} }
+        end
+    end
+    for _, e in ipairs(list) do
+        e.order = DungeonBook.Order(e.key or e.name)
+    end
+    table.sort(list, function(a, b)
+        if (a.order ~= nil) ~= (b.order ~= nil) then
+            return a.order ~= nil
+        end
+        if a.order and a.order ~= b.order then
+            return a.order < b.order
+        end
+        return a.name < b.name
+    end)
+    return list
+end
+
+local function Find(list, name)
+    for _, e in ipairs(list) do
+        if e.name == name then
+            return e
+        end
+    end
+    return nil
+end
+
+local function Favorite(run)
+    return ns.RunLog.IsFavorite(run)
+end
+
+local function KilledIn(run, boss)
+    for _, k in ipairs(run.kills or {}) do
+        if SameBoss(k.name, boss) then
+            return true
+        end
+    end
+    for _, d in ipairs(run.drops) do
+        if SameBoss(d.boss, boss) then
+            return true
+        end
+    end
+    return false
+end
+
+-- The dungeon's bosses in kill order: { name, items = { itemID, ... } }: the loot table's, then (English client,
+-- where the names match) bosses killed in your runs that the table does not list.
+local function BossList(e)
+    local list, have = {}, {}
+    for _, boss in ipairs(e.key and LootTable.Dungeon(e.key) or {}) do
+        local b = { name = boss[1], npc = boss.npc, look = boss.look, items = {} }
+        for i = 2, #boss do
+            b.items[#b.items + 1] = boss[i]
+        end
+        list[#list + 1] = b
+        have[Simple(boss[1]) or ""] = true
+    end
+    local english = not GetLocale or (GetLocale() or ""):sub(1, 2) == "en"
+    if #list > 0 and not english then
+        return list -- the game's boss names would not match the table's English ones and show up twice
+    end
+    for i = #e.runs, 1, -1 do -- oldest run first, so new bosses come in the order of their first kill
+        for _, k in ipairs(e.runs[i].kills or {}) do
+            local key = k.name and Simple(k.name)
+            if key and not have[key] then
+                have[key] = true
+                list[#list + 1] = { name = k.name, items = {} }
+            end
+        end
+    end
+    return list
+end
+
+-- What the runs saw of one boss: kills = runs it died in; per item ID: runs it dropped in, my wins, the last winner.
+-- Items of this boss that dropped but are not in `items` go to `extra`.
+local function BossStats(runs, boss, items)
+    local listed = {}
+    for _, id in ipairs(items) do
+        listed[id] = true
+    end
+    local stats = { kills = 0, items = {}, extra = {} }
+    for _, run in ipairs(runs) do
+        if KilledIn(run, boss) then
+            stats.kills = stats.kills + 1
+        end
+        local inRun = {}
+        for _, d in ipairs(run.drops) do
+            local id = ItemID(d.item)
+            if id and (listed[id] or SameBoss(d.boss, boss)) then
+                local s = stats.items[id]
+                if not s then
+                    s = { dropped = 0, mine = 0, link = d.item }
+                    stats.items[id] = s
+                    if not listed[id] then
+                        stats.extra[#stats.extra + 1] = id
+                    end
+                end
+                if not inRun[id] then
+                    inRun[id] = true
+                    s.dropped = s.dropped + 1
+                end
+                if d.player.isSelf then
+                    s.mine = s.mine + 1
+                    s.me = d.player
+                end
+                s.winner = s.winner or d.player -- runs are newest first: the first winner met is the last one
+            end
+        end
+    end
+    return stats
+end
+
+-- Items the book asked the game for: true while it waits, false once the answer came (also "no such item"). Each
+-- item is asked for once per session, so an item the client does not have cannot make the book redraw forever.
+local asked = {}
+
+-- The item's link when the game has it loaded; otherwise asks for it once (its arrival redraws the book).
+local function ItemLink(id, seen)
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local ok, _, link = false, nil, nil
+    if getInfo then
+        ok, _, link = pcall(getInfo, id) -- also starts loading the item when the client does not have it
+    end
+    if ok and type(link) == "string" then
+        return link
+    end
+    if asked[id] == nil then
+        asked[id] = true
+        if C_Item and C_Item.RequestLoadItemDataByID then
+            pcall(C_Item.RequestLoadItemDataByID, id)
+        end
+    end
+    return seen
+end
+
+-- Pawn's arrow and gain when the item would be a real upgrade for you (UPGRADE_MIN or more on a Pawn scale), else
+-- nil (also without Pawn or with the option off).
+local function BigUpgrade(link)
+    local gain = link and ns.UpgradeGain(link)
+    return gain and gain >= UPGRADE_MIN and ns.UpgradeMarker(link) or nil
+end
+
+local function UpgradeOf(id, seen)
+    return BigUpgrade(ItemLink(id, seen))
+end
+
+local function PawnOn()
+    return ns.db and ns.db.showUpgrades and ns.PawnReady() or false
+end
+
+-- How many items of the dungeon's loot table would be upgrades for you (0 without Pawn).
+local function CountUpgrades(e)
+    if not PawnOn() then
+        return 0
+    end
+    local seen = {}
+    for _, run in ipairs(e.runs) do
+        for _, d in ipairs(run.drops) do
+            local id = ItemID(d.item)
+            if id then
+                seen[id] = d.item
+            end
+        end
+    end
+    local n = 0
+    for _, boss in ipairs(BossList(e)) do
+        for _, id in ipairs(boss.items) do
+            if UpgradeOf(id, seen[id]) then
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
+-- The run's loot by boss, in the order the bosses died; drops of no boss (trash) last as "Other loot".
+local function Sections(run)
+    local list, by = {}, {}
+    local function Section(name)
+        local key = name:lower()
+        local s = by[key]
+        if not s then
+            s = { boss = name, drops = {} }
+            by[key] = s
+            list[#list + 1] = s
+        end
+        return s
+    end
+    for _, k in ipairs(run.kills or {}) do
+        if k.name then
+            Section(k.name).at = k.at
+        end
+    end
+    local other = { drops = {} }
+    for _, d in ipairs(run.drops) do
+        local s = d.boss and Section(d.boss) or other
+        s.drops[#s.drops + 1] = d
+        s.at = s.at or d.at
+    end
+    if #other.drops > 0 then
+        list[#list + 1] = other
+    end
+    return list
+end
+
+-- The others in the run, class-colored, in the order they joined.
+local function Party(run)
+    local players = {}
+    for _, p in pairs(run.roster) do
+        if not p.isSelf then
+            players[#players + 1] = p
+        end
+    end
+    table.sort(players, function(a, b) return (a.order or 0) < (b.order or 0) end)
+    local names = {}
+    for i, p in ipairs(players) do
+        names[i] = Colored(p)
+    end
+    return table.concat(names, ", ")
+end
+
+local function MyWins(runs)
+    local n = 0
+    for _, run in ipairs(runs) do
+        for _, d in ipairs(run.drops) do
+            if d.player.isSelf then
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
+-- ----- navigation -----
+-- Opens a page of the chosen dungeon. A tab or another dungeon starts over; a page opened from a page remembers it.
+local function Go(level, key, remember)
+    if remember then
+        trail[#trail + 1] = { level = view.level, run = view.run, boss = view.boss }
+    else
+        trail = {}
+    end
+    view.level = level
+    if level == "run" then
+        view.run = key
+    elseif level == "boss" then
+        view.boss = key
+    end
+    Render()
+end
+
+local function ChooseDungeon(name)
+    view.dungeon = name
+    Go("bosses")
+end
+
+local UP = { run = "runs", boss = "bosses", runs = "home", bosses = "home" }
+local function Back()
+    local last = table.remove(trail)
+    if last then
+        view.level, view.run, view.boss = last.level, last.run, last.boss
+    else
+        view.level = UP[view.level] or view.level
+    end
+    Render()
+end
+
+-- The star in front of a run: lit for a favorite, faint otherwise; a click turns it on or off.
+local function MakeStarButton(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(16, 16)
+    b.tex = b:CreateTexture(nil, "ARTWORK")
+    b.tex:SetAllPoints()
+    b.tex:SetTexture(STAR_FILE)
+    b:SetScript("OnClick", function(self)
+        if self.run then
+            ns.RunLog.SetFavorite(self.run, not Favorite(self.run))
+            Render(true)
+        end
+    end)
+    b:SetScript("OnEnter", function(self)
+        if GameTooltip and self.run then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(ns.L(Favorite(self.run) and "book_unfavorite" or "book_favorite"), 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function()
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+    end)
+    return b
+end
+
+local function SetStar(b, run)
+    b.run = run
+    local on = Favorite(run)
+    b.tex:SetDesaturated(not on)
+    b.tex:SetAlpha(on and 1 or 0.3)
+end
+
+-- ----- the front page: a card per dungeon -----
+local function MakeCard()
+    local b = CreateFrame("Button", nil, cards)
+    b:SetSize(CARD_WIDTH, CARD_HEIGHT)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints()
+    b.art = b:CreateTexture(nil, "BORDER")
+    b.art:SetPoint("TOPLEFT", 1, -1)
+    b.art:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.shade = b:CreateTexture(nil, "ARTWORK") -- darkens the top, where the name is
+    b.shade:SetPoint("TOPLEFT", 1, -1)
+    b.shade:SetPoint("TOPRIGHT", -1, -1)
+    b.shade:SetHeight(44)
+    b.shade:SetColorTexture(1, 1, 1, 1)
+    Gradient(b.shade, "VERTICAL", 0, 0, 0, 0, 0, 0, 0, 0.75)
+    b.foot = b:CreateTexture(nil, "ARTWORK")
+    b.foot:SetPoint("BOTTOMLEFT", 1, 1)
+    b.foot:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.foot:SetHeight(30)
+    b.foot:SetColorTexture(1, 1, 1, 1)
+    Gradient(b.foot, "VERTICAL", 0, 0, 0, 0.7, 0, 0, 0, 0)
+    b.line = b:CreateTexture(nil, "OVERLAY") -- a thin accent line under a dungeon you played
+    b.line:SetPoint("BOTTOMLEFT", 1, 1)
+    b.line:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.line:SetHeight(2)
+    Highlight(b, 0.12)
+    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    b.name:SetPoint("TOPLEFT", 12, -10)
+    b.name:SetPoint("RIGHT", -90, 0)
+    b.name:SetJustifyH("LEFT")
+    b.name:SetWordWrap(false)
+    b.name:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+    b.runs = Text(b, "GameFontHighlight")
+    b.runs:SetPoint("TOPRIGHT", -12, -12)
+    b.info = Text(b)
+    b.info:SetPoint("BOTTOMLEFT", 12, 9)
+    b.info:SetPoint("RIGHT", -12, 0)
+    b.info:SetJustifyH("LEFT")
+    b:SetScript("OnClick", OnClickOpen)
+    return b
+end
+
+-- The name of an item: from the game when it has it loaded, else from a link seen in a run.
+local function ItemName(id, link)
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local ok, name = false, nil
+    if getInfo then
+        ok, name = pcall(getInfo, id)
+    end
+    if ok and type(name) == "string" then
+        return name
+    end
+    return type(link) == "string" and link:match("%[(.-)%]") or nil
+end
+
+-- What of the dungeon matches the search text (lowercase): true for its name, else "Boss" or "Boss: Item"; nil if
+-- nothing does.
+local function Match(e, text)
+    if e.name:lower():find(text, 1, true) then
+        return true
+    end
+    local seen = {}
+    for _, run in ipairs(e.runs) do
+        for _, d in ipairs(run.drops) do
+            local id = ItemID(d.item)
+            if id then
+                seen[id] = d.item
+            end
+        end
+    end
+    for _, boss in ipairs(BossList(e)) do
+        if boss.name:lower():find(text, 1, true) then
+            return boss.name
+        end
+        for _, id in ipairs(boss.items) do
+            local name = ItemName(id, seen[id])
+            if name and name:lower():find(text, 1, true) then
+                return boss.name .. ": " .. name
+            end
+        end
+    end
+    for id, link in pairs(seen) do
+        local name = ItemName(id, link)
+        if name and name:lower():find(text, 1, true) then
+            return name
+        end
+    end
+    return nil
+end
+
+local function HasFavorite(e)
+    for _, run in ipairs(e.runs) do
+        if Favorite(run) then
+            return true
+        end
+    end
+    return false
+end
+
+-- The dungeons the filter buttons and the search box let through, each with what matched the search.
+local function Filtered(list)
+    local text = view.search and view.search:lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
+    local out = {}
+    for _, e in ipairs(list) do
+        local filter = view.filter
+        if filter == "upgrades" and not PawnOn() then
+            filter = "all" -- Pawn gone or the option turned off since the button was clicked
+        end
+        local upgrades = CountUpgrades(e)
+        local pass = filter == "played" and #e.runs > 0 or filter == "new" and #e.runs == 0
+            or filter == "favorites" and HasFavorite(e) or filter == "upgrades" and upgrades > 0
+            or filter == nil or filter == "all"
+        local matched = pass and (text == "" or Match(e, text))
+        if matched then
+            out[#out + 1] = { e = e, matched = matched ~= true and matched or nil, upgrades = upgrades }
+        end
+    end
+    return out
+end
+
+local function RenderHome(list)
+    local r, g, b = Accent()
+    local shown = Filtered(list)
+    for i, f in ipairs(shown) do
+        local e = f.e
+        local card = Take("card", MakeCard)
+        local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+        card:SetPoint("TOPLEFT", cards, "TOPLEFT", col * (CARD_WIDTH + CARD_GAP), -row * (CARD_HEIGHT + CARD_GAP))
+        card.bg:SetColorTexture(0, 0, 0, 0.6)
+        local pictured = BookArt.SetDungeonArt(card.art, e.name, e.key, (CARD_WIDTH - 2) / (CARD_HEIGHT - 2))
+        card.art:SetShown(pictured)
+        if not pictured then
+            card.bg:SetColorTexture(r * 0.25, g * 0.25, b * 0.25, 0.9)
+        end
+        card.art:SetDesaturated(#e.runs == 0)
+        card.art:SetAlpha(#e.runs == 0 and 0.55 or 1) -- not played yet: a faded picture
+        card.name:SetText(e.name)
+        card.runs:SetText(#e.runs > 0 and ns.L("book_tab_runs", #e.runs) or "")
+        if f.matched then
+            card.info:SetText(f.matched) -- what the search found in this dungeon
+            card.info:SetTextColor(r, g, b)
+        else
+            card.info:SetText(ns.L("book_card", #BossList(e), MyWins(e.runs))
+                .. (f.upgrades > 0 and (SUMMARY_DOT .. UPGRADE_GREEN .. ns.L("book_upgrades", f.upgrades) .. "|r") or ""))
+            card.info:SetTextColor(1, 1, 1)
+        end
+        card.line:SetColorTexture(r, g, b, 1)
+        card.line:SetShown(#e.runs > 0)
+        card.open = function() ChooseDungeon(e.name) end
+    end
+    book.noMatch:SetShown(#shown == 0)
+    -- the filter buttons, right-aligned; "Upgrades" only while Pawn can answer
+    local last
+    for i = #book.filters, 1, -1 do
+        local chip = book.filters[i]
+        local shown = chip.filter ~= "upgrades" or PawnOn()
+        chip:SetShown(shown)
+        if shown then
+            chip:ClearAllPoints()
+            if last then
+                chip:SetPoint("RIGHT", last, "LEFT", -4, 0)
+            else
+                chip:SetPoint("RIGHT", book.bar, "RIGHT", 0, 0)
+            end
+            last = chip
+            SetTab(chip, (view.filter or "all") == chip.filter)
+        end
+    end
+    local rows = math.ceil(#shown / 2)
+    cards:SetHeight(math.max(rows * (CARD_HEIGHT + CARD_GAP), 1))
+end
+
+-- ----- the main list: Bosses tab -----
+-- A boss's row: face, name, a line about its loot; on the right the items it can drop, each with its tooltip.
+local function MakeBossRow()
+    local b = CreateFrame("Button", nil, content)
+    Highlight(b, 0.1)
+    b.ring = b:CreateTexture(nil, "BACKGROUND", nil, 1) -- a dark disc behind the face, also when there is none
+    b.ring:SetSize(FACE + 4, FACE + 4)
+    b.ring:SetPoint("LEFT", 6, 0)
+    b.ring:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    b.ring:SetVertexColor(0, 0, 0, 0.7)
+    b.face = b:CreateTexture(nil, "ARTWORK")
+    b.face:SetSize(FACE, FACE)
+    b.face:SetPoint("CENTER", b.ring, "CENTER")
+    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.name:SetPoint("TOPLEFT", FACE + 18, -9)
+    b.name:SetJustifyH("LEFT")
+    b.name:SetWordWrap(false)
+    b.name:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+    b.note = Text(b)
+    b.note:SetPoint("BOTTOMLEFT", FACE + 18, 9)
+    b.note:SetJustifyH("LEFT")
+    b.note:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    b.more = Text(b)
+    b.more:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    b:SetScript("OnClick", OnClickOpen)
+    return b
+end
+
+-- An item tile of a boss's row; Pawn's arrow in its corner when the item would be an upgrade for you.
+local function MakeBossTile()
+    local t = MakeTile(content, TILE)
+    t.up = t:CreateTexture(nil, "OVERLAY", nil, 2)
+    t.up:SetSize(12, 12)
+    t.up:SetPoint("TOPLEFT", -2, 2)
+    t.up:SetTexture(PAWN_ARROW)
+    return t
+end
+
+local function RenderBosses(e)
+    local y = 0
+    local bosses = BossList(e)
+    local pawn = PawnOn()
+    for i, boss in ipairs(bosses) do
+        Zebra(y, BOSS_ROW, i)
+        local row = Take("boss", MakeBossRow)
+        row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        row:SetSize(INNER_WIDTH, BOSS_ROW)
+        row:EnableMouse(true)
+        row.face:SetShown(BookArt.SetBossFace(row.face, e.name, e.key, boss.name, boss.npc, boss.look))
+        local stats = BossStats(e.runs, boss.name, boss.items)
+        local all = {}
+        for _, id in ipairs(boss.items) do all[#all + 1] = id end
+        for _, id in ipairs(stats.extra) do all[#all + 1] = id end
+        local shown = math.min(#all, #all > TILES and TILES - 1 or TILES) -- leave room for "+N"
+        local upgrades = 0
+        for k = 1, #all do
+            local id = all[k]
+            local seen = stats.items[id] and stats.items[id].link
+            local link = ItemLink(id, seen)
+            local up = pawn and BigUpgrade(link)
+            if up then
+                upgrades = upgrades + 1
+            end
+            if k <= shown then
+                local tile = Take("bossTile", MakeBossTile)
+                tile:SetPoint("RIGHT", row, "RIGHT", -(8 + (shown - k) * (TILE + TILE_GAP)), 0)
+                tile:SetFrameLevel(row:GetFrameLevel() + 2) -- above the row, so the tile gets the mouse
+                tile.link = link or ("item:" .. id)
+                tile.icon:SetTexture(ItemTexture(tile.link))
+                StyleItemBorder(tile, tile.link)
+                tile.up:SetShown(up ~= nil and up ~= false)
+            end
+        end
+        local tilesLeft = INNER_WIDTH - 8 - shown * (TILE + TILE_GAP)
+        row.more:ClearAllPoints()
+        if #all > shown then
+            row.more:SetPoint("RIGHT", row, "LEFT", tilesLeft - 4, 0)
+            row.more:SetText("+" .. (#all - shown))
+            row.more:Show()
+            tilesLeft = tilesLeft - 28
+        else
+            row.more:Hide()
+        end
+        row.name:SetPoint("RIGHT", row, "LEFT", tilesLeft - 8, 0)
+        row.name:SetText(boss.name)
+        row.note:SetPoint("RIGHT", row, "LEFT", tilesLeft - 8, 0)
+        row.note:SetText((upgrades > 0 and (UPGRADE_GREEN .. ns.L("book_upgrades", upgrades) .. "|r" .. SUMMARY_DOT) or "")
+            .. ns.L("book_boss_note", #all, stats.kills))
+        row.open = function() Go("boss", boss.name) end
+        y = y + BOSS_ROW
+    end
+    if #bosses == 0 then
+        local none = Label(ns.L("book_no_bosses"), 8, 10, INNER_WIDTH - 16)
+        none:SetWordWrap(true)
+        y = 48
+    end
+    return y
+end
+
+-- An item row of the summary window, with columns spread over the book's wider list.
+local function MakeItemRow()
+    local row = MakeDetailRow(content)
+    row.item:SetWidth(WON_X - 40)
+    row.cls:ClearAllPoints()
+    row.cls:SetPoint("LEFT", WON_X, 0)
+    row.winner:ClearAllPoints()
+    row.winner:SetPoint("LEFT", WON_X + 18, 0)
+    row.winner:SetWidth(150)
+    return row
+end
+
+-- One item of a boss: the item, who won it (you first), and in how many of the boss's kills it dropped.
+local function TableRow(id, s, kills, y, i)
+    if s and s.mine > 0 then
+        local r, g, b = Accent()
+        Band(y, ITEM_ROW, r, g, b, 0.08)
+    else
+        Zebra(y, ITEM_ROW, i)
+    end
+    local row = Take("item", MakeItemRow)
+    row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+    row:SetWidth(INNER_WIDTH)
+    local link = ItemLink(id, s and s.link)
+    row.link = link or ("item:" .. id)
+    row.icon:SetTexture(ItemTexture(row.link))
+    StyleItemBorder(row, row.link)
+    local upgrade = BigUpgrade(link)
+    row.item:SetText(link and ((upgrade and (upgrade .. " ") or "") .. link) or ns.L("book_loading"))
+    if s and s.mine > 0 then
+        row.winner:SetText(ns.L("book_you") .. (s.mine > 1 and (" x" .. s.mine) or ""))
+        SetClassColor(row.winner, s.me.class)
+        SetClassIcon(row.cls, s.me.class)
+    elseif s and s.winner then
+        row.winner:SetText(s.winner.short)
+        SetClassColor(row.winner, s.winner.class)
+        SetClassIcon(row.cls, s.winner.class)
+    else
+        row.winner:SetText("")
+        row.cls:Hide()
+    end
+    row.roll:SetText(kills > 0 and ((s and s.dropped or 0) .. "/" .. kills) or "|cff6c695f-|r")
+    return y + ITEM_ROW
+end
+
+local function RenderBoss(e)
+    local items, npc, look = {}, nil, nil
+    for _, boss in ipairs(BossList(e)) do
+        if SameBoss(boss.name, view.boss) then
+            items, npc, look = boss.items, boss.npc, boss.look
+        end
+    end
+    local stats = BossStats(e.runs, view.boss, items)
+    local r, g, b = Accent()
+    Band(0, BOSS_ROW, r, g, b, 0.1)
+    local head = Take("boss", MakeBossRow) -- the boss's row of the list as the page's heading
+    head:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
+    head:SetSize(INNER_WIDTH, BOSS_ROW)
+    head:EnableMouse(false)
+    head.face:SetShown(BookArt.SetBossFace(head.face, e.name, e.key, view.boss, npc, look))
+    head.more:Hide()
+    head.name:SetPoint("RIGHT", head, "RIGHT", -8, 0)
+    head.name:SetText(view.boss)
+    head.note:SetPoint("RIGHT", head, "RIGHT", -8, 0)
+    head.note:SetText(ns.L("book_killed_in", stats.kills, #e.runs))
+    head.open = nil
+    local y = BOSS_ROW + 2
+    Label(ns.L("book_col_item"), 32, y + 5, 200)
+    Label(ns.L("book_col_won"), WON_X, y + 5, 150)
+    Label(ns.L("book_col_dropped"), INNER_WIDTH - 96, y + 5, 90, "RIGHT")
+    y = y + HEAD_ROW
+    for i, id in ipairs(items) do
+        y = TableRow(id, stats.items[id], stats.kills, y, i)
+    end
+    if #stats.extra > 0 then
+        Band(y + 4, HEAD_ROW, 0, 0, 0, 0.4)
+        Label(ns.L("book_seen"), 8, y + 9, INNER_WIDTH - 16):SetTextColor(r, g, b)
+        y = y + 4 + HEAD_ROW
+        for i, id in ipairs(stats.extra) do
+            y = TableRow(id, stats.items[id], stats.kills, y, i)
+        end
+    end
+    if #items == 0 and #stats.extra == 0 then
+        Label(ns.L("book_no_table"), 8, y + 8, INNER_WIDTH - 16):SetWordWrap(true)
+        y = y + 48
+    end
+    return y
+end
+
+-- ----- the main list: My runs tab -----
+local function RenderRuns(e)
+    if #e.runs == 0 then
+        Label(ns.L("book_no_runs"), 8, 10, INNER_WIDTH - 16):SetWordWrap(true)
+        return 40
+    end
+    local y = 0
+    for i, run in ipairs(e.runs) do
+        Zebra(y, RUN_ROW, i)
+        local row = Take("nav", MakeNavRow)
+        row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        row:SetSize(INNER_WIDTH, RUN_ROW)
+        local star = Take("star", function() return MakeStarButton(content) end)
+        star:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -(y + 4))
+        star:SetFrameLevel(row:GetFrameLevel() + 2) -- above the row, so the click goes to the star
+        SetStar(star, run)
+        row.title:ClearAllPoints()
+        row.title:SetPoint("TOPLEFT", 28, -5)
+        row.title:SetPoint("RIGHT", row.note, "LEFT", -8, 0)
+        row.title:SetText(FormatDate(run.startedAt) .. SUMMARY_DOT .. FormatDuration(ns.RunLog.Duration(run)))
+        row.title:SetTextColor(1, 1, 1)
+        local mine = MyWins({ run })
+        row.note:SetText(ns.Count("items", #run.drops) .. (mine > 0 and (SUMMARY_DOT .. ns.L("book_mine", mine)) or ""))
+        row.line:ClearAllPoints()
+        row.line:SetPoint("BOTTOMLEFT", 28, 5)
+        row.line:SetPoint("RIGHT", -8, 0)
+        row.line:SetText(Party(run))
+        row.line:Show()
+        row.open = function() Go("run", run) end
+        y = y + RUN_ROW
+    end
+    return y
+end
+
+local function ItemRow(d, y, i)
+    if d.player.isSelf then
+        local r, g, b = Accent()
+        Band(y, ITEM_ROW, r, g, b, 0.08)
+    else
+        Zebra(y, ITEM_ROW, i)
+    end
+    local row = Take("item", MakeItemRow)
+    row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+    row:SetWidth(INNER_WIDTH)
+    row.link = d.item
+    row.icon:SetTexture(ItemTexture(d.item))
+    StyleItemBorder(row, d.item)
+    row.item:SetText(d.item)
+    row.winner:SetText(d.player.short)
+    SetClassColor(row.winner, d.player.class)
+    SetClassIcon(row.cls, d.player.class)
+    local roll = (d.kind and KIND_ICON[d.kind] or "")
+        .. (d.tag and (" |cff" .. (LABEL_COLOR[d.kind] or "aaaaaa") .. d.tag .. "|r") or "")
+        .. (d.roll and (" " .. d.roll) or "")
+    row.roll:SetText(roll ~= "" and roll or "|cff6c695f-|r")
+    return y + ITEM_ROW
+end
+
+-- A boss heading of a run: a click opens what that boss can drop.
+local function MakeHeadButton()
+    local b = CreateFrame("Button", nil, content)
+    Highlight(b, 0.1)
+    b.name = Text(b)
+    b.name:SetPoint("LEFT", 8, 0)
+    b.clock = Text(b)
+    b.clock:SetPoint("RIGHT", -8, 0)
+    b.clock:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    b:SetScript("OnClick", function(self)
+        if self.boss then
+            Go("boss", self.boss, true)
+        end
+    end)
+    return b
+end
+
+local function RenderRun()
+    local run = view.run
+    local y = 0
+    for _, s in ipairs(Sections(run)) do
+        Band(y, HEAD_ROW, 0, 0, 0, 0.4)
+        local head = Take("head", MakeHeadButton)
+        head:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        head:SetSize(INNER_WIDTH, HEAD_ROW)
+        head.boss = s.boss -- "Other loot" (no boss) opens nothing
+        head:EnableMouse(s.boss ~= nil)
+        head.name:SetText(s.boss or ns.L("boss_other"))
+        head.name:SetTextColor(Accent())
+        head.clock:SetText(type(s.at) == "number" and date and date("%H:%M", s.at) or "")
+        y = y + HEAD_ROW
+        if #s.drops == 0 then
+            Label(ns.L("book_nothing"), 32, y + 6, 200)
+            y = y + ITEM_ROW
+        end
+        for i, d in ipairs(s.drops) do
+            y = ItemRow(d, y, i)
+        end
+        y = y + 4
+    end
+    return y
+end
+
+-- The run is still known (it may have been dropped from the history since the page was opened).
+local function Known(run)
+    for _, r in ipairs(ns.RunLog.List()) do
+        if r == run then
+            return true
+        end
+    end
+    return false
+end
+
+-- ----- the whole window -----
+-- keepScroll: redraw in place (a star clicked, an item's data arrived), not a new page.
+Render = function(keepScroll)
+    if not book then
+        return
+    end
+    ReleaseAll()
+    local list = Dungeons()
+    local e = view.level ~= "home" and Find(list, view.dungeon)
+    if not e then
+        view.level, trail = "home", {}
+    end
+    local home = view.level == "home"
+    book.home:SetShown(home)
+    book.bar:SetShown(home)
+    book.page:SetShown(not home)
+    book.star:Hide()
+    book.count:SetText("")
+    book.back:SetShown(not home)
+    if home then
+        RenderHome(list)
+        if not keepScroll then
+            book.homeScroll:SetVerticalScroll(0)
+        end
+        return
+    end
+    if view.level == "run" and not (view.run and Known(view.run)) then
+        view.level = "runs"
+    end
+
+    local pictured = BookArt.SetDungeonArt(book.banner, e.name, e.key, (BOOK_WIDTH - 2 * SUMMARY_PAD) / BANNER_HEIGHT)
+    book.banner:SetShown(pictured)
+    book.title:SetText(e.name)
+    book.info:SetText(ns.L("book_info", #BossList(e), #e.runs, MyWins(e.runs)))
+    book.tabRuns.label:SetText(ns.L("book_tab_runs", #e.runs))
+    local onBosses = view.level == "bosses" or view.level == "boss"
+    SetTab(book.tabBosses, onBosses)
+    SetTab(book.tabRuns, not onBosses)
+
+    local h
+    if view.level == "boss" then
+        h = RenderBoss(e)
+    elseif view.level == "runs" then
+        h = RenderRuns(e)
+    elseif view.level == "run" then
+        h = RenderRun()
+        SetStar(book.star, view.run)
+        book.star:Show()
+        book.count:SetText(FormatDate(view.run.startedAt) .. SUMMARY_DOT .. ns.Count("items", #view.run.drops)
+            .. SUMMARY_DOT .. ns.Count("players", view.run.rosterCount) .. SUMMARY_DOT
+            .. FormatDuration(ns.RunLog.Duration(view.run)))
+    else
+        view.level = "bosses"
+        h = RenderBosses(e)
+    end
+    content:SetHeight(math.max(h, 1))
+    if not keepScroll then
+        book.scroll:SetVerticalScroll(0)
+    end
+end
+
+-- A list panel (the summary window's look) moved to the given place; returns its scroll frame.
+local function Panel(fr, chrome, place)
+    local scroll = chrome.MakeListPanel(fr)
+    local panel = scroll:GetParent()
+    panel:ClearAllPoints()
+    place(panel)
+    return scroll
+end
+
+local function Scrolling(scroll, child)
+    scroll:SetScrollChild(child)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        local max = math.max(0, (child:GetHeight() or 0) - (self:GetHeight() or 0))
+        local v = (self:GetVerticalScroll() or 0) - delta * 30
+        self:SetVerticalScroll(math.min(math.max(v, 0), max))
+    end)
+end
+
+local function MakeTab(fr, text, onClick)
+    local tab = CreateFrame("Button", nil, fr)
+    tab:SetHeight(24)
+    tab.label = Text(tab)
+    tab.label:SetPoint("CENTER", 0, 1)
+    tab.label:SetText(text)
+    tab.line = tab:CreateTexture(nil, "ARTWORK")
+    tab.line:SetPoint("BOTTOMLEFT")
+    tab.line:SetPoint("BOTTOMRIGHT")
+    tab.line:SetHeight(2)
+    Highlight(tab, 0.08)
+    tab:SetScript("OnClick", onClick)
+    return tab
+end
+
+-- The search box of the front page: the game's search box look when it has one, else a plain dark box.
+local function MakeSearchBox(parent)
+    local ok, box = pcall(CreateFrame, "EditBox", nil, parent, "SearchBoxTemplate")
+    if not ok or not box then
+        box = CreateFrame("EditBox", nil, parent)
+        local bg = box:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0, 0, 0, 0.5)
+        box:SetTextInsets(6, 6, 0, 0)
+        box:SetFontObject("GameFontHighlightSmall")
+    end
+    box:SetSize(260, 22)
+    box:SetPoint("LEFT", parent, "LEFT", 6, 0)
+    box:SetAutoFocus(false)
+    if type(box.Instructions) == "table" and box.Instructions.SetText then
+        box.Instructions:SetText(ns.L("book_search"))
+    end
+    box:HookScript("OnTextChanged", function(self)
+        local text = self:GetText() or ""
+        if text ~= (view.search or "") then
+            view.search = text
+            Render()
+        end
+    end)
+    box:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+    end)
+    return box
+end
+
+-- Back: an arrow button in the top left corner (the game's "previous page" arrow), with its name as tooltip.
+local function MakeBackButton(fr)
+    local b = CreateFrame("Button", nil, fr)
+    b:SetSize(26, 26)
+    b:SetPoint("TOPLEFT", fr, "TOPLEFT", 6, -3)
+    b:SetFrameLevel(fr:GetFrameLevel() + 10) -- over the title band
+    pcall(b.SetNormalTexture, b, "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
+    pcall(b.SetPushedTexture, b, "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
+    pcall(b.SetHighlightTexture, b, "Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    b:SetScript("OnClick", Back)
+    b:SetScript("OnEnter", function(self)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(ns.L("book_back"), 1, 1, 1)
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function()
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+    end)
+    return b
+end
+
+local function CreateBook()
+    local chrome = ns.SummaryChrome
+    local fr
+    if BackdropTemplateMixin then
+        local ok, f = pcall(CreateFrame, "Frame", BOOK_FRAME_NAME, UIParent, "BackdropTemplate")
+        if ok then
+            fr = f
+        end
+    end
+    fr = fr or CreateFrame("Frame", BOOK_FRAME_NAME, UIParent)
+    fr:SetSize(BOOK_WIDTH, BOOK_HEIGHT)
+    fr:SetFrameStrata("HIGH")
+    fr:SetClampedToScreen(true)
+    fr:SetMovable(true)
+    fr:EnableMouse(true)
+    fr:RegisterForDrag("LeftButton")
+    fr:SetScript("OnDragStart", fr.StartMoving)
+    fr:SetScript("OnDragStop", fr.StopMovingOrSizing)
+    fr:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+    fr:Hide()
+
+    -- same look as the summary window: the dialog under Blizzard's UI, the UI addon's panel under a flat one
+    local themed = ns.Theme ~= nil and ns.Theme.IsFlat()
+    ns.summaryStyled = not themed and fr.SetBackdrop ~= nil and chrome.DecorateDialog(fr) ~= nil
+    if not ns.summaryStyled then
+        chrome.DecorateFlat(fr, themed)
+    end
+
+    -- the front page: a filter bar (search box, filter buttons) over the dungeon cards
+    local bar = CreateFrame("Frame", nil, fr)
+    bar:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -TOP)
+    bar:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -SUMMARY_PAD, -TOP)
+    bar:SetHeight(FILTER_HEIGHT)
+    fr.search = MakeSearchBox(bar)
+    fr.filters = {}
+    for i = #FILTERS, 1, -1 do
+        local f = FILTERS[i]
+        local label = (f.id == "favorites" and ("|T" .. STAR_FILE .. ":12:12|t ") or "") .. ns.L(f.text)
+        local chip = MakeTab(bar, label, function()
+            view.filter = f.id
+            Render()
+        end)
+        chip.filter = f.id
+        table.insert(fr.filters, 1, chip) -- placed by RenderHome, which leaves out the ones not shown
+    end
+    local homeScroll = Panel(fr, chrome, function(p)
+        p:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -(TOP + FILTER_HEIGHT + 6))
+        p:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -SUMMARY_PAD, SUMMARY_FOOT)
+    end)
+    cards = CreateFrame("Frame", nil, homeScroll)
+    cards:SetSize(INNER_WIDTH, 1)
+    Scrolling(homeScroll, cards)
+    fr.home, fr.homeScroll, fr.bar = homeScroll:GetParent(), homeScroll, bar
+    fr.noMatch = Text(fr.home)
+    fr.noMatch:SetPoint("TOP", fr.home, "TOP", 0, -24)
+    fr.noMatch:SetText(ns.L("book_no_match"))
+    fr.noMatch:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+
+    -- a dungeon's page: its picture with the name on it, the tabs, the list
+    local page = CreateFrame("Frame", nil, fr)
+    page:SetAllPoints()
+    fr.page = page
+    local back = page:CreateTexture(nil, "BACKGROUND")
+    back:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -TOP)
+    back:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -SUMMARY_PAD, -TOP)
+    back:SetHeight(BANNER_HEIGHT)
+    back:SetColorTexture(0, 0, 0, 0.5)
+    fr.banner = page:CreateTexture(nil, "BORDER")
+    fr.banner:SetAllPoints(back)
+    local shade = page:CreateTexture(nil, "ARTWORK") -- keeps the name readable on any picture
+    shade:SetAllPoints(back)
+    shade:SetColorTexture(1, 1, 1, 1)
+    Gradient(shade, "HORIZONTAL", 0, 0, 0, 0.85, 0, 0, 0, 0)
+    fr.title = page:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+    fr.title:SetPoint("LEFT", back, "LEFT", 16, 8)
+    fr.title:SetPoint("RIGHT", back, "RIGHT", -16, 0)
+    fr.title:SetJustifyH("LEFT")
+    fr.title:SetWordWrap(false)
+    fr.title:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+    fr.info = Text(page)
+    fr.info:SetPoint("TOPLEFT", fr.title, "BOTTOMLEFT", 0, -6)
+
+    fr.tabBosses = MakeTab(page, ns.L("book_tab_bosses"), function() Go("bosses") end)
+    fr.tabBosses:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -(TOP + BANNER_HEIGHT + 6))
+    fr.tabRuns = MakeTab(page, "", function() Go("runs") end)
+    fr.tabRuns:SetPoint("LEFT", fr.tabBosses, "RIGHT", 4, 0)
+
+    local scroll = Panel(page, chrome, function(p)
+        p:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -MAIN_TOP)
+        p:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -SUMMARY_PAD, SUMMARY_FOOT)
+    end)
+    content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(INNER_WIDTH, 1)
+    Scrolling(scroll, content)
+    fr.scroll = scroll
+
+    -- Redraw (soon, once for a burst of events) when an item the book waits for arrives, and when your gear changes
+    -- (Pawn compares against what you wear; its answers are reset on the same event, so the redraw comes after).
+    local redrawSoon = false
+    local function RedrawSoon()
+        if redrawSoon or not fr:IsShown() or not (C_Timer and C_Timer.After) then
+            return
+        end
+        redrawSoon = true
+        C_Timer.After(0.3, function()
+            redrawSoon = false
+            if fr:IsShown() then
+                Render(true)
+            end
+        end)
+    end
+    BookArt.OnFaceLearned(RedrawSoon)
+    pcall(fr.RegisterEvent, fr, "GET_ITEM_INFO_RECEIVED")
+    pcall(fr.RegisterEvent, fr, "PLAYER_EQUIPMENT_CHANGED")
+    fr:SetScript("OnEvent", function(_, event, itemID)
+        if event == "PLAYER_EQUIPMENT_CHANGED" then
+            RedrawSoon()
+        elseif asked[itemID] then
+            asked[itemID] = false
+            RedrawSoon()
+        end
+    end)
+
+    fr.star = MakeStarButton(fr)
+    fr.star:SetPoint("BOTTOMLEFT", SUMMARY_PAD + 2, 18)
+    fr.count = Text(fr)
+    fr.count:SetPoint("LEFT", fr.star, "RIGHT", 4, 0)
+    fr.count:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+
+    local function Close()
+        fr:Hide()
+    end
+    local close = chrome.MakeButton(fr, ns.L("close"), 80)
+    close:SetPoint("BOTTOMRIGHT", -(SUMMARY_PAD + 2), 13)
+    close:SetScript("OnClick", Close)
+    fr.back = MakeBackButton(fr)
+    if ns.summaryStyled then
+        local ok, x = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
+        if ok and x then
+            x:SetPoint("TOPRIGHT", -2, -2)
+            x:SetScript("OnClick", Close)
+        end
+    elseif ns.Theme then
+        local x = ns.Theme.CloseButton(fr)
+        x:SetPoint("RIGHT", fr, "TOPRIGHT", -4, -(ns.SUMMARY_HEADER / 2) - 1)
+        x:SetScript("OnClick", Close)
+    end
+    if type(UISpecialFrames) == "table" then
+        table.insert(UISpecialFrames, BOOK_FRAME_NAME) -- Esc closes it
+    end
+    return fr
+end
+
+local function Show()
+    if not book then
+        local ok, fr = pcall(CreateBook)
+        if not ok then
+            if geterrorhandler then
+                geterrorhandler()(fr)
+            end
+            return
+        end
+        book = fr
+    end
+    Render()
+    book:Show()
+end
+
+-- Opens the book on one run's page (the end-of-dungeon pop-up); Back leads to that dungeon's runs.
+local function ShowRun(run)
+    if type(run) ~= "table" then
+        return Show()
+    end
+    view.level, view.dungeon, view.run = "run", run.name, run
+    trail = {}
+    Show()
+end
+
+-- /wwt book
+local function Toggle()
+    if book and book:IsShown() then
+        book:Hide()
+    else
+        Show()
+    end
+end
+
+-- ===== shared with the other files =====
+ns.LootBook = { Toggle = Toggle, Show = Show, ShowRun = ShowRun, Refresh = function() if book and book:IsShown() then Render(true) end end }

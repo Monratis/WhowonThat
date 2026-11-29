@@ -194,7 +194,12 @@ local function BuildSummaryButton()
             self:Hide() -- right-click dismisses
             return
         end
-        local origin
+        if self.run.id ~= "sample" then
+            self:Hide()
+            ns.SummaryCall(ns.LootBook.ShowRun, self.run) -- this run's page in the loot book: loot boss by boss
+            return
+        end
+        local origin -- the /wwt test sample is not a saved run: it opens the summary window
         local l, r, t, bt = self:GetLeft(), self:GetRight(), self:GetTop(), self:GetBottom()
         if l and r and t and bt then
             local k = self:GetEffectiveScale() / UIParent:GetEffectiveScale() -- button units -> UIParent units
@@ -297,6 +302,7 @@ local function SetButtonInfo(b, run, count)
         end
     end
     local hint
+    local dungeon = ns.RunLog.EnsureIcon(run)
     local icon = #mine > 0 and ItemIcon(mine[#mine].item) or nil
     if #mine > 0 then
         hint = ns.L("you_won", mine[#mine].item)
@@ -307,6 +313,16 @@ local function SetButtonInfo(b, run, count)
         hint = ns.Count("items", count) .. SUMMARY_DOT .. ns.Count("players", run.rosterCount)
     end
     b.hint:SetText(hint)
+    -- the dungeon's own icon (only a file the game really has: an empty tile otherwise), else the loot book's
+    -- picture of the dungeon, else the item you won, else the loot bag
+    if dungeon and ns.BookArt.Exists(dungeon.file) and TrySetFile(b.icon, dungeon.file) then
+        local c = dungeon.coords
+        b.icon:SetTexCoord(c and c[1] or 0, c and c[2] or 1, c and c[3] or 0, c and c[4] or 1)
+        return
+    end
+    if ns.BookArt.SetDungeonArt(b.icon, run.name, ns.LootTable.KeyOfRun(run), 1) then
+        return
+    end
     if not (icon and TrySetFile(b.icon, icon)) then
         TrySetFile(b.icon, BAG_ICON)
     end
@@ -368,6 +384,7 @@ local function ShowPlacementPreview()
     b.text:SetText(ns.L("loot_summary"))
     b.hint:SetText(ns.L("btn_placing_hint"))
     TrySetFile(b.icon, BAG_ICON)
+    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     b:Show()
     b:Raise()
     b.pulse:Play()
@@ -456,7 +473,7 @@ local function ShowSummarySoon(run, delay)
     end
 end
 
--- /wwt summary
+-- /wwt summary: the current or the last run
 local function SummaryCommand()
     local run = (ns.summaryRun and #ns.summaryRun.drops > 0) and ns.summaryRun or ns.summaryLast
     if not run then

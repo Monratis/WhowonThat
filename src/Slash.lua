@@ -13,6 +13,7 @@ local function Help()
     Print(L("help_test"))
     Print(L("help_welcome"))
     Print(L("help_summary"))
+    Print(L("help_book"))
     Print(L("help_window"))
     Print(L("help_demo"))
     Print(L("help_minvalue"))
@@ -114,6 +115,8 @@ local function HandleSlash(input)
         Welcome()
     elseif cmd == "summary" then
         SummaryCall(ns.Summary.Command)
+    elseif cmd == "book" or cmd == "history" then
+        SummaryCall(ns.LootBook.Toggle)
     elseif cmd == "window" then
         if ((input or ""):match("^%s*%S+%s+(%S+)") or ""):lower() == "reset" then
             SummaryCall(ns.RollWindow.ResetPos)

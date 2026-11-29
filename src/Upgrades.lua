@@ -73,9 +73,9 @@ local function GainText(answer)
     return percent < 10 and string.format("+%.1f%%", percent) or string.format("+%d%%", math.floor(percent + 0.5))
 end
 
--- Pawn's arrow and the gain, in green, or nil when the item is no upgrade for you (or Pawn is not there, or the
--- option is off). withScale adds the name of the scale with the biggest gain.
-local function UpgradeMarker(link, withScale)
+-- Pawn's answer for an item ({ pct, scale } or { ilvl }), or nil when it is no upgrade for you (or Pawn is not
+-- there, or the option is off).
+local function Answer(link)
     if type(link) ~= "string" or (issecretvalue and issecretvalue(link)) then
         return nil
     end
@@ -89,6 +89,20 @@ local function UpgradeMarker(link, withScale)
             answers[link] = answer
         end
     end
+    return answer or nil
+end
+
+-- How much better the item is than your gear on your best Pawn scale (0.12 = 12%), or nil when it is no upgrade
+-- or only a higher item level.
+local function UpgradeGain(link)
+    local answer = Answer(link)
+    return answer and answer.pct or nil
+end
+
+-- Pawn's arrow and the gain, in green, or nil when the item is no upgrade for you (or Pawn is not there, or the
+-- option is off). withScale adds the name of the scale with the biggest gain.
+local function UpgradeMarker(link, withScale)
+    local answer = Answer(link)
     if not answer then
         return nil
     end
@@ -110,4 +124,4 @@ events:SetScript("OnEvent", function()
 end)
 
 -- ===== shared with the other files =====
-ns.PawnReady, ns.UpgradeMarker = PawnReady, UpgradeMarker
+ns.PawnReady, ns.UpgradeMarker, ns.UpgradeGain = PawnReady, UpgradeMarker, UpgradeGain
