@@ -68,6 +68,7 @@ globals = {
     "GetLocale",
     "UISpecialFrames",
     "UnitClass",
+    "UnitLevel",
     "IsAltKeyDown",
     "PlaySound",
     "SOUNDKIT",

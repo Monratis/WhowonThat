@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.16.2
+
+- The loot book shows each dungeon's level range on its card and on its page.
+- Dungeons with nothing for you are greyed out in the loot book: the ones outside your level range, and (with Pawn) the ones where Pawn found no upgrade among all their items.
+- Dungeons you have not played yet keep their picture in color, only slightly dimmed, so they no longer look like the greyed-out ones.
+
 ## 4.16.1
 
 - Fixed: the end-of-dungeon pop-up button could show an empty square instead of the dungeon's picture. It now uses the loot book's dungeon picture, and the item you won (or the loot bag) always shows underneath when the game has no picture.

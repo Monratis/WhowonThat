@@ -1080,16 +1080,20 @@ local function Index()
     return BY_BOSS, BY_NPC, KEY_OF_BOSS
 end
 
--- The dungeons in level order with their English names, for a list of every dungeon the table knows.
+-- The dungeons in level order: key, English name, and the level range the group finder suggests for it (the
+-- Classic ranges; a dungeon outside your range is shown faded in the loot book).
 local DUNGEONS = {
-    { "ragefire chasm", "Ragefire Chasm" }, { "wailing caverns", "Wailing Caverns" }, { "deadmines", "The Deadmines" },
-    { "shadowfang keep", "Shadowfang Keep" }, { "stockade", "The Stockade" }, { "blackfathom deeps", "Blackfathom Deeps" },
-    { "gnomeregan", "Gnomeregan" }, { "razorfen kraul", "Razorfen Kraul" }, { "scarlet monastery", "Scarlet Monastery" },
-    { "razorfen downs", "Razorfen Downs" }, { "uldaman", "Uldaman" }, { "zulfarrak", "Zul'Farrak" },
-    { "maraudon", "Maraudon" }, { "sunken temple", "Sunken Temple" }, { "blackrock depths", "Blackrock Depths" },
-    { "blackrock spire", "Blackrock Spire" }, { "dire maul east", "Dire Maul - East" },
-    { "dire maul west", "Dire Maul - West" }, { "dire maul north", "Dire Maul - North" }, { "scholomance", "Scholomance" },
-    { "stratholme main gate", "Stratholme - Main Gate" }, { "stratholme service entrance", "Stratholme - Service Entrance" },
+    { "ragefire chasm", "Ragefire Chasm", 13, 18 }, { "wailing caverns", "Wailing Caverns", 17, 24 },
+    { "deadmines", "The Deadmines", 17, 26 }, { "shadowfang keep", "Shadowfang Keep", 22, 30 },
+    { "stockade", "The Stockade", 24, 32 }, { "blackfathom deeps", "Blackfathom Deeps", 24, 32 },
+    { "gnomeregan", "Gnomeregan", 29, 38 }, { "razorfen kraul", "Razorfen Kraul", 29, 38 },
+    { "scarlet monastery", "Scarlet Monastery", 26, 45 }, { "razorfen downs", "Razorfen Downs", 37, 46 },
+    { "uldaman", "Uldaman", 41, 51 }, { "zulfarrak", "Zul'Farrak", 44, 54 }, { "maraudon", "Maraudon", 46, 55 },
+    { "sunken temple", "Sunken Temple", 50, 56 }, { "blackrock depths", "Blackrock Depths", 52, 60 },
+    { "blackrock spire", "Blackrock Spire", 55, 60 }, { "dire maul east", "Dire Maul - East", 55, 60 },
+    { "dire maul west", "Dire Maul - West", 57, 60 }, { "dire maul north", "Dire Maul - North", 57, 60 },
+    { "scholomance", "Scholomance", 58, 60 }, { "stratholme main gate", "Stratholme - Main Gate", 58, 60 },
+    { "stratholme service entrance", "Stratholme - Service Entrance", 58, 60 },
 }
 
 -- Dungeons whose wings are separate runs under one game name: the names a wing goes by (group finder, journal and
@@ -1216,6 +1220,16 @@ local function NameOf(key)
     return nil
 end
 
+-- The suggested level range of a dungeon the table knows (min, max), or nil.
+local function LevelRange(key)
+    for _, d in ipairs(DUNGEONS) do
+        if d[1] == key then
+            return d[3], d[4]
+        end
+    end
+    return nil
+end
+
 -- The bosses of a dungeon, { { boss name, npc = NPC ID, itemID, ... }, ... }, or nil.
 local function Dungeon(instanceName)
     local key = KeyOf(instanceName)
@@ -1274,5 +1288,5 @@ local function CanDrop(bossName, itemID)
 end
 
 -- ===== shared with the other files =====
-ns.LootTable = { Dungeon = Dungeon, KeyOf = KeyOf, KeyOfRun = KeyOfRun, List = List,
+ns.LootTable = { Dungeon = Dungeon, KeyOf = KeyOf, KeyOfRun = KeyOfRun, List = List, LevelRange = LevelRange,
     IsWing = IsWing, Family = Family, FamilyOf = FamilyOf, NameOf = NameOf, WingOfMap = WingOfMap, MissingLooks = MissingLooks, Boss = Boss, CanDrop = CanDrop }

@@ -45,6 +45,9 @@ local UPGRADE_MIN = 0.20 -- the book counts an item as an upgrade from this Pawn
 local GOLD_R, GOLD_G, GOLD_B = 1, 0.82, 0                  -- the journal's title gold
 local PARCH_R, PARCH_G, PARCH_B = 0.86, 0.80, 0.66         -- warm off-white: names of dungeons not played yet
 local SOFT_R, SOFT_G, SOFT_B = 0.80, 0.78, 0.72            -- secondary text on pictures
+local FADED_R, FADED_G, FADED_B = 0.55, 0.55, 0.55         -- names on cards of dungeons with nothing for you
+local OUT_R, OUT_G, OUT_B = 1, 0.45, 0.4                   -- a level range you are outside of
+local OUT_COLOR = "|cffff7366"                             -- the same color inside a text
 local STAR_FILE = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" -- the star of a favorite run
 
 local book          -- the window, made on first use
@@ -245,6 +248,7 @@ local function Dungeons()
     end
     for _, e in ipairs(list) do
         e.order = DungeonBook.Order(e.key or e.name)
+        e.minLevel, e.maxLevel = LootTable.LevelRange(e.key)
     end
     table.sort(list, function(a, b)
         if (a.order ~= nil) ~= (b.order ~= nil) then
@@ -395,23 +399,22 @@ end
 -- asked a few per frame in the background; the book redraws once they are done if any of them is an upgrade.
 local PAWN_PER_FRAME = 6
 local pawnQueue, pawnTried = {}, {} -- links waiting; [link] = true once asked (until new item data or gear)
-local pawnWorker, pawnFound
+local pawnWorker
 local onPawnDone -- set by the book: redraws it
 
+-- Once every asked item has its answer the book redraws: new upgrades get counted, and a dungeon with none at all
+-- gets faded (only a dungeon whose every item Pawn answered counts as "nothing for you").
 local function PawnStep(self)
     for _ = 1, PAWN_PER_FRAME do
         local link = table.remove(pawnQueue)
         if not link then
             self:Hide()
-            if pawnFound and onPawnDone then
+            if onPawnDone then
                 onPawnDone()
             end
-            pawnFound = false
             return
         end
-        if BigUpgrade(link) then
-            pawnFound = true
-        end
+        BigUpgrade(link)
     end
 end
 
@@ -428,25 +431,25 @@ local function AskPawnLater(link)
     pawnWorker:Show()
 end
 
--- Pawn's arrow for a loot table item; an item Pawn has not answered yet counts as none for now and is asked in the
--- background.
+-- Pawn's arrow for a loot table item, and whether Pawn has answered for it; an item Pawn has not answered yet
+-- counts as none for now and is asked in the background.
 local function KnownUpgradeOf(id, seen)
     local link = ItemLink(id, seen)
     if not link then
-        return nil
+        return nil, false
     end
     if ns.UpgradeAnswered(link) then
-        return BigUpgrade(link)
+        return BigUpgrade(link), true
     end
     AskPawnLater(link)
-    return nil
+    return nil, false
 end
 
 -- How many items of the dungeon's loot table would be upgrades for you (0 without Pawn), as far as Pawn has
--- answered yet.
+-- answered yet; and true once Pawn has answered for every item (only then does 0 mean "nothing for you").
 local function CountUpgrades(e)
     if not PawnOn() then
-        return 0
+        return 0, false
     end
     local seen = {}
     for _, run in ipairs(e.runs) do
@@ -457,15 +460,38 @@ local function CountUpgrades(e)
             end
         end
     end
-    local n = 0
+    local n, all, any = 0, true, false
     for _, boss in ipairs(BossList(e)) do
         for _, id in ipairs(boss.items) do
-            if KnownUpgradeOf(id, seen[id]) then
+            local arrow, answered = KnownUpgradeOf(id, seen[id])
+            if arrow then
                 n = n + 1
             end
+            all = all and answered
+            any = true
         end
     end
-    return n
+    return n, all and any
+end
+
+-- The player's level, or nil when the game does not tell it.
+local function PlayerLevel()
+    local level = UnitLevel and UnitLevel("player")
+    if type(level) ~= "number" or (issecretvalue and issecretvalue(level)) or level < 1 then
+        return nil
+    end
+    return level
+end
+
+-- True when you are below or above the dungeon's level range.
+local function OutOfRange(e)
+    local level = e.minLevel and PlayerLevel()
+    return level ~= nil and (level < e.minLevel or level > e.maxLevel)
+end
+
+-- "Level 17-24", or nil for a dungeon whose range the book does not know.
+local function LevelText(e)
+    return e.minLevel and ns.L("book_levels", e.minLevel, e.maxLevel) or nil
 end
 
 -- The run's loot by boss, in the order the bosses died; drops of no boss (trash) last as "Other loot".
@@ -632,6 +658,10 @@ local function MakeCard()
     b.name:SetWordWrap(false)
     b.name:SetShadowOffset(1, -1)
     b.name:SetShadowColor(0, 0, 0, 1)
+    b.level = Text(b)
+    b.level:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3)
+    b.level:SetShadowOffset(1, -1)
+    b.level:SetShadowColor(0, 0, 0, 1)
     b.runs = Text(b)
     b.runs:SetPoint("TOPRIGHT", -14, -15)
     b.info = Text(b)
@@ -708,13 +738,14 @@ local function Filtered(list)
         if filter == "upgrades" and not PawnOn() then
             filter = "all" -- Pawn gone or the option turned off since the button was clicked
         end
-        local upgrades = CountUpgrades(e)
+        local upgrades, allAnswered = CountUpgrades(e)
         local pass = filter == "played" and #e.runs > 0 or filter == "new" and #e.runs == 0
             or filter == "favorites" and HasFavorite(e) or filter == "upgrades" and upgrades > 0
             or filter == nil or filter == "all"
         local matched = pass and (text == "" or Match(e, text))
         if matched then
-            out[#out + 1] = { e = e, matched = matched ~= true and matched or nil, upgrades = upgrades }
+            out[#out + 1] = { e = e, matched = matched ~= true and matched or nil, upgrades = upgrades,
+                noUpgrades = allAnswered and upgrades == 0 }
         end
     end
     return out
@@ -734,13 +765,24 @@ local function RenderHome(list)
         if not pictured then
             card.bg:SetColorTexture(r * 0.25, g * 0.25, b * 0.25, 0.9)
         end
-        card.art:SetDesaturated(#e.runs == 0)
-        card.art:SetAlpha(#e.runs == 0 and 0.55 or 1) -- not played yet: a faded picture
+        local outOfRange = OutOfRange(e)
+        -- nothing for you here (wrong level, or Pawn found no upgrade): a grey picture; not played yet: a dimmer one
+        card.faded = outOfRange or f.noUpgrades
+        card.art:SetDesaturated(card.faded)
+        card.art:SetAlpha(card.faded and 0.35 or #e.runs == 0 and 0.75 or 1)
         card.name:SetText(e.name)
-        if #e.runs > 0 then
+        if card.faded then
+            card.name:SetTextColor(FADED_R, FADED_G, FADED_B)
+        elseif #e.runs > 0 then
             card.name:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
         else
             card.name:SetTextColor(PARCH_R, PARCH_G, PARCH_B)
+        end
+        card.level:SetText(LevelText(e) or "")
+        if outOfRange then
+            card.level:SetTextColor(OUT_R, OUT_G, OUT_B)
+        else
+            card.level:SetTextColor(SOFT_R, SOFT_G, SOFT_B)
         end
         card.runs:SetText(#e.runs > 0 and ns.L("book_tab_runs", #e.runs) or "")
         card.runs:SetTextColor(r, g, b)
@@ -751,12 +793,17 @@ local function RenderHome(list)
             card.info:SetText(f.matched) -- what the search found in this dungeon
             card.info:SetTextColor(r, g, b)
         else
-            card.info:SetText(ns.L("book_card", #BossList(e), MyWins(e.runs))
-                .. (f.upgrades > 0 and (SUMMARY_DOT .. UPGRADE_GREEN .. ns.L("book_upgrades", f.upgrades) .. "|r") or ""))
+            local upgrades = ""
+            if f.upgrades > 0 then
+                upgrades = SUMMARY_DOT .. UPGRADE_GREEN .. ns.L("book_upgrades", f.upgrades) .. "|r"
+            elseif f.noUpgrades then
+                upgrades = SUMMARY_DOT .. ns.L("book_no_upgrades")
+            end
+            card.info:SetText(ns.L("book_card", #BossList(e), MyWins(e.runs)) .. upgrades)
             card.info:SetTextColor(SOFT_R, SOFT_G, SOFT_B)
         end
         card.line:SetColorTexture(r, g, b, 1)
-        card.line:SetShown(#e.runs > 0)
+        card.line:SetShown(#e.runs > 0 and not card.faded)
         card.open = function() ChooseDungeon(e.name) end
     end
     book.noMatch:SetShown(#shown == 0)
@@ -1119,7 +1166,12 @@ Render = function(keepScroll)
     local pictured = BookArt.SetDungeonArt(book.banner, e.name, e.key, (BOOK_WIDTH - 2 * SUMMARY_PAD) / BANNER_HEIGHT)
     book.banner:SetShown(pictured)
     book.title:SetText(e.name)
-    book.info:SetText(ns.L("book_info", #BossList(e), #e.runs, MyWins(e.runs)))
+    local levels = LevelText(e)
+    if levels and OutOfRange(e) then
+        levels = OUT_COLOR .. levels .. "|r"
+    end
+    book.info:SetText((levels and (levels .. SUMMARY_DOT) or "") .. ns.L("book_info", #BossList(e), #e.runs,
+        MyWins(e.runs)))
     book.tabRuns.label:SetText(ns.L("book_tab_runs", #e.runs))
     local onBosses = view.level == "bosses" or view.level == "boss"
     SetTab(book.tabBosses, onBosses)
