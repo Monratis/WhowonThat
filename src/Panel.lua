@@ -95,27 +95,69 @@ local function OpenMinValuePopup()
     StaticPopup_Show("WWT_MIN_VALUE")
 end
 
+-- Slider whose value label is made by `format` (money, seconds, ...).
+local function AddSlider(category, key, label, tooltip, min, max, step, format)
+    local setting = Settings.RegisterAddOnSetting(category, "WWT_" .. key:upper(), key, ns.db,
+        Settings.VarType.Number, label, DEFAULTS[key])
+    local options = Settings.CreateSliderOptions(min, max, step)
+    local mixin = _G.MinimalSliderWithSteppersMixin
+    if mixin and mixin.Label and options.SetLabelFormatter then
+        options:SetLabelFormatter(mixin.Label.Right, format)
+    end
+    Settings.CreateSlider(category, setting, options, tooltip)
+    return setting
+end
+
+-- silver as money, 0 = off
+local function Money(v)
+    return v <= 0 and L("off") or ns.FormatMoney(v * 100)
+end
+
+-- The panel is split into pages (the addon's entry in the options list, with one sub-page per topic), so each
+-- page stays short. A game without sub-pages gets everything on one page, each page's name as a section header.
 local function RegisterPanel()
     if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterAddOnSetting
         and Settings.CreateCheckbox and Settings.CreateDropdown and Settings.CreateControlTextContainer) then
         return
     end
+    local hasSlider = Settings.CreateSlider and Settings.CreateSliderOptions
 
-    local category = Settings.RegisterVerticalLayoutCategory("Who Won That")
-    ns.settingsCategory = category
+    local main = Settings.RegisterVerticalLayoutCategory("Who Won That")
+    ns.settingsCategory = main
 
-    -- Section headers (skipped quietly if this game version has no such widget)
-    local function Header(text)
+    local function Layout(category)
         local panel = _G.SettingsPanel
-        if CreateSettingsListSectionHeaderInitializer and panel and panel.GetLayout then
-            local layout = panel:GetLayout(category)
-            if layout and layout.AddInitializer then
-                layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
-            end
+        local layout = panel and panel.GetLayout and panel:GetLayout(category)
+        return layout and layout.AddInitializer and layout or nil
+    end
+
+    -- Section header (skipped quietly if this game version has no such widget)
+    local function Header(category, text)
+        local layout = Layout(category)
+        if layout and CreateSettingsListSectionHeaderInitializer then
+            layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
         end
     end
 
-    local function AddBool(key, label, tooltip, onChange)
+    local function AddButton(category, name, text, onClick, tooltip)
+        local layout = Layout(category)
+        if layout and CreateSettingsButtonInitializer then
+            layout:AddInitializer(CreateSettingsButtonInitializer(name, text, onClick, tooltip, true))
+        end
+    end
+
+    local function Page(name)
+        if Settings.RegisterVerticalLayoutSubcategory then
+            local ok, sub = pcall(Settings.RegisterVerticalLayoutSubcategory, main, name)
+            if ok and sub then
+                return sub
+            end
+        end
+        Header(main, name)
+        return main
+    end
+
+    local function AddBool(category, key, label, tooltip, onChange)
         local setting = Settings.RegisterAddOnSetting(category, "WWT_" .. key:upper(), key, ns.db,
             Settings.VarType.Boolean, label, DEFAULTS[key])
         if onChange then
@@ -125,9 +167,9 @@ local function RegisterPanel()
     end
 
     -- Dropdown from a list of { value, label, tooltip }
-    local function AddChoice(key, label, tooltip, choices, varType, onChange)
+    local function AddChoice(category, key, label, tooltip, choices, onChange)
         local setting = Settings.RegisterAddOnSetting(category, "WWT_" .. key:upper(), key, ns.db,
-            varType or Settings.VarType.String, label, DEFAULTS[key])
+            Settings.VarType.String, label, DEFAULTS[key])
         if onChange then
             setting:SetValueChangedCallback(onChange)
         end
@@ -141,70 +183,69 @@ local function RegisterPanel()
         return Settings.CreateDropdown(category, setting, Options, tooltip)
     end
 
+    -- ===== Main page: general =====
+    Header(main, L("hdr_general"))
+    local languages = { { "auto", L("lang_auto"), L("language_tip") } }
+    for _, lang in ipairs(ns.LANGUAGES) do
+        languages[#languages + 1] = { lang[1], lang[2], "" }
+    end
+    AddChoice(main, "language", L("language"), L("language_tip"), languages, function()
+        ns.Print(L("lang_reload"))
+    end)
+    AddBool(main, "minimapButton", L("minimap_opt"), L("minimap_opt_tip"), function()
+        SummaryCall(ns.MinimapButton.Apply)
+    end)
+    AddButton(main, L("rw_demo_name"), L("rw_demo"), function() SummaryCall(ns.RollWindow.Demo) end, L("rw_demo_tip"))
+
     -- ===== Roll window =====
-    Header(L("hdr_window"))
-    AddBool("rollWindow", L("window_opt"), L("window_opt_tip"), function()
+    local window = Page(L("hdr_window"))
+    AddBool(window, "rollWindow", L("window_opt"), L("window_opt_tip"), function()
         SummaryCall(ns.RollWindow.SetEnabled, ns.db.rollWindow)
         SummaryCall(ns.LootFrames.Apply) -- the roll buttons and the toast need the roll window
     end)
-    -- how long a result stays before the window fades away (0 = never)
-    if Settings.CreateSlider and Settings.CreateSliderOptions then
-        local fadeSetting = Settings.RegisterAddOnSetting(category, "WWT_ROLLWINFADE", "rollWinFade", ns.db,
-            Settings.VarType.Number, L("rw_fade"), DEFAULTS.rollWinFade)
-        local options = Settings.CreateSliderOptions(0, 60, 5)
-        local mixin = _G.MinimalSliderWithSteppersMixin
-        if mixin and mixin.Label and options.SetLabelFormatter then
-            options:SetLabelFormatter(mixin.Label.Right, function(v)
-                return v <= 0 and L("rw_fade_never") or L("rw_fade_seconds", v)
-            end)
-        end
-        Settings.CreateSlider(category, fadeSetting, options, L("rw_fade_tip"))
+    if hasSlider then
+        -- how long a result stays before the window fades away (0 = never)
+        AddSlider(window, "rollWinFade", L("rw_fade"), L("rw_fade_tip"), 0, 60, 5, function(v)
+            return v <= 0 and L("rw_fade_never") or L("rw_fade_seconds", v)
+        end)
     end
-    AddBool("chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
-    AddBool("rollButtons", L("rb_opt"), L("rb_opt_tip"), function()
+    AddBool(window, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
+    AddBool(window, "wonToast", L("toast_opt"), L("toast_opt_tip"), function()
         SummaryCall(ns.LootFrames.Apply)
     end)
-    AddBool("wonToast", L("toast_opt"), L("toast_opt_tip"), function()
+
+    -- ===== Roll buttons, and the auto rolls they make (every rule off until turned on; never Need) =====
+    local buttons = Page(L("hdr_buttons"))
+    AddBool(buttons, "rollButtons", L("rb_opt"), L("rb_opt_tip"), function()
         SummaryCall(ns.LootFrames.Apply)
     end)
+    AddBool(buttons, "letterIcons", L("letters_opt"), L("letters_opt_tip"))
     local upgradeTip = L("upgrade_opt_tip")
     if not ns.PawnReady() then
         upgradeTip = upgradeTip .. "\n\n|cffff5555" .. L("upgrade_missing") .. "|r"
     end
-    AddBool("showUpgrades", L("upgrade_opt"), upgradeTip)
-
-    -- ===== Auto rolls (every rule off until turned on; never Need) =====
-    Header(L("hdr_auto"))
-    AddChoice("autoUnusable", L("auto_unusable"), L("auto_unusable_tip"), {
+    AddBool(buttons, "showUpgrades", L("upgrade_opt"), upgradeTip)
+    Header(buttons, L("hdr_auto"))
+    AddChoice(buttons, "autoUnusable", L("auto_unusable"), L("auto_unusable_tip"), {
         { "off", L("off"), "" },
         { "greed", L("auto_greed"), "" },
         { "pass", L("auto_pass"), "" },
     })
-    if Settings.CreateSlider and Settings.CreateSliderOptions then
-        local cheapSetting = Settings.RegisterAddOnSetting(category, "WWT_AUTOGREEDBELOW", "autoGreedBelow", ns.db,
-            Settings.VarType.Number, L("auto_cheap"), DEFAULTS.autoGreedBelow)
-        local options = Settings.CreateSliderOptions(0, 500, 5)
-        local mixin = _G.MinimalSliderWithSteppersMixin
-        if mixin and mixin.Label and options.SetLabelFormatter then
-            options:SetLabelFormatter(mixin.Label.Right, function(v)
-                return v <= 0 and L("off") or ns.FormatMoney(v * 100)
-            end)
-        end
-        Settings.CreateSlider(category, cheapSetting, options, L("auto_cheap_tip"))
+    if hasSlider then
+        AddSlider(buttons, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip"), 0, 500, 5, Money)
     end
 
     -- ===== Group chat =====
-    Header(L("hdr_group"))
-
-    local announceInit = AddChoice("announce", L("announce"), L("announce_tip"), {
+    local group = Page(L("hdr_group"))
+    local announceInit = AddChoice(group, "announce", L("announce"), L("announce_tip"), {
         { "off", L("off"), L("announce_off_tip") },
         { "all", L("announce_all"), L("announce_all_tip") },
-    }, nil, UpdateGroupEvents)
-    local detailInit = AddChoice("detail", L("detail"), L("detail_tip"), {
+    }, UpdateGroupEvents)
+    local detailInit = AddChoice(group, "detail", L("detail"), L("detail_tip"), {
         { "all", L("detail_all"), L("detail_all_tip") },
         { "rolls", L("detail_rolls"), L("detail_rolls_tip") },
         { "winner", L("detail_winner"), L("detail_winner_tip") },
-    }, nil, ApplyDetail)
+    }, ApplyDetail)
     if detailInit and detailInit.SetParentInitializer and announceInit then
         -- only meaningful while announcements are on
         detailInit:SetParentInitializer(announceInit, function()
@@ -213,69 +254,29 @@ local function RegisterPanel()
     end
 
     -- ===== Dungeon summary =====
-    Header(L("hdr_summary"))
-    AddBool("minimapButton", L("minimap_opt"), L("minimap_opt_tip"), function()
-        SummaryCall(ns.MinimapButton.Apply)
-    end)
-
-    AddChoice("summary", L("summary"), L("summary_tip"), {
+    local summary = Page(L("hdr_summary"))
+    AddChoice(summary, "summary", L("summary"), L("summary_tip"), {
         { "everyone", L("summary_everyone"), L("summary_everyone_tip") },
         { "mine", L("summary_mine"), L("summary_mine_tip") },
         { "off", L("off"), L("summary_off_tip") },
-    }, nil, function()
+    }, function()
         SummaryCall(ns.Summary.Refresh)
     end)
-
-    AddBool("showValues", L("values_opt"), L("values_opt_tip"))
-
+    AddBool(summary, "showValues", L("values_opt"), L("values_opt_tip"))
     -- items below this value (silver) are hidden from chat and not announced; 0 turns it off
-    if Settings.CreateSlider and Settings.CreateSliderOptions then
-        local minSetting = Settings.RegisterAddOnSetting(category, "WWT_MINVALUESILVER", "minValueSilver", ns.db,
-            Settings.VarType.Number, L("min_value"), DEFAULTS.minValueSilver)
-        local options = Settings.CreateSliderOptions(0, 200, 5)
-        local mixin = _G.MinimalSliderWithSteppersMixin
-        if mixin and mixin.Label and options.SetLabelFormatter then
-            options:SetLabelFormatter(mixin.Label.Right, function(v)
-                return v <= 0 and L("off") or ns.FormatMoney(v * 100)
-            end)
-        end
-        local tip = L("min_value_tip")
-        if not ns.HasPriceSource() then
-            tip = tip .. "\n\n|cffff5555" .. L("min_value_missing") .. "|r"
-        end
-        ns.minValueSetting = minSetting
-        Settings.CreateSlider(category, minSetting, options, tip)
+    local minTip = L("min_value_tip")
+    if not ns.HasPriceSource() then
+        minTip = minTip .. "\n\n|cffff5555" .. L("min_value_missing") .. "|r"
     end
-
-    -- ===== Language =====
-    Header(L("hdr_language"))
-
-    local languages = { { "auto", L("lang_auto"), L("language_tip") } }
-    for _, lang in ipairs(ns.LANGUAGES) do
-        languages[#languages + 1] = { lang[1], lang[2], "" }
+    if hasSlider then
+        ns.minValueSetting = AddSlider(summary, "minValueSilver", L("min_value"), minTip, 0, MIN_VALUE_MAX, 5, Money)
     end
-    AddChoice("language", L("language"), L("language_tip"), languages, nil, function()
-        ns.Print(L("lang_reload"))
-    end)
+    AddButton(summary, L("min_value"), L("min_value_btn"), OpenMinValuePopup, L("min_value_tip"))
+    AddButton(summary, L("btn_move_name"), L("btn_move"), ns.MoveSummaryButton, L("btn_move_tip"))
+    AddButton(summary, L("btn_reset_name"), L("btn_reset"), ns.ResetSummaryButtonPos, L("btn_reset_tip"))
 
-    -- ===== Buttons =====
-    local panel = _G.SettingsPanel
-    if CreateSettingsButtonInitializer and panel and panel.GetLayout then
-        local layout = panel:GetLayout(category)
-        if layout and layout.AddInitializer then
-            layout:AddInitializer(CreateSettingsButtonInitializer(L("rw_demo_name"),
-                L("rw_demo"), function() SummaryCall(ns.RollWindow.Demo) end, L("rw_demo_tip"), true))
-            layout:AddInitializer(CreateSettingsButtonInitializer(L("btn_move_name"),
-                L("btn_move"), ns.MoveSummaryButton, L("btn_move_tip"), true))
-            layout:AddInitializer(CreateSettingsButtonInitializer(L("btn_reset_name"),
-                L("btn_reset"), ns.ResetSummaryButtonPos, L("btn_reset_tip"), true))
-            layout:AddInitializer(CreateSettingsButtonInitializer(L("min_value"),
-                L("min_value_btn"), OpenMinValuePopup, L("min_value_tip"), true))
-        end
-    end
-
-    ns.RegisterIntegrations(category)
-    Settings.RegisterAddOnCategory(category)
+    ns.RegisterIntegrations(main)
+    Settings.RegisterAddOnCategory(main)
 end
 
 -- ===== shared with the other files =====

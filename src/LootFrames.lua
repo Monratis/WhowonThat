@@ -36,8 +36,10 @@ local BUTTONS = {
     { type = 0, tex = "Interface\\Buttons\\UI-GroupLoot-Pass", label = "PASS", fallback = "Pass" },
     { type = 3, tex = "Interface\\Buttons\\UI-GroupLoot-DE", label = "ROLL_DISENCHANT", fallback = "Disenchant",
         can = 8, reason = 11 },
-    { type = 2, tex = "Interface\\Buttons\\UI-GroupLoot-Coin", label = "GREED", fallback = "Greed", can = 7, reason = 10 },
-    { type = 1, tex = "Interface\\Buttons\\UI-GroupLoot-Dice", label = "NEED", fallback = "Need", can = 6, reason = 9 },
+    { type = 2, tex = "Interface\\Buttons\\UI-GroupLoot-Coin", label = "GREED", fallback = "Greed", can = 7, reason = 10,
+        kind = "greed" },
+    { type = 1, tex = "Interface\\Buttons\\UI-GroupLoot-Dice", label = "NEED", fallback = "Need", can = 6, reason = 9,
+        kind = "need" },
 }
 
 local function Label(b)
@@ -134,6 +136,35 @@ local function SlotEnter(self)
     GameTooltip:Show()
 end
 
+-- The auto roll countdown on a button (nil hides it). A letter under it is dimmed so the number stays readable.
+local function SetCount(b, seconds)
+    b.count:SetText(seconds or "")
+    b.count:SetShown(seconds ~= nil)
+    b.letter:SetAlpha(seconds and 0.25 or 1)
+end
+
+-- "ff9d4d" -> 1, 0.62, 0.3
+local function HexRGB(hex)
+    return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+end
+
+-- Need / Greed as a colored N / G instead of the dice and the coin (the "letters" setting); the textures stay on
+-- the button, only hidden, so turning the setting off brings them back at the next roll.
+local function StyleButton(b)
+    local letter = b.def.kind and ns.KindLetter(b.def.kind)
+    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture" }) do
+        local tex = b[get] and b[get](b)
+        if tex then
+            tex:SetAlpha(letter and 0 or 1)
+        end
+    end
+    b.letter:SetText(letter or "")
+    b.letter:SetShown(letter ~= nil)
+    if letter then
+        b.letter:SetTextColor(HexRGB(ns.LABEL_COLOR[b.def.kind]))
+    end
+end
+
 local function ButtonEnter(self)
     if not GameTooltip then
         return
@@ -159,7 +190,7 @@ local function ButtonClick(self)
         -- your own pick stops the auto roll (also while the game asks to confirm a bind on pickup pick)
         e.auto = nil
         for _, b in ipairs(e.row.buttons) do
-            b.count:Hide()
+            SetCount(b, nil)
         end
     end
     if not pcall(RollOnLoot, e.id, self.def.type) then
@@ -234,6 +265,10 @@ local function MakeRow()
         b.count:SetPoint("CENTER", 0, 0)
         b.count:SetTextColor(1, 0.82, 0)
         b.count:Hide()
+        b.letter = b:CreateFontString(nil, "ARTWORK")
+        Theme.SetFont(b.letter, 26, true)
+        b.letter:SetPoint("CENTER", 0, 0)
+        b.letter:Hide()
         row.buttons[i] = b
     end
     row.name = row:CreateFontString(nil, "OVERLAY")
@@ -289,7 +324,8 @@ local function Fill(e)
         local reason = def.reason and info[def.reason]
         local why = not usable and PlainNumber(reason) and _G["LOOT_ROLL_INELIGIBLE_REASON" .. reason] or nil
         b.entry, b.usable, b.why = e, usable, type(why) == "string" and why or nil
-        b.count:Hide()
+        StyleButton(b)
+        SetCount(b, nil)
         b:SetShown(not e.chosenAt and (usable or def.type ~= 3)) -- no Disenchant button when nobody can
         b:SetAlpha(usable and 1 or 0.3)
         local normal = b.GetNormalTexture and b:GetNormalTexture()
@@ -336,12 +372,7 @@ local function Readable(...)
     return true
 end
 
--- Our rows go where the game's own roll popups would be, as the player's UI has them. The game hangs its popups
--- from GroupLootContainer, which sits on top of the bottom managed column (BottomManagedFrameContainer, above the
--- action bars) unless a mover or an unlock mode of the player's UI has placed it elsewhere. Placed elsewhere: our
--- rows grow up from its spot. In the column (or never laid out): from the top of the column. Both frames are only
--- read, never changed; the place is looked up again for every roll, so a move in the UI is followed.
--- A place the player chose in a layout editor (Edit Mode, EllesmereUI) wins over all of that.
+-- The place the player chose in a layout editor, or nil.
 local function SavedPos()
     local p = ns.db and ns.db.rollBtnPos
     if type(p) == "table" and type(p.point) == "string" and type(p.relPoint) == "string"
@@ -351,6 +382,12 @@ local function SavedPos()
     return nil
 end
 
+-- Our rows go where the game's own roll popups would be, as the player's UI has them. The game hangs its popups
+-- from GroupLootContainer, which sits on top of the bottom managed column (BottomManagedFrameContainer, above the
+-- action bars) unless a mover or an unlock mode of the player's UI has placed it elsewhere. Placed elsewhere: our
+-- rows grow up from its spot. In the column (or never laid out): from the top of the column. Both frames are only
+-- read, never changed; the place is looked up again for every roll, so a move in the UI is followed.
+-- A place the player chose in a layout editor (Edit Mode, EllesmereUI) wins over all of that.
 local function Place()
     if prompt.moverOwned then
         return -- a UI addon's mover (ElvUI, TukUI, SpartanUI) keeps the anchor and the saved position
@@ -453,7 +490,7 @@ local function FireAuto(e)
     local auto = e.auto
     local b = ButtonOf(e, auto.type)
     if b then
-        b.count:Hide()
+        SetCount(b, nil)
     end
     local rollType = ns.AutoRoll.Decide(e.link, RollInfo(e.id))
     e.auto = nil
@@ -482,8 +519,7 @@ local function AutoTick(e, now)
     end
     local b = ButtonOf(e, e.auto.type)
     if b then
-        b.count:SetText(math.ceil(left))
-        b.count:Show()
+        SetCount(b, math.ceil(left))
     end
 end
 
@@ -533,14 +569,16 @@ local function BuildPrompt()
 end
 
 -- ===== position (layout editors: Movers.lua) =====
--- The rows grow up from the bottom edge, so whatever point an editor reports, the bottom middle is kept.
+-- The rows grow up from the bottom edge, so whatever point an editor reports, the bottom middle is kept. It is kept
+-- from the screen's bottom middle, so a new resolution or UI scale leaves it where it was on the screen.
 local function StorePos(point, relPoint, x, y)
     if not ns.db then
         return
     end
     local left, bottom, width = prompt and prompt:GetLeft(), prompt and prompt:GetBottom(), prompt and prompt:GetWidth()
-    if PlainNumber(left) and PlainNumber(bottom) and PlainNumber(width) then
-        ns.db.rollBtnPos = { point = "BOTTOM", relPoint = "BOTTOMLEFT", x = left + width / 2, y = bottom }
+    local screen = UIParent and UIParent:GetWidth()
+    if PlainNumber(left) and PlainNumber(bottom) and PlainNumber(width) and PlainNumber(screen) then
+        ns.db.rollBtnPos = { point = "BOTTOM", relPoint = "BOTTOM", x = left + width / 2 - screen / 2, y = bottom }
     elseif type(point) == "string" and type(x) == "number" and type(y) == "number" then
         ns.db.rollBtnPos = { point = point, relPoint = type(relPoint) == "string" and relPoint or point, x = x, y = y }
     end

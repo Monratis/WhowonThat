@@ -3,7 +3,7 @@ local _, ns = ...
 
 local ART, Acquire, DETAIL_HEAD, DETAIL_ROW = ns.ART, ns.Acquire, ns.DETAIL_HEAD, ns.DETAIL_ROW
 local FormatDuration, GOLD_B, GOLD_G, GOLD_R = ns.FormatDuration, ns.GOLD_B, ns.GOLD_G, ns.GOLD_R
-local Gradient, ItemTexture, KIND_ICON, LABEL_COLOR = ns.Gradient, ns.ItemTexture, ns.KIND_ICON, ns.LABEL_COLOR
+local Gradient, ItemTexture, KindIcon, LABEL_COLOR = ns.Gradient, ns.ItemTexture, ns.KindIcon, ns.LABEL_COLOR
 local MUTED_B, MUTED_G, MUTED_R, MakeDetailRow = ns.MUTED_B, ns.MUTED_G, ns.MUTED_R, ns.MakeDetailRow
 local MakeName, MakeStar, MakeText, MakeTile = ns.MakeName, ns.MakeStar, ns.MakeText, ns.MakeTile
 local PlaceBand, ReleaseAll, SUMMARY_DETAILS_WIDTH, SUMMARY_DOT = ns.PlaceBand, ns.ReleaseAll, ns.SUMMARY_DETAILS_WIDTH, ns.SUMMARY_DOT
@@ -214,7 +214,7 @@ local function RenderDetails(run, mineOnly, width)
             row.winner:SetText(d.player.short)
             SetClassColor(row.winner, d.player.class)
             SetClassIcon(row.cls, d.player.class)
-            local roll = (d.kind and KIND_ICON[d.kind] or "")
+            local roll = (d.kind and KindIcon(d.kind) or "")
                 .. (d.tag and (" |cff" .. (LABEL_COLOR[d.kind] or "aaaaaa") .. d.tag .. "|r") or "")
                 .. (d.roll and (" " .. d.roll) or "")
             if bad then

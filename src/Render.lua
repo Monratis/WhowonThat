@@ -41,6 +41,24 @@ local KIND_ICON = {
 -- Roll type colors: Need warm orange, Greed light blue, Pass grey
 local LABEL_COLOR = { need = "ff9d4d", greed = "6fb7ff", pass = "9d9d9d" }
 
+-- With the "letters" setting Need and Greed show as a colored N and G: the dice and the coin are easy to mix up
+-- at a glance. Pass keeps its icon.
+local KIND_LETTER = { need = "N", greed = "G" }
+
+-- The letter for a roll type while the setting is on, or nil (then the icon is used).
+local function KindLetter(kind)
+    return ns.db and ns.db.letterIcons and KIND_LETTER[kind] or nil
+end
+
+-- The roll type as an inline chat/text marker: the letter or the icon.
+local function KindIcon(kind)
+    local letter = KindLetter(kind)
+    if letter then
+        return "|cff" .. LABEL_COLOR[kind] .. letter .. "|r"
+    end
+    return KIND_ICON[kind] or ""
+end
+
 -- Ninja icon (the game's stealth icon, cropped to its picture) flags ninja loot: a Need roll on an item that is
 -- not for the player's class. The path is also used by the loot summary window.
 local NINJA_ICON_PATH = "Interface\\Icons\\Ability_Stealth"
@@ -257,6 +275,7 @@ local function FitsSpec(classFile, spec, item)
 end
 
 -- ===== shared with the other files =====
-ns.CanClassUse, ns.FitsSpec, ns.EncounterName, ns.KIND_ICON, ns.LABEL_COLOR = CanClassUse, FitsSpec, EncounterName, KIND_ICON, LABEL_COLOR
+ns.CanClassUse, ns.FitsSpec, ns.EncounterName, ns.LABEL_COLOR = CanClassUse, FitsSpec, EncounterName, LABEL_COLOR
+ns.KindIcon, ns.KindLetter = KindIcon, KindLetter
 ns.ICON_NINJA, ns.ICON_OFFSPEC, ns.NINJA_ICON_PATH, ns.ROLL_STATE, ns.RollOrder = ICON_NINJA, ICON_OFFSPEC, NINJA_ICON_PATH, ROLL_STATE, RollOrder
 ns.STATE_INFO, ns.ShortName, ns.UsableName, ns.printedDrops = STATE_INFO, ShortName, UsableName, printedDrops

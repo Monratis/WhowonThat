@@ -3,7 +3,7 @@
 -- can drop, who of your groups won it and how often it dropped) and My runs (your saved runs, and in one who won what).
 local _, ns = ...
 
-local ClassColor, DungeonBook, FormatDuration, KIND_ICON = ns.ClassColor, ns.DungeonBook, ns.FormatDuration, ns.KIND_ICON
+local ClassColor, DungeonBook, FormatDuration, KindIcon = ns.ClassColor, ns.DungeonBook, ns.FormatDuration, ns.KindIcon
 local LABEL_COLOR, MakeDetailRow, MatchFont, MUTED_B = ns.LABEL_COLOR, ns.MakeDetailRow, ns.MatchFont, ns.MUTED_B
 local MUTED_G, MUTED_R, SetClassColor, SetClassIcon = ns.MUTED_G, ns.MUTED_R, ns.SetClassColor, ns.SetClassIcon
 local ItemTexture, StyleItemBorder, Accent, Gradient = ns.ItemTexture, ns.StyleItemBorder, ns.SummaryAccent, ns.Gradient
@@ -1072,7 +1072,7 @@ local function ItemRow(d, y, i)
     row.winner:SetText(d.player.short)
     SetClassColor(row.winner, d.player.class)
     SetClassIcon(row.cls, d.player.class)
-    local roll = (d.kind and KIND_ICON[d.kind] or "")
+    local roll = (d.kind and KindIcon(d.kind) or "")
         .. (d.tag and (" |cff" .. (LABEL_COLOR[d.kind] or "aaaaaa") .. d.tag .. "|r") or "")
         .. (d.roll and (" " .. d.roll) or "")
     row.roll:SetText(roll ~= "" and roll or "|cff6c695f-|r")

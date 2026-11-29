@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.16.4
+
+- New option: show Need and Greed as a colored N and G instead of the dice and the coin - on the roll buttons, in the roll window and in the loot summary (Settings > Who Won That > Roll buttons).
+- The settings are split into pages: General, Roll window, Roll buttons (with the auto rolls), Group chat, Dungeon summary and Integrations, so each page stays short.
+- A setting saved with a broken value now falls back to its default instead of breaking its control in the panel; everything else you chose is kept.
+- The moved roll buttons keep their place on screen after a change of resolution or UI scale.
+
 ## 4.16.3
 
 - The roll buttons (Need / Greed) can be moved: in Blizzard's Edit Mode, ElvUI or TukUI (/moveui), SpartanUI and EllesmereUI's Unlock Mode. While the editor is open a stand-in shows where they go; with more rolls at once the rows still grow up from the spot you chose. Until you move them they stay where the game's own roll popups would be.

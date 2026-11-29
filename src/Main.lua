@@ -15,8 +15,10 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
     if event == "ADDON_LOADED" and arg1 == ADDON then
         WhoWonThatDB = WhoWonThatDB or {}
         ns.db = WhoWonThatDB
+        -- Only a missing setting, or one of the wrong type (a hand-edited file, a very old version) that would break
+        -- its control in the panel, gets the default: everything else the player chose is kept as it is.
         for k, v in pairs(DEFAULTS) do
-            if ns.db[k] == nil then
+            if type(ns.db[k]) ~= type(v) then
                 ns.db[k] = v
             end
         end

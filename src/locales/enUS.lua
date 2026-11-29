@@ -142,6 +142,8 @@ ns.locales.enUS = {
 
     -- roll window
     hdr_window = "Roll window",
+    hdr_general = "General",
+    hdr_buttons = "Roll buttons",
     window_opt = "Show the roll window",
     window_opt_tip = "A small window that plays every loot roll live: who chose Need, Greed or Pass, the numbers spinning in one after another (the best one lands last) and the winner. Between rolls it shows what everyone in your group has won. It opens in dungeons and raids and whenever a roll starts. Drag it to move it, drag its corner to make it wider, Ctrl + mouse wheel to scale it.",
     rw_no_loot = "No loot yet - rolls will show up here.",
@@ -182,6 +184,8 @@ ns.locales.enUS = {
     chat_greed = "Greed",
     rb_opt = "Roll with the roll window's buttons",
     rb_opt_tip = "Need, Greed and Pass for every item you can roll on, right at the roll window, in place of the game's roll frames. Off: the game's roll frames as before. Turning it off takes effect after a /reload.",
+    letters_opt = "Letters N / G instead of Need / Greed icons",
+    letters_opt_tip = "Shows Need as an orange N and Greed as a blue G instead of the dice and the coin: on the roll buttons, in the roll window and in the loot summary. Pass keeps its icon. Takes effect from the next roll.",
     rb_reload = "The game's roll frames come back after a /reload.",
     toast_opt = "Own loot toast",
     toast_opt_tip = "When you win a roll, the addon shows its own toast in the item's rarity look once the numbers have landed, in place of the game's \"you won\" alert.",
