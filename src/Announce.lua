@@ -589,9 +589,14 @@ local function PumpQueue()
     end
     local locked = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
     if not locked then
-        entry.send(entry.text, entry.channel)
-        if entry.onSent then
-            entry.onSent()
+        -- protected: an error here (the group gone since the line was queued) would leave `sending` set for good
+        -- and nothing would ever be announced again this session
+        local ok, err = pcall(entry.send, entry.text, entry.channel)
+        if ok and entry.onSent then
+            ok, err = pcall(entry.onSent)
+        end
+        if not ok and geterrorhandler then
+            geterrorhandler()(err)
         end
     end
     if #sendQueue > 0 and C_Timer and C_Timer.After then

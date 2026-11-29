@@ -654,7 +654,13 @@ local function OnGameToast(system, link, _, rollType)
         return
     end
     claimed[link] = nil
-    gameSounded[link] = GetTime()
+    local now = GetTime()
+    for k, t in pairs(gameSounded) do
+        if now - t > 60 then -- past the time GameSounded looks back: nobody asks for it any more
+            gameSounded[k] = nil
+        end
+    end
+    gameSounded[link] = now
     local pool = system.alertFramePool
     if type(pool) ~= "table" or type(pool.EnumerateActive) ~= "function" then
         return
@@ -776,6 +782,7 @@ if events then
             for i = #entries, 1, -1 do
                 Remove(entries[i].id)
             end
+            wipe(durations)
         elseif event == "LOOT_ITEM_ROLL_WON" then
             OnRollWon(a1, a3, a4) -- itemLink, quantity, rollType, roll
         end

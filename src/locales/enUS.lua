@@ -68,6 +68,7 @@ ns.locales.enUS = {
     no_summary = "No loot summary yet. It fills with the items won during a dungeon run.",
     help_book = "/wwt book - the loot book: every saved dungeon run, who won what from which boss",
     book_back = "Back",
+    book_title = "Loot Book",
     book_nothing = "nothing won",
     book_favorite = "Mark as favorite: kept for good",
     book_unfavorite = "Remove from favorites",

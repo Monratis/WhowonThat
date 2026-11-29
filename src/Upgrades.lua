@@ -92,6 +92,11 @@ local function Answer(link)
     return answer or nil
 end
 
+-- True when Pawn already answered for this item, so asking again costs nothing.
+local function UpgradeAnswered(link)
+    return type(link) == "string" and answers[link] ~= nil
+end
+
 -- How much better the item is than your gear on your best Pawn scale (0.12 = 12%), or nil when it is no upgrade
 -- or only a higher item level.
 local function UpgradeGain(link)
@@ -124,4 +129,5 @@ events:SetScript("OnEvent", function()
 end)
 
 -- ===== shared with the other files =====
-ns.PawnReady, ns.UpgradeMarker, ns.UpgradeGain = PawnReady, UpgradeMarker, UpgradeGain
+ns.PawnReady, ns.UpgradeMarker, ns.UpgradeGain, ns.UpgradeAnswered = PawnReady, UpgradeMarker, UpgradeGain,
+    UpgradeAnswered

@@ -327,7 +327,8 @@ end
 
 -- Dialog look: dialog border + dark background, a warm sheen under the title and a shade at the bottom,
 -- and the title plate (3 slices of the dialog header art) over the top edge. Returns the title font string.
-local function DecorateDialog(fr)
+-- `bare` leaves out the title plate (the loot book draws its own header); then it returns true.
+local function DecorateDialog(fr, bare)
     local ok = pcall(fr.SetBackdrop, fr, {
         bgFile = ART.dialogBg,
         edgeFile = ART.dialogEdge,
@@ -349,6 +350,9 @@ local function DecorateDialog(fr)
     shade:SetPoint("BOTTOMRIGHT", -7, 7)
     shade:SetHeight(56)
     Gradient(shade, "VERTICAL", 0, 0, 0, 0.4, 0, 0, 0, 0)
+    if bare then
+        return true
+    end
 
     local title = fr:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetText("WHO WON THAT")
@@ -376,8 +380,9 @@ local function DecorateDialog(fr)
 end
 
 -- Flat look: a header band with the centered title in the accent color. Under a flat UI (EllesmereUI, ElvUI,
--- TukUI) the window gets that UI's own panel; otherwise a dark rectangle with a thin gold edge.
-local function DecorateFlat(fr, themed)
+-- TukUI) the window gets that UI's own panel; otherwise a dark rectangle with a thin gold edge. `bare` leaves out
+-- the header band and title (the loot book draws its own header).
+local function DecorateFlat(fr, themed, bare)
     if themed then
         ns.Theme.Panel(fr)
     else
@@ -385,6 +390,9 @@ local function DecorateFlat(fr, themed)
         bg:SetAllPoints()
         bg:SetColorTexture(0.06, 0.07, 0.09, 0.95)
         AddEdges(fr, "BORDER", GOLD_R, GOLD_G, GOLD_B, 0.8)
+    end
+    if bare then
+        return
     end
     local r, g, b = Accent()
     local headBg = fr:CreateTexture(nil, "BORDER")

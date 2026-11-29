@@ -144,6 +144,7 @@ return {
         local function search(text)
             box:SetText(text)
             box:GetScript("OnTextChanged")(box, true)
+            w:advance(0.5) -- the search runs once typing pauses
             return World.screen(me)
         end
         clickText(me, "Played")
@@ -169,7 +170,8 @@ return {
     { "with Pawn: upgrades are marked on the boss page, counted on bosses and cards, and can be filtered", function(w, t)
         local me, b = group(w)
         me.env.PawnIsReady = function() return true end
-        me.env.PawnGetItemData = function(link) return { Link = link } end
+        local asked = 0
+        me.env.PawnGetItemData = function(link) asked = asked + 1 return { Link = link } end
         me.env.PawnIsItemAnUpgrade = function(it) -- the cape is a 25% upgrade, the barb only 12% (too small)
             if it.Link:find("5193", 1, true) then
                 return { { ScaleName = "Frost", LocalizedScaleName = "Frost", PercentUpgrade = 0.25 } }
@@ -181,7 +183,12 @@ return {
         me.env.PawnCommon = { ShowItemLevelUpgrades = false }
         deadmines(w, me, b, "Brakk", CAPE)
         deadmines(w, me, b, "Brakk", BARB)
+        asked = 0
         me.slash("/wwt book")
+        t.eq(asked, 0, "opening the book does not wait for Pawn") -- asking it about every item at once froze the game
+        w:advance(10) -- Pawn is asked a few items per frame...
+        w:advance(1) -- ...then the book redraws
+        t.ok(asked >= 2, "the items were asked in the background")
         t.has(World.screen(me), "1 upgrades") -- the cape; the barb's 12% does not count
         clickText(me, "Upgrades")
         local screen = World.screen(me)
@@ -246,7 +253,7 @@ return {
     end },
     { "every boss has an NPC ID and only number item IDs", function(w, t)
         local lt = client(w).ns.LootTable
-        for _, name in ipairs({ "Ragefire Chasm", "Wailing Caverns", "Deadmines", "Stratholme" }) do
+        for _, name in ipairs({ "Ragefire Chasm", "Wailing Caverns", "Deadmines", "Stratholme - Main Gate" }) do
             for _, boss in ipairs(lt.Dungeon(name)) do
                 t.ok(type(boss.npc) == "number", boss[1] .. " has an NPC ID")
                 t.ok(#boss > 1, boss[1] .. " has loot")
@@ -255,5 +262,96 @@ return {
                 end
             end
         end
+    end },
+    { "Dire Maul and Stratholme wings are dungeons of their own, told apart by name or by their bosses", function(w, t)
+        local lt = client(w).ns.LootTable
+        t.eq(lt.KeyOf("Dire Maul - Warpwood Quarter"), "dire maul east", "group finder name of the east wing")
+        t.eq(lt.KeyOf("Dire Maul - Capital Gardens"), "dire maul west", "group finder name of the west wing")
+        t.eq(lt.KeyOf("Dire Maul North"), "dire maul north", "short name of the north wing")
+        t.eq(lt.KeyOf("Stratholme - Service Entrance"), "stratholme service entrance", "undead side")
+        t.ok(lt.KeyOf("Dire Maul") == nil, "the bare name does not tell the wing")
+        t.eq(lt.KeyOfRun({ name = "Dire Maul", kills = { { id = 361, name = "x" } }, drops = {} }), "dire maul west",
+            "a last boss's fight ID tells the wing in any language")
+        t.eq(lt.KeyOfRun({ name = "Dire Maul", kills = { { name = "Guard Fengus" } }, drops = {} }), "dire maul north",
+            "a boss name tells the wing")
+        t.eq(lt.KeyOfRun({ name = "Stratholme", kills = {}, drops = { { boss = "Timmy the Cruel" } } }),
+            "stratholme main gate", "a drop's boss tells the wing")
+        t.ok(lt.Dungeon("Dire Maul - East")[1][1] == "Lethtendris", "east starts with Lethtendris")
+        t.ok(lt.Dungeon("Stratholme - Service Entrance")[1][1] == "Baroness Anastari", "undead side starts with Anastari")
+    end },
+    { "runs in one game dungeon name get a card per wing on the front page", function(w, t)
+        local me, b = group(w)
+        for _, fight in ipairs({ { 346, "Alzzin the Wildshaper" }, { 368, "King Gordok" } }) do
+            w:enterInstance({ me, b }, dungeon("Dire Maul"))
+            w:encounter(fight[1], fight[2])
+            w:drop(fight[1], BARB):roll("Brakk", "need", 60):finish("Brakk")
+            w:advance(2)
+            for _, x in ipairs(w.clients) do x.fire("ENCOUNTER_END", fight[1], fight[2], 1, 5, 1) end
+            w:advance(90)
+            w:enterInstance({ me, b }, nil)
+            w:advance(2)
+        end
+        me.slash("/wwt book")
+        local screen = World.screen(me)
+        t.has(screen, "Dire Maul - East")
+        t.has(screen, "Dire Maul - West")
+        t.has(screen, "Dire Maul - North")
+        t.has(screen, "Stratholme - Main Gate")
+        t.has(screen, "Stratholme - Service Entrance")
+        t.eq(select(2, screen:gsub("My runs %(1%)", "")), 2, "each played wing counts its own run")
+        local east, west, north = screen:find("Dire Maul %- East"), screen:find("Dire Maul %- West"),
+            screen:find("Dire Maul %- North")
+        t.ok(east < west and west < north, "wings in the order east, west, north")
+        me.ns.LootBook.ShowRun(me.ns.RunLog.List()[1]) -- the pop-up at the end of a run opens its page
+        screen = World.screen(me)
+        t.lacks(screen, "Ragefire Chasm") -- not thrown back to the front page
+        t.has(screen, "King Gordok")
+    end },
+    { "the map you stand on tells the wing, even before a boss dies", function(w, t)
+        local me, b = group(w)
+        local inside = dungeon("Dire Maul")
+        inside.mapID = 236 -- a floor of Dire Maul West
+        w:enterInstance({ me, b }, inside)
+        w:advance(2)
+        local run = me.ns.summaryRun
+        t.ok(run ~= nil, "a run started")
+        t.eq(run.wing, "dire maul west", "the wing was noted on entering")
+        t.eq(me.ns.LootTable.KeyOfRun(run), "dire maul west", "the run belongs to the west wing")
+    end },
+    { "five runs are kept per wing, not per Dire Maul as a whole", function(w, t)
+        local me, b = group(w)
+        local function run(mapID, fight, boss)
+            local inside = dungeon("Dire Maul")
+            inside.mapID = mapID
+            w:enterInstance({ me, b }, inside)
+            w:encounter(fight, boss)
+            w:drop(fight, BARB):roll("Brakk", "need", 60):finish("Brakk")
+            w:advance(2)
+            for _, x in ipairs(w.clients) do x.fire("ENCOUNTER_END", fight, boss, 1, 5, 1) end
+            w:advance(90)
+            w:enterInstance({ me, b }, nil)
+            w:advance(2)
+        end
+        run(236, 361, "Prince Tortheldrin") -- one west run first...
+        for _ = 1, 6 do
+            run(239, 346, "Alzzin the Wildshaper") -- ...then six east runs
+        end
+        local east, west = 0, 0
+        for _, r in ipairs(me.ns.RunLog.List()) do -- the history only: the last run is still the live one
+            if r.archived and r.wing == "dire maul east" then east = east + 1 end
+            if r.wing == "dire maul west" then west = west + 1 end
+        end
+        t.eq(east, 5, "five finished east runs kept")
+        t.eq(west, 1, "the west run is not pushed out by the east ones")
+    end },
+    { "the book opened right after login does not read the group finder at once: it is read in the background", function(w, t)
+        local me = client(w)
+        local calls = 0
+        me.env.GetLFGDungeonInfo = function() calls = calls + 1 return nil end
+        me.slash("/wwt book")
+        t.eq(calls, 0, "nothing read while opening")
+        w:advance(3)
+        t.ok(calls >= 3500, "read in the background")
+        t.has(World.screen(me), "Ragefire Chasm")
     end },
 }

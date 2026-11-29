@@ -59,6 +59,23 @@ local function Text(id)
     return text
 end
 
+-- string.format that also takes a number with a fraction for %d: Lua 5.4 (WoW Forever) raises an error there where
+-- the old Lua 5.1 just cut it off. Such numbers are rounded and the text formatted again.
+local unpackArgs = table.unpack or unpack
+local function Format(text, ...)
+    local ok, result = pcall(string.format, text, ...)
+    if ok then
+        return result
+    end
+    local n, args = select("#", ...), { ... }
+    for i = 1, n do
+        if type(args[i]) == "number" then
+            args[i] = math.floor(args[i] + 0.5)
+        end
+    end
+    return string.format(text, unpackArgs(args, 1, n))
+end
+
 local L = setmetatable({}, {
     __call = function(_, id, ...)
         local text = Text(id)
@@ -66,7 +83,7 @@ local L = setmetatable({}, {
             return id
         end
         if select("#", ...) > 0 then
-            return string.format(text, ...)
+            return Format(text, ...)
         end
         return text
     end,
@@ -79,7 +96,7 @@ local function Count(id, n)
         return tostring(n)
     end
     local text = forms[PluralCategory(Active(), n)] or forms.other or forms.one
-    return string.format(text, n)
+    return Format(text, n)
 end
 
 -- ===== shared with the other files =====

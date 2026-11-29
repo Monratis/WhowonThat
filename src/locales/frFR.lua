@@ -65,6 +65,7 @@ ns.locales.frFR = {
     no_summary = "Pas encore de résumé du butin. Il se remplit avec les objets gagnés pendant un donjon.",
     help_book = "/wwt book - le livre du butin : chaque donjon enregistré, qui a gagné quoi sur quel boss",
     book_back = "Retour",
+    book_title = "Livre du butin",
     book_nothing = "rien gagné",
     book_favorite = "Marquer comme favori : conservé pour de bon",
     book_unfavorite = "Retirer des favoris",

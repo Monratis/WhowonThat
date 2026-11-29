@@ -62,4 +62,9 @@ return {
         end
         t.has(table.concat(said, " | "), "won by")
     end },
+    { "a number with a fraction in a %d text does not raise an error (Lua 5.4)", function(w, t)
+        local c = w:addClient({ name = "Monra", class = "MAGE" })
+        t.eq(c.ns.L("upgrade_ilvl", 2.6), "+3 ilvl", "rounded")
+        t.eq(c.ns.Count("items", 2.0), "2 items", "a whole float still counts")
+    end },
 }

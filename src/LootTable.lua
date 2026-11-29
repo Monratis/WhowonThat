@@ -6,8 +6,9 @@ local _, ns = ...
 local Simple = ns.DungeonBook.Simple
 
 -- [dungeon] = { { boss name, npc = NPC ID, look = display ID of its model, itemID, ... }, ... } in kill order. The dungeon name is in the DungeonBook
--- form (lowercase letters and spaces, no leading "the"); wings of one dungeon share one entry. Boss names are the
--- English ones, as shown when the game has not told us the local name yet.
+-- form (lowercase letters and spaces, no leading "the"); wings of one dungeon share one entry, except the wings
+-- that are separate runs (see WINGS). Boss names are the English ones, as shown when the game has not told us the
+-- local name yet.
 local LOOT = {
     ["ragefire chasm"] = {
         { "Oggleflint", npc = 11517, look = 11611,
@@ -761,7 +762,7 @@ local LOOT = {
             22269, -- Shadow Prowler's Cloak
         },
     },
-    ["dire maul"] = {
+    ["dire maul east"] = {
         { "Lethtendris", npc = 14327, look = 14378,
             18301, -- Lethtendris's Wand
             18302, -- Band of Vigor
@@ -794,6 +795,8 @@ local LOOT = {
             18327, -- Whipvine Cord
             18328, -- Shadewood Cloak
         },
+    },
+    ["dire maul west"] = {
         { "Tendris Warpwood", npc = 11489, look = 14383,
             18393, -- Warpwood Binding
             18352, -- Petrified Bark Shield
@@ -837,6 +840,8 @@ local LOOT = {
             18395, -- Emerald Flame Ring
             18396, -- Mind Carver
         },
+    },
+    ["dire maul north"] = {
         { "Stomper Kreeg", npc = 14322, look = 11545,
             18425, -- Kreeg's Mug
         },
@@ -928,7 +933,7 @@ local LOOT = {
             22433, -- Don Mauricio's Band of Domination
         },
     },
-    ["stratholme"] = {
+    ["stratholme main gate"] = {
         { "The Unforgiven", npc = 10516, look = 10771,
             13404, -- Mask of the Unforgiven
             13405, -- Wailing Nightbane Pauldrons
@@ -975,6 +980,8 @@ local LOOT = {
             18718, -- Grand Crusader's Helm
             18720, -- Shroud of the Nathrezim
         },
+    },
+    ["stratholme service entrance"] = {
         { "Baroness Anastari", npc = 10436, look = 10698,
             18728, -- Anastari Heirloom
             13514, -- Wail of the Banshee
@@ -1056,19 +1063,21 @@ local LOOT = {
     },
 }
 
--- Lookups by boss name and NPC ID, built on first use (not while the addon loads).
-local BY_BOSS, BY_NPC
+-- Lookups by boss name and NPC ID, and the dungeon of each boss name, built on first use (not while the addon loads).
+local BY_BOSS, BY_NPC, KEY_OF_BOSS
 local function Index()
     if not BY_BOSS then
-        BY_BOSS, BY_NPC = {}, {}
-        for _, bosses in pairs(LOOT) do
+        BY_BOSS, BY_NPC, KEY_OF_BOSS = {}, {}, {}
+        for key, bosses in pairs(LOOT) do
             for _, boss in ipairs(bosses) do
-                BY_BOSS[Simple(boss[1]) or boss[1]] = boss
+                local name = Simple(boss[1]) or boss[1]
+                BY_BOSS[name] = boss
                 BY_NPC[boss.npc] = boss
+                KEY_OF_BOSS[name] = key
             end
         end
     end
-    return BY_BOSS, BY_NPC
+    return BY_BOSS, BY_NPC, KEY_OF_BOSS
 end
 
 -- The dungeons in level order with their English names, for a list of every dungeon the table knows.
@@ -1078,8 +1087,25 @@ local DUNGEONS = {
     { "gnomeregan", "Gnomeregan" }, { "razorfen kraul", "Razorfen Kraul" }, { "scarlet monastery", "Scarlet Monastery" },
     { "razorfen downs", "Razorfen Downs" }, { "uldaman", "Uldaman" }, { "zulfarrak", "Zul'Farrak" },
     { "maraudon", "Maraudon" }, { "sunken temple", "Sunken Temple" }, { "blackrock depths", "Blackrock Depths" },
-    { "blackrock spire", "Blackrock Spire" }, { "dire maul", "Dire Maul" }, { "scholomance", "Scholomance" },
-    { "stratholme", "Stratholme" },
+    { "blackrock spire", "Blackrock Spire" }, { "dire maul east", "Dire Maul - East" },
+    { "dire maul west", "Dire Maul - West" }, { "dire maul north", "Dire Maul - North" }, { "scholomance", "Scholomance" },
+    { "stratholme main gate", "Stratholme - Main Gate" }, { "stratholme service entrance", "Stratholme - Service Entrance" },
+}
+
+-- Dungeons whose wings are separate runs under one game name: the names a wing goes by (group finder, journal and
+-- the common short ones), the map IDs of its floors and the fight IDs of its last boss: the game's dungeon name alone
+-- does not tell the wing, the map the player stands on does.
+local WINGS = {
+    ["dire maul east"] = { family = "dire maul", maps = { 239, 240 }, encounters = { 346 },
+        "dire maul east", "dire maul warpwood quarter" },
+    ["dire maul west"] = { family = "dire maul", maps = { 236, 237, 238 }, encounters = { 361 },
+        "dire maul west", "dire maul capital gardens" },
+    ["dire maul north"] = { family = "dire maul", maps = { 235 }, encounters = { 368 },
+        "dire maul north", "dire maul gordok commons" },
+    ["stratholme main gate"] = { family = "stratholme", maps = { 317 }, encounters = { 478 },
+        "stratholme main gate", "stratholme living", "stratholme live" },
+    ["stratholme service entrance"] = { family = "stratholme", maps = { 318 }, encounters = { 484 },
+        "stratholme service entrance", "stratholme service gate", "stratholme undead", "stratholme dead" },
 }
 
 -- The table's key of a dungeon name (a wing such as "Scarlet Monastery: Library" gives the whole dungeon), or nil.
@@ -1092,6 +1118,13 @@ local function KeyOf(instanceName)
     if LOOT[name] then
         return name
     end
+    for key, wing in pairs(WINGS) do
+        for _, alias in ipairs(wing) do
+            if name:find(alias, 1, true) == 1 then
+                return key
+            end
+        end
+    end
     for dungeon in pairs(LOOT) do
         if name:find(dungeon, 1, true) == 1 then
             return dungeon
@@ -1100,16 +1133,74 @@ local function KeyOf(instanceName)
     return nil
 end
 
--- The table's key of a saved run's dungeon: by its name, or (other client languages) by the fight ID of a kill.
+-- The wing whose list `field` (maps / encounters) holds this ID, or nil.
+local function WingOf(field, id)
+    for key, wing in pairs(WINGS) do
+        for _, v in ipairs(wing[field]) do
+            if v == id then
+                return key
+            end
+        end
+    end
+    return nil
+end
+
+local function WingOfFight(encounterID)
+    return WingOf("encounters", encounterID)
+end
+
+-- The wing of a map ID (the map the player stands on), or nil.
+local function WingOfMap(mapID)
+    return type(mapID) == "number" and WingOf("maps", mapID) or nil
+end
+
+-- The table's key of a boss you killed: by its fight ID (any client language), else by its English name.
+local function KeyOfBoss(encounterID, name)
+    local key = encounterID and (WingOfFight(encounterID) or KeyOf(ns.DungeonBook.InstanceOf(encounterID)))
+    local _, _, keyOfBoss = Index()
+    return key or keyOfBoss[Simple(name) or ""]
+end
+
+-- The table's key of a saved run's dungeon: by its name, else by its kills and drops. The game calls every wing of
+-- Dire Maul (and Stratholme) by one name, so there the bosses tell which wing it was.
 local function KeyOfRun(run)
+    if run.wing and WINGS[run.wing] then
+        return run.wing -- seen on the map inside
+    end
     local key = KeyOf(run.name)
     for _, k in ipairs(not key and run.kills or {}) do
-        key = KeyOf(ns.DungeonBook.InstanceOf(k.id))
+        key = KeyOfBoss(k.id, k.name)
         if key then
-            break
+            return key
+        end
+    end
+    for _, d in ipairs(not key and run.drops or {}) do
+        key = KeyOfBoss(nil, d.boss)
+        if key then
+            return key
         end
     end
     return key
+end
+
+-- True when the key is a wing that the loot book lists as a dungeon of its own.
+local function IsWing(key)
+    return key ~= nil and WINGS[key] ~= nil
+end
+
+-- The key shared by all wings of the key's dungeon (the key itself for a dungeon without such wings).
+local function Family(key)
+    return key and WINGS[key] and WINGS[key].family or key
+end
+
+-- The English name of a dungeon the table knows, or nil.
+local function NameOf(key)
+    for _, d in ipairs(DUNGEONS) do
+        if d[1] == key then
+            return d[2]
+        end
+    end
+    return nil
 end
 
 -- The bosses of a dungeon, { { boss name, npc = NPC ID, itemID, ... }, ... }, or nil.
@@ -1170,4 +1261,5 @@ local function CanDrop(bossName, itemID)
 end
 
 -- ===== shared with the other files =====
-ns.LootTable = { Dungeon = Dungeon, KeyOf = KeyOf, KeyOfRun = KeyOfRun, List = List, MissingLooks = MissingLooks, Boss = Boss, CanDrop = CanDrop }
+ns.LootTable = { Dungeon = Dungeon, KeyOf = KeyOf, KeyOfRun = KeyOfRun, List = List,
+    IsWing = IsWing, Family = Family, NameOf = NameOf, WingOfMap = WingOfMap, MissingLooks = MissingLooks, Boss = Boss, CanDrop = CanDrop }

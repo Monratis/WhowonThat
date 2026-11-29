@@ -65,6 +65,7 @@ ns.locales.koKR = {
     no_summary = "아직 전리품 요약이 없습니다. 던전을 진행하며 획득한 아이템으로 채워집니다.",
     help_book = "/wwt book - 전리품 도감: 저장된 모든 던전 기록, 누가 어느 우두머리에게서 무엇을 얻었는지",
     book_back = "뒤로",
+    book_title = "전리품 일지",
     book_nothing = "획득 없음",
     book_favorite = "즐겨찾기로 표시: 영구 보관",
     book_unfavorite = "즐겨찾기 해제",

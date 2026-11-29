@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.15.0
+
+- The loot book has a new look: a proper header with its name in the game's journal font, a flat search box and one joined group of filter buttons that match your UI addon, framed dungeon cards that light up in your accent color under the mouse, and gold names for the dungeons you have played. The extra Close button at the bottom is gone (use the X or Esc).
+- Dire Maul (East, West, North) and Stratholme (Main Gate, Service Entrance) wings are dungeons of their own in the loot book: each wing gets its own card, its own loot and its own five saved runs. The map you stand on tells the wing, even before a boss dies.
+- The loot book no longer freezes the game when opened for the first time: the dungeon pictures are read in the background a while after login.
+- More dungeons get a picture in the loot book (also the dungeon journal's lore art).
+- Item values are remembered for a minute, so the windows redraw faster during busy loot.
+- Fixed: a text with a fraction in a number could raise an error on WoW Forever (Lua 5.4).
+- Fixed: one failed group announcement could stop all later announcements until a reload.
+
 ## 4.14.0
 
 - Off-spec Need: the addon now knows what each spec wears. A Need on an item the class can use but the player's current spec would not (strength gloves for a restoration shaman) gets a yellow icon in the roll window and "off-spec" in the loot summary. Ninja loot stays red.
