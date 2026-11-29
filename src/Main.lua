@@ -51,6 +51,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         ns.db.byBoss, ns.db.flagUnusable = true, true
         RegisterPanel()
         RegisterComm() -- addon message prefix "WWT" (skipped quietly if the API is missing)
+        ns.Specs.Start() -- group members' talent specs, for the off-spec flag
         f:UnregisterEvent("ADDON_LOADED") -- only ours is needed; stop hearing about every other addon
     elseif event == "PLAYER_LOGIN" then
         f:UnregisterEvent("PLAYER_LOGIN")

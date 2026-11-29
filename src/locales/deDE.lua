@@ -120,6 +120,7 @@ ns.locales.deDE = {
     yours = "(deine)",
     ninja_footer = "%d Ninja",
     ninja_row = "Ninja-Loot",
+    offspec_row = "andere Skillung",
     ninja_tip = "Ninja-Loot: mit Bedarf gewonnen, aber kein Gegenstand für diese Klasse.",
     board = "Übersicht",
     details = "Details",

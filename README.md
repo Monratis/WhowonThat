@@ -15,7 +15,7 @@ Made for **WoW Forever** (Midnight engine, Interface `16001`). No other addon ne
 - **Roll from the window** - Need, Greed, Disenchant and Pass for every item you can roll on, right at the roll window, in place of the game's roll frames; and when you win, the addon's own loot toast in place of the game's alert. Both can be turned off.
 - **A quiet chat** - the game's roll lines (who picked Need / Greed / Pass, rolled, won) are hidden in every chat tab while the roll window is on; other loot messages stay. Instead you get one short line per result, only for you: the item, who won it and the roll. Click the item to see its tooltip and replay the roll in the window.
 - **Your timing** - choose how long a result stays before the window fades (10 seconds by default), or turn fading off so it stays until you close it.
-- **Class-colored names** (your custom palette if you use one) and a ninja icon on ninja loot: a Need roll on an item that is not for that class (armor it can't wear, wrong main stat).
+- **Class-colored names** (your custom palette if you use one) and a ninja icon on ninja loot: a Need roll on an item that is not for that class (armor or a weapon it can't use, another class's relic, wrong stats); a yellow one when the class could use it but not in the spec the player plays now.
 - **Your language** - settings, windows and messages follow the game's language (English, German, French, Spanish, Italian, Portuguese, Russian, Korean, Chinese) or the language you pick in the settings. Messages to the group are always in English.
 - **Optional group announcement** (off by default) - all results to party/raid, next to the roll window; everyone's rolls, winner + Need/Greed, or winner only; skips items another player already posted.
 

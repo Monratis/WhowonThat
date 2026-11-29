@@ -120,6 +120,7 @@ ns.locales.koKR = {
     yours = "(내 것)",
     ninja_footer = "닌자 %d",
     ninja_row = "닌자 루팅",
+    offspec_row = "다른 전문화",
     ninja_tip = "닌자 루팅: 필요로 획득했지만 이 직업용 아이템이 아닙니다.",
     board = "보드",
     details = "상세",

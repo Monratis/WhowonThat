@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.14.0
+
+- Off-spec Need: the addon now knows what each spec wears. A Need on an item the class can use but the player's current spec would not (strength gloves for a restoration shaman) gets a yellow icon in the roll window and "off-spec" in the loot summary. Ninja loot stays red.
+- Specs are shared between copies of Who Won That in the group, and heard from addons that announce them (EllesmereUI, MaxDps). No other addon is needed.
+- Ninja loot check fits Forever: shamans, druids and paladins may Need strength, agility and intellect gear, hunters intellect too; attack power, spell damage and healing count as well (healing gear is no warrior's).
+- Ninja loot also covers weapon types a class never uses (a sword for a shaman, an axe for a druid), off-hand weapons for classes without dual wield, and another class's relic (totem, idol, libram).
+
 ## 4.13.1
 
 - The "newer version available" notice is remembered: once the addon hears of a newer version from your group or guild, it reminds you in chat at every login until you update.

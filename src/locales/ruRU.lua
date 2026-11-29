@@ -120,6 +120,7 @@ ns.locales.ruRU = {
     yours = "(ваши)",
     ninja_footer = "%d ниндзя",
     ninja_row = "ниндзя-лут",
+    offspec_row = "не для спека",
     ninja_tip = "Ниндзя-лут: выигран через Нужно, но это не предмет для этого класса.",
     board = "Доска",
     details = "Подробно",

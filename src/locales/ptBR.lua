@@ -120,6 +120,7 @@ ns.locales.ptBR = {
     yours = "(seus)",
     ninja_footer = "%d ninja",
     ninja_row = "ninja loot",
+    offspec_row = "outra spec",
     ninja_tip = "Ninja loot: ganho com Necessidade, mas não é um item para esta classe.",
     board = "Quadro",
     details = "Detalhes",

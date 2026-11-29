@@ -1174,9 +1174,12 @@ local function PaintRollRow(row, p, d, leader, index)
         SetClassIcon(row.cls, p.class)
         row.crown:Hide()
     end
+    -- red: ninja loot (not for the class); yellow: the class could use it, but not in the spec it plays now
     local ninja = st ~= nil and st.kind == "need" and not CanClassUse(p.class, d.item)
-    row.ninja:SetShown(ninja)
-    if ninja then
+    local offSpec = not ninja and st ~= nil and st.kind == "need" and ns.Specs.OffSpec(p.short, p.class, d.item)
+    row.ninja:SetShown(ninja or offSpec)
+    if ninja or offSpec then
+        row.ninja:SetVertexColor(1, ninja and 1 or 0.82, ninja and 1 or 0.25)
         row.ninja:ClearAllPoints()
         row.ninja:SetPoint("LEFT", row.name, "LEFT", math.min(row.name:GetStringWidth() or 0, nameW) + 4, 0)
     end

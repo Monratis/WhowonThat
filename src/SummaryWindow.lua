@@ -219,6 +219,8 @@ local function RenderDetails(run, mineOnly, width)
                 .. (d.roll and (" " .. d.roll) or "")
             if bad then
                 roll = ns.ICON_NINJA .. " |cffff5040" .. ns.L("ninja_row") .. "|r " .. roll
+            elseif d.kind == "need" and ns.db.flagUnusable and ns.Specs.OffSpec(d.player.short, d.player.class, d.item) then
+                roll = ns.ICON_OFFSPEC .. " |cffffd040" .. ns.L("offspec_row") .. "|r " .. roll
             end
             row.roll:SetText(roll ~= "" and roll or "|cff6c695f-|r")
             y = y + DETAIL_ROW
