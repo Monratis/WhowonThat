@@ -76,7 +76,7 @@ ns.locales.koKR = {
     help_price = "/wwt price <아이템 링크> - 각 가격 애드온이 아이템에 대해 알려주는 가격 표시",
     price_none = "가격 없음",
     values_opt = "아이템 가치 표시",
-    values_opt_tip = "각 아이템의 가치를 표시합니다: 경매장 가격(Auctionator, TSM, Booty Bay Broker 같은 가격 애드온 필요), 상인 판매가, 그리고 마법부여가 있다면 마력 추출 재료의 가치 중 가장 높은 값입니다. 경매장 가격이 아닐 때는 작은 \"상인\" 또는 \"마력 추출\" 표시가 붙습니다.",
+    values_opt_tip = "각 아이템의 가치를 표시합니다: 경매장 가격(Auctionator, TSM, Booty Bay Broker 같은 가격 애드온 필요), 상인 판매가, 그리고 마법부여가 있다면 마력 추출 재료의 가치 중 가장 높은 값입니다.",
     auction_value = "경매장 가치: %s",
     total_value = "총 가치: %s",
 
@@ -119,7 +119,6 @@ ns.locales.koKR = {
     rw_you_pos = "나: %d위 / %d명",
     rw_you_lead = "1위입니다!",
     rw_missed = "%d 차이로 놓침",
-    rw_stats = "평균 %d · 최고 %d",
     rw_lucky = "행운아",
     rw_lucky_tip = "이번 던전에서 평균 주사위가 가장 높습니다 (%d).",
     rw_unlucky = "불운아",

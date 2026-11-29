@@ -76,7 +76,7 @@ ns.locales.ptBR = {
     help_price = "/wwt price <link do item> - mostra o que cada addon de preços diz sobre um item",
     price_none = "sem preço",
     values_opt = "Mostrar valor dos itens",
-    values_opt_tip = "Mostra quanto vale cada item: o maior entre o preço na casa de leilões (com um addon de preços como Auctionator, TSM ou Booty Bay Broker), o preço de venda ao vendedor e, se você tiver Encantamento, quanto valem os materiais ao desencantá-lo. Uma pequena etiqueta \"vendedor\" ou \"desenc.\" indica quando o valor não é o do leilão.",
+    values_opt_tip = "Mostra quanto vale cada item: o maior entre o preço na casa de leilões (com um addon de preços como Auctionator, TSM ou Booty Bay Broker), o preço de venda ao vendedor e, se você tiver Encantamento, quanto valem os materiais ao desencantá-lo.",
     auction_value = "Valor no leilão: %s",
     total_value = "Valor total: %s",
 
@@ -119,7 +119,6 @@ ns.locales.ptBR = {
     rw_you_pos = "Você: %dº de %d",
     rw_you_lead = "Você lidera!",
     rw_missed = "Faltou %d",
-    rw_stats = "média %d · máx. %d",
     rw_lucky = "Sortudo",
     rw_lucky_tip = "Maior média de rolagens desta incursão (%d).",
     rw_unlucky = "Azarado",

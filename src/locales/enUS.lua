@@ -80,7 +80,7 @@ ns.locales.enUS = {
     help_price = "/wwt price <item link> - show what each price addon says about an item",
     price_none = "no price",
     values_opt = "Show item values",
-    values_opt_tip = "Shows what each item is worth: the highest of its auction house price (with a price addon such as Auctionator, TSM or Booty Bay Broker), its vendor price and, if you have Enchanting, what its disenchant materials sell for. A small \"vendor\" or \"DE\" tag says when the value is not the auction price.",
+    values_opt_tip = "Shows what each item is worth: the highest of its auction house price (with a price addon such as Auctionator, TSM or Booty Bay Broker), its vendor price and, if you have Enchanting, what its disenchant materials sell for.",
     auction_value = "Auction value: %s",
     total_value = "Total value: %s",
 
@@ -124,7 +124,6 @@ ns.locales.enUS = {
     rw_you_pos = "You: #%d of %d",
     rw_you_lead = "You lead!",
     rw_missed = "Missed by %d",
-    rw_stats = "avg %d · best %d",
     rw_lucky = "Lucky",
     rw_lucky_tip = "Highest average roll of this run (%d).",
     rw_unlucky = "Unlucky",

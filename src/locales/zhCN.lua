@@ -76,7 +76,7 @@ ns.locales.zhCN = {
     help_price = "/wwt price <物品链接> - 显示各价格插件对该物品的报价",
     price_none = "无价格",
     values_opt = "显示物品价值",
-    values_opt_tip = "显示每件物品的价值：取拍卖价格（需要 Auctionator、TSM 或 Booty Bay Broker 等价格插件）、商人售价，以及（如果你会附魔）分解材料价值中最高的一项。数值不是拍卖价格时，会附上小小的“商人”或“分解”标记。",
+    values_opt_tip = "显示每件物品的价值：取拍卖价格（需要 Auctionator、TSM 或 Booty Bay Broker 等价格插件）、商人售价，以及（如果你会附魔）分解材料价值中最高的一项。",
     auction_value = "拍卖价值：%s",
     total_value = "总价值：%s",
 
@@ -119,7 +119,6 @@ ns.locales.zhCN = {
     rw_you_pos = "你：第 %d / %d",
     rw_you_lead = "你领先！",
     rw_missed = "差 %d 点",
-    rw_stats = "平均 %d · 最高 %d",
     rw_lucky = "幸运儿",
     rw_lucky_tip = "本次副本平均掷骰最高（%d）。",
     rw_unlucky = "倒霉蛋",

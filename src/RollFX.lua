@@ -53,18 +53,8 @@ local function PriceOf(link)
     if not ns.ItemPrice then
         return nil
     end
-    local ok, price, source = pcall(ns.ItemPrice, link)
-    if ok and PlainNumber(price) then
-        return price, source
-    end
-    return nil
-end
-
--- A short muted word after a value that is not an auction price: "vendor" or "DE" (a soulbound item's value).
-local VALUE_TAGS = { vendor = "value_tag_vendor", disenchant = "value_tag_de" }
-local function ValueTag(source)
-    local id = VALUE_TAGS[source]
-    return id and (" |cff9d9d9d" .. ns.L(id) .. "|r") or ""
+    local ok, price = pcall(ns.ItemPrice, link)
+    return ok and PlainNumber(price) and price or nil
 end
 
 -- The look of an item's roll: the step (TIERS entry), the quality color, the effect color (the quality color made
@@ -72,7 +62,7 @@ end
 local function Look(link)
     local r, g, b, q = ns.ItemQualityColorRaw(link)
     q = PlainNumber(q) and math.max(0, math.min(5, q)) or 1
-    local price, source = PriceOf(link)
+    local price = PriceOf(link)
     local band = ValueBand(price)
     local power = q
     if band >= 2 then
@@ -86,7 +76,7 @@ local function Look(link)
         fr, fg, fb = ns.Theme.Accent()
     end
     return { tier = TIERS[power], quality = q, r = r, g = g, b = b, fr = fr, fg = fg, fb = fb,
-        price = price, source = source, band = band }
+        price = price, band = band }
 end
 
 -- ===== animation helpers (every one is optional: a client without an animation type just skips it) =====
@@ -295,7 +285,7 @@ end
 
 -- ===== shared with the other files =====
 ns.RollFX = {
-    Look = Look, ValueBand = ValueBand, ValueTag = ValueTag, TIERS = TIERS,
+    Look = Look, ValueBand = ValueBand, TIERS = TIERS,
     NewEmitter = NewEmitter, Emit = Emit, Step = Step, ClearEmitter = ClearEmitter,
     NewRays = NewRays, StepRays = StepRays, NewEdge = NewEdge, ShowEdge = ShowEdge, SoundAny = SoundAny,
 }

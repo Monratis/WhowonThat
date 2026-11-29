@@ -257,7 +257,15 @@ local function PriceReport(link)
 end
 
 -- Copper as gold / silver / copper with the game's coin icons, or plain letters where the game has no such call.
-local function FormatMoney(copper)
+-- detail 2 leaves out the copper and 1 also the silver (for tight spots); a smaller coin is kept when it is the
+-- largest one the amount has.
+local function FormatMoney(copper, detail)
+    detail = detail or 3
+    if detail <= 1 and copper >= 10000 then
+        copper = math.floor(copper / 10000) * 10000
+    elseif detail <= 2 and copper >= 100 then
+        copper = math.floor(copper / 100) * 100
+    end
     local coins = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
     if coins then
         local ok, text = pcall(coins, copper)
@@ -279,6 +287,18 @@ local function FormatMoney(copper)
     return table.concat(parts, " ")
 end
 
+-- Puts an amount into a font string, leaving out the copper and then the silver while the text is wider than
+-- maxWidth. wrap (optional) turns the money text into the final text (color, a tag after it).
+local function FitMoney(fs, copper, maxWidth, wrap)
+    for detail = 3, 1, -1 do
+        local text = FormatMoney(copper, detail)
+        fs:SetText(wrap and wrap(text) or text)
+        if not maxWidth or detail == 1 or (fs:GetStringWidth() or 0) <= maxWidth then
+            return
+        end
+    end
+end
+
 -- Total value of the items of a run that the window shows, and how many of them had a price.
 local function RunValue(run, mineOnly)
     local total, priced = 0, 0
@@ -295,4 +315,4 @@ end
 
 -- ===== shared with the other files =====
 ns.FormatMoney, ns.HasPriceSource, ns.ItemPrice, ns.PriceReport, ns.RunValue = FormatMoney, HasPriceSource, ItemPrice, PriceReport, RunValue
-ns.PriceSourceActive = PriceSourceActive
+ns.FitMoney, ns.PriceSourceActive = FitMoney, PriceSourceActive

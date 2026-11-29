@@ -76,7 +76,7 @@ ns.locales.frFR = {
     help_price = "/wwt price <lien de l'objet> - affiche ce que chaque addon de prix indique pour un objet",
     price_none = "pas de prix",
     values_opt = "Afficher la valeur des objets",
-    values_opt_tip = "Affiche ce que vaut chaque objet : le plus élevé entre son prix à l'hôtel des ventes (avec un addon de prix comme Auctionator, TSM ou Booty Bay Broker), son prix chez le marchand et, si vous avez l'Enchantement, la valeur de ses composants de désenchantement. Une petite mention « marchand » ou « désench. » indique quand la valeur n'est pas le prix aux enchères.",
+    values_opt_tip = "Affiche ce que vaut chaque objet : le plus élevé entre son prix à l'hôtel des ventes (avec un addon de prix comme Auctionator, TSM ou Booty Bay Broker), son prix chez le marchand et, si vous avez l'Enchantement, la valeur de ses composants de désenchantement.",
     auction_value = "Valeur à l'HV : %s",
     total_value = "Valeur totale : %s",
 
@@ -119,7 +119,6 @@ ns.locales.frFR = {
     rw_you_pos = "Vous : %de sur %d",
     rw_you_lead = "Vous menez !",
     rw_missed = "Raté de %d",
-    rw_stats = "moy. %d · max %d",
     rw_lucky = "Chanceux",
     rw_lucky_tip = "Meilleure moyenne de jets de cette sortie (%d).",
     rw_unlucky = "Malchanceux",

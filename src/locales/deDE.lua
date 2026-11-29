@@ -76,7 +76,7 @@ ns.locales.deDE = {
     help_price = "/wwt price <Gegenstandslink> - zeigt, was jedes Preis-Addon zu einem Gegenstand sagt",
     price_none = "kein Preis",
     values_opt = "Gegenstandswerte anzeigen",
-    values_opt_tip = "Zeigt, was jeder Gegenstand wert ist: den höchsten Wert aus Auktionshauspreis (mit einem Preis-Addon wie Auctionator, TSM oder Booty Bay Broker), Händlerpreis und – wenn du Verzauberkunst hast – dem Erlös seiner Entzauberungsmaterialien. Ein kleines „Händler“ oder „Entz.“ zeigt, wenn der Wert nicht der Auktionspreis ist.",
+    values_opt_tip = "Zeigt, was jeder Gegenstand wert ist: den höchsten Wert aus Auktionshauspreis (mit einem Preis-Addon wie Auctionator, TSM oder Booty Bay Broker), Händlerpreis und – wenn du Verzauberkunst hast – dem Erlös seiner Entzauberungsmaterialien.",
     auction_value = "Auktionshauswert: %s",
     total_value = "Gesamtwert: %s",
 
@@ -119,7 +119,6 @@ ns.locales.deDE = {
     rw_you_pos = "Du: Platz %d von %d",
     rw_you_lead = "Du führst!",
     rw_missed = "Knapp verpasst: %d",
-    rw_stats = "Ø %d · max %d",
     rw_lucky = "Glückspilz",
     rw_lucky_tip = "Höchster Durchschnittswurf in diesem Lauf (%d).",
     rw_unlucky = "Pechvogel",

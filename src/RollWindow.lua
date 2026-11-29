@@ -64,7 +64,7 @@ local knownCount = 0
 local queue = {}        -- drops waiting to be shown, in the order the game asked for the rolls
 local current           -- the drop on screen in roll mode
 local results = {}      -- finished wins for the board: { item, full, short, class, isSelf, kind, tag, roll }
-local luck = {}         -- [short name] = { n = rolls, sum = total, best = highest } over the run
+local luck = {}         -- [short name] = { n = rolls, sum = total } over the run (for the Lucky / Unlucky badges)
 local resultsRun        -- ns.summaryRun the results belong to
 local rollTimers = {}   -- [itemID] = { endsAt, duration } from START_LOOT_ROLL (only items we may roll on)
 local win               -- the window (built on first use)
@@ -326,9 +326,6 @@ local function MakeBoardRow()
     row.cls:SetPoint("LEFT", 6, 0)
     row.name = Text(row, 12)
     row.name:SetJustifyH("LEFT")
-    row.stats = Text(row, 10)
-    row.stats:SetPoint("LEFT", 26, -7)
-    row.stats:SetJustifyH("LEFT")
     row.badge = CreateFrame("Button", nil, row)
     row.badge:SetSize(12, 12)
     row.badge.tex = row.badge:CreateTexture(nil, "ARTWORK")
@@ -1137,13 +1134,18 @@ function Early.IdleSpin(p, d)
     return not d.done and p.st ~= nil and p.st.kind ~= "pass" and not p.out and not p.roll and not p.revealAt
 end
 
--- The auction house value in the header; `frac` < 1 while it counts up after the win.
-function Rarity.ValueText(look, frac)
+-- The item's value in the header, on the details line's right end; `frac` < 1 while it counts up after the win.
+-- When the details leave little room, the copper and then the silver are left out.
+function Rarity.SetValue(rp, look, frac)
     if not look.price then
-        return ""
+        rp.value:SetText("")
+        return
     end
     local color = look.band >= 1 and "|cffd9b56a" or MUTED
-    return color .. ns.FormatMoney(math.floor(look.price * frac / 100) * 100) .. "|r" .. RollFX.ValueTag(look.source)
+    local room = INNER - ICON - 8 - (rp.details:GetStringWidth() or 0) - 12
+    ns.FitMoney(rp.value, math.floor(look.price * frac / 100) * 100, room, function(text)
+        return color .. text .. "|r"
+    end)
 end
 
 local function PaintRollRow(row, p, d, leader, index)
@@ -1267,7 +1269,7 @@ function RenderRoll()
         rp.name:SetAlpha(1)
     end
     if not d.countAt then
-        rp.value:SetText(Rarity.ValueText(look, 1))
+        Rarity.SetValue(rp, look, 1)
     end
     rp.queue:SetText(#queue > 1 and (MUTED .. "+" .. (#queue - 1) .. "|r") or "")
     local ar, ag, ab = Theme.Accent()
@@ -1394,10 +1396,10 @@ local function RecordLuck(d)
         if Rolls(p) then
             local e = luck[p.short]
             if not e then
-                e = { n = 0, sum = 0, best = 0 }
+                e = { n = 0, sum = 0 }
                 luck[p.short] = e
             end
-            e.n, e.sum, e.best = e.n + 1, e.sum + p.roll, math.max(e.best, p.roll)
+            e.n, e.sum = e.n + 1, e.sum + p.roll
         end
     end
 end
@@ -1477,11 +1479,8 @@ function RenderBoard()
         row.none:SetPoint("LEFT", nameCol + 2, 0)
         row.name:SetText(e.short)
         SetClassColor(row.name, e.class)
-        local stats = luck[e.short]
         row.name:ClearAllPoints()
-        row.name:SetPoint("LEFT", 26, stats and 6 or 0)
-        row.stats:SetWidth(nameCol - 30)
-        row.stats:SetText(stats and (MUTED .. L("rw_stats", math.floor(stats.sum / stats.n + 0.5), stats.best) .. "|r") or "")
+        row.name:SetPoint("LEFT", 26, 0)
         local badge = (lucky and lucky.short == e.short and lucky) or (unlucky and unlucky.short == e.short and unlucky)
         row.badge:SetShown(badge ~= nil and badge ~= false)
         if badge then
@@ -1492,7 +1491,11 @@ function RenderBoard()
             row.badge:SetPoint("LEFT", row.name, "LEFT", math.min(row.name:GetStringWidth() or 0, nameCol - 44) + 4, 0)
         end
         local value = PlayerValue(e)
-        row.value:SetText(value and ns.FormatMoney(value) or "")
+        if value then
+            ns.FitMoney(row.value, value, math.floor((INNER - nameCol) * 0.25))
+        else
+            row.value:SetText("")
+        end
         local valueW = value and ((row.value:GetStringWidth() or 0) + 10) or 0
         local fit = math.max(1, math.floor((INNER - nameCol - 4 - valueW + TILE_GAP) / (TILE + TILE_GAP)))
         local n = #e.items
@@ -1710,7 +1713,7 @@ function Rarity.Effects(d, now, dt)
     end
     if d.countAt and now >= d.countAt then
         local k = math.min(1, (now - d.countAt) / 1.4)
-        rp.value:SetText(Rarity.ValueText(look, 1 - (1 - k) ^ 3))
+        Rarity.SetValue(rp, look, 1 - (1 - k) ^ 3)
         if k < 1 then
             busy = true
         else
