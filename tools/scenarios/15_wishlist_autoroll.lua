@@ -117,6 +117,36 @@ return {
         t.eq(#me.errors, 0)
     end },
 
+    { "a Pawn upgrade is never auto rolled, even with Pawn's arrows hidden", function(w, t)
+        local me = group(w, { autoGreedBelow = 20, showUpgrades = false })
+        me.env.PawnIsReady = function() return true end
+        me.env.PawnGetItemData = function(l) return { Link = l } end
+        me.env.PawnIsItemAnUpgrade = function(it)
+            if it.Link:find(tostring(CHEAP), 1, true) then
+                return { { ScaleName = "Frost", PercentUpgrade = 0.05 } }
+            end
+            return nil
+        end
+        me.env.PawnCommon = { ShowItemLevelUpgrades = false }
+        me.startRoll(1, link(CHEAP, "Cheap Gloves"), 60)
+        me.startRoll(2, link(WISHED, "Other Gloves"), 60)
+        wait(w, 15)
+        t.eq(#me.rolledOn, 1, "only the item Pawn calls no upgrade")
+        t.eq(me.rolledOn[1] and me.rolledOn[1].id, 2)
+        t.eq(#me.errors, 0)
+    end },
+
+    { "while Pawn cannot tell yet, nothing is auto rolled", function(w, t)
+        local me = group(w, { autoGreedBelow = 20 })
+        me.env.PawnIsReady = function() return true end
+        me.env.PawnGetItemData = function(l) return { Link = l } end
+        me.env.PawnIsItemAnUpgrade = function() error("Pawn is still reading your gear") end
+        me.startRoll(1, link(CHEAP, "Cheap Gloves"), 60)
+        wait(w, 15)
+        t.eq(#me.rolledOn, 0)
+        t.eq(#me.errors, 0)
+    end },
+
     { "the wishlist belongs to one character", function(w, t)
         local me = group(w)
         me.ns.Wishlist.Toggle(WISHED)
