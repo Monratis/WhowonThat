@@ -148,6 +148,7 @@ ns.locales.koKR = {
     rw_close = "간발의 차이!",
     rw_tip = "끌어서 이동, 모서리를 끌어 크기 조절, Ctrl + 휠로 배율 조절. 오른쪽 클릭이나 X로 닫습니다 (다음 주사위 때 다시 열립니다).",
     rw_mover_label = "주사위 창",
+    rb_mover_label = "주사위 버튼 (입찰 / 차비)",
     rw_pos_reset = "주사위 창의 위치와 크기를 초기화했습니다.",
     rw_demo_name = "주사위 창",
     rw_demo = "예시 주사위 재생",

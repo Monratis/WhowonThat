@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.16.3
+
+- The roll buttons (Need / Greed) can be moved: in Blizzard's Edit Mode, ElvUI or TukUI (/moveui), SpartanUI and EllesmereUI's Unlock Mode. While the editor is open a stand-in shows where they go; with more rolls at once the rows still grow up from the spot you chose. Until you move them they stay where the game's own roll popups would be.
+
 ## 4.16.2
 
 - The loot book shows each dungeon's level range on its card and on its page.

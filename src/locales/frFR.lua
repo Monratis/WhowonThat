@@ -148,6 +148,7 @@ ns.locales.frFR = {
     rw_close = "Photo-finish !",
     rw_tip = "Glisser pour déplacer, tirer le coin pour redimensionner, Ctrl + molette pour l'échelle. Clic droit ou X pour fermer (elle revient au prochain jet).",
     rw_mover_label = "Fenêtre des jets",
+    rb_mover_label = "Boutons de jet (Besoin / Cupidité)",
     rw_pos_reset = "Position et taille de la fenêtre des jets réinitialisées.",
     rw_demo_name = "Fenêtre des jets",
     rw_demo = "Jouer un jet d'exemple",

@@ -148,6 +148,7 @@ ns.locales.deDE = {
     rw_close = "Fotofinish!",
     rw_tip = "Ziehen zum Verschieben, Ecke ziehen für die Größe, Strg + Mausrad zum Skalieren. Rechtsklick oder X schließt es (es kommt mit dem nächsten Wurf wieder).",
     rw_mover_label = "Würfelfenster",
+    rb_mover_label = "Würfelknöpfe (Bedarf / Gier)",
     rw_pos_reset = "Position und Größe des Würfelfensters zurückgesetzt.",
     rw_demo_name = "Würfelfenster",
     rw_demo = "Beispielwurf abspielen",

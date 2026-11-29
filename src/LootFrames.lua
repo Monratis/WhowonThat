@@ -24,6 +24,7 @@ local ROW_H, ROW_GAP, SLOT, BTN = 52, 4, 44, 38
 local MAX_ROWS = 8
 local LIFT = 30                 -- pixels above the game's own roll popup spot (clear of what sits right under it)
 local PROMPT_W = 400            -- wider than the game's 277 pixel roll popup: easy to see and to hit
+local PREVIEW_H = 2 * ROW_H + ROW_GAP -- the stand-in shown in a layout editor: two rows
 local CHOSEN_HOLD = 0.9         -- seconds a row stays after you chose, showing your choice
 local TOAST_W, TOAST_H, TOAST_ICON = 290, 60, 40
 local TOAST_TIME = 5            -- seconds a toast stays (plus the item's extra hold)
@@ -340,7 +341,25 @@ end
 -- action bars) unless a mover or an unlock mode of the player's UI has placed it elsewhere. Placed elsewhere: our
 -- rows grow up from its spot. In the column (or never laid out): from the top of the column. Both frames are only
 -- read, never changed; the place is looked up again for every roll, so a move in the UI is followed.
+-- A place the player chose in a layout editor (Edit Mode, EllesmereUI) wins over all of that.
+local function SavedPos()
+    local p = ns.db and ns.db.rollBtnPos
+    if type(p) == "table" and type(p.point) == "string" and type(p.relPoint) == "string"
+        and type(p.x) == "number" and type(p.y) == "number" then
+        return p
+    end
+    return nil
+end
+
 local function Place()
+    if prompt.moverOwned then
+        return -- a UI addon's mover (ElvUI, TukUI, SpartanUI) keeps the anchor and the saved position
+    end
+    prompt:ClearAllPoints()
+    local p = SavedPos()
+    if p and pcall(prompt.SetPoint, prompt, p.point, UIParent, p.relPoint, p.x, p.y) then
+        return
+    end
     prompt:ClearAllPoints()
     local loot, col = _G.GroupLootContainer, _G.BottomManagedFrameContainer
     if type(loot) == "table" and loot.GetPoint and loot.GetBottom then
@@ -366,7 +385,13 @@ function Layout()
         return
     end
     if #entries == 0 then
-        prompt:Hide()
+        if prompt.placing then
+            prompt:SetHeight(PREVIEW_H)
+            Place()
+            prompt:Show()
+        else
+            prompt:Hide()
+        end
         return
     end
     local y = 0
@@ -487,14 +512,68 @@ end
 
 local function BuildPrompt()
     if prompt or not CreateFrame then
-        return
+        return prompt
     end
     prompt = CreateFrame("Frame", "WhoWonThatRollButtons", UIParent)
     prompt:SetFrameStrata("HIGH")
-    prompt:SetSize(PROMPT_W, 1)
+    prompt:SetSize(PROMPT_W, PREVIEW_H) -- a layout editor's mover takes this size
     prompt:SetClampedToScreen(true)
     prompt:SetScript("OnUpdate", PromptTick)
+    -- shown only while a layout editor is open, so there is something to grab when no roll is on
+    prompt.placeholder = prompt:CreateTexture(nil, "BACKGROUND")
+    prompt.placeholder:SetAllPoints()
+    prompt.placeholder:SetColorTexture(0, 0, 0, 0.55)
+    prompt.placeholderText = prompt:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    prompt.placeholderText:SetPoint("CENTER")
+    prompt.placeholderText:SetText(L("rb_mover_label"))
+    prompt.placeholder:Hide()
+    prompt.placeholderText:Hide()
     prompt:Hide()
+    return prompt
+end
+
+-- ===== position (layout editors: Movers.lua) =====
+-- The rows grow up from the bottom edge, so whatever point an editor reports, the bottom middle is kept.
+local function StorePos(point, relPoint, x, y)
+    if not ns.db then
+        return
+    end
+    local left, bottom, width = prompt and prompt:GetLeft(), prompt and prompt:GetBottom(), prompt and prompt:GetWidth()
+    if PlainNumber(left) and PlainNumber(bottom) and PlainNumber(width) then
+        ns.db.rollBtnPos = { point = "BOTTOM", relPoint = "BOTTOMLEFT", x = left + width / 2, y = bottom }
+    elseif type(point) == "string" and type(x) == "number" and type(y) == "number" then
+        ns.db.rollBtnPos = { point = point, relPoint = type(relPoint) == "string" and relPoint or point, x = x, y = y }
+    end
+    if prompt then
+        Place()
+    end
+end
+
+local function ClearPos()
+    if ns.db then
+        ns.db.rollBtnPos = nil
+    end
+    if prompt then
+        Place()
+    end
+end
+
+-- The frame the editors move; nil when our buttons do not stand in for the game's popups on this client.
+local function EnsurePrompt()
+    if OtherRollFrames() or GamepadStyle() or not Enabled("rollButtons") then
+        return nil
+    end
+    return BuildPrompt()
+end
+
+local function Preview(on)
+    if not prompt then
+        return
+    end
+    prompt.placing = on
+    prompt.placeholder:SetShown(on)
+    prompt.placeholderText:SetShown(on)
+    Layout()
 end
 
 local function Add(id)
@@ -886,3 +965,10 @@ end
 
 -- ===== shared with the other files =====
 ns.LootFrames = { Toast = Toast, Apply = Apply, GameSounded = GameSounded }
+ns.EnsureRollButtons, ns.RollButtonsPreview, ns.PlaceRollButtons = EnsurePrompt, Preview, function()
+    if prompt then
+        Place()
+    end
+end
+ns.StoreRollBtnPos, ns.ClearRollBtnPos = StorePos, ClearPos
+ns.ROLL_BUTTONS_W, ns.ROLL_BUTTONS_PREVIEW_H = PROMPT_W, PREVIEW_H
