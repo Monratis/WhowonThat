@@ -26,12 +26,9 @@ local LOADING = {
     ["sunken temple"] = { "SunkenTemple", "TempleOfAtalHakkar" },
     ["blackrock depths"] = { "BlackrockDepths", "BlackRockDepths" },
     ["blackrock spire"] = { "BlackrockSpire", "BlackRockSpire" },
-    ["dire maul east"] = { "DireMaul" },
-    ["dire maul west"] = { "DireMaul" },
-    ["dire maul north"] = { "DireMaul" },
+    ["dire maul"] = { "DireMaul" }, -- wings: by the key they share (LootTable.Family)
     ["scholomance"] = { "Scholomance" },
-    ["stratholme main gate"] = { "Stratholme" },
-    ["stratholme service entrance"] = { "Stratholme" },
+    ["stratholme"] = { "Stratholme" },
 }
 local LOADING_PART = { 0.02, 0.98, 0.25, 0.82, 983, 438 } -- x0, x1, y0, y1, and its size in pixels
 local LFG_PART = { 0, 1, 0, 1, 512, 256 }                  -- the group finder's dungeon background
@@ -107,8 +104,9 @@ local function ScanJournal()
             local key = Key(name)
             if key then
                 found[key] = e
-                local tableKey = ns.LootTable.KeyOf(name) or key
-                found[tableKey] = found[tableKey] or e
+                for _, k in ipairs({ ns.LootTable.KeyOf(name) or key, ns.LootTable.FamilyOf(name) or key }) do
+                    found[k] = found[k] or e
+                end
             end
             if type(current) == "number" then
                 pcall(EJ_SelectTier, current) -- the player's view stays as it was while the scan pauses
@@ -152,7 +150,7 @@ local loading = {} -- [key] = the file that exists, or false
 local function LoadingScreen(key)
     if loading[key] == nil then
         loading[key] = false
-        for _, f in ipairs(LOADING[key] or {}) do
+        for _, f in ipairs(LOADING[key] or LOADING[ns.LootTable.Family(key)] or {}) do
             local file = type(f) == "number" and f or (SCREENS .. f)
             if Exists(file) then
                 loading[key] = file
@@ -182,6 +180,7 @@ local function ScanLfg()
             local file = LFG_BACKGROUND .. texture
             AddLfg(found, Key(dungeonName), file)
             AddLfg(found, ns.LootTable.KeyOf(dungeonName), file)
+            AddLfg(found, ns.LootTable.FamilyOf(dungeonName), file)
         end
         if id % 100 == 0 then
             Pause()
@@ -195,7 +194,7 @@ local function LfgBackground(name, key)
         WarmUp() -- never read here at once: it froze the game; the book redraws when it is done
         return nil
     end
-    for _, k in ipairs({ key or "", Key(name) or "", ns.LootTable.Family(key) or "" }) do
+    for _, k in ipairs({ key or "", Key(name) or "", ns.LootTable.Family(key) or "", ns.LootTable.FamilyOf(name) or "" }) do
         for _, file in ipairs(lfg[k] or {}) do
             if Exists(file) then
                 return file
@@ -212,6 +211,7 @@ local function Journal(name, key)
         return nil
     end
     return (key and journal[key]) or journal[Key(name) or ""] or journal[ns.LootTable.Family(key) or ""]
+        or journal[ns.LootTable.FamilyOf(name) or ""]
 end
 
 -- Texture coordinates that cut `part` of a picture to the frame's width / height, from its middle.
@@ -227,7 +227,7 @@ end
 
 -- Puts the dungeon's picture on a texture of width / height `ratio`; false when there is none.
 local function SetDungeonArt(tex, name, key, ratio)
-    local file, part = key and LoadingScreen(key), LOADING_PART
+    local file, part = LoadingScreen(key or ns.LootTable.FamilyOf(name) or ""), LOADING_PART
     if not file then
         file, part = LfgBackground(name, key), LFG_PART
     end

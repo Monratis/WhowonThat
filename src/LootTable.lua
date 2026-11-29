@@ -1193,6 +1193,19 @@ local function Family(key)
     return key and WINGS[key] and WINGS[key].family or key
 end
 
+-- The key shared by the wings of a dungeon whose name starts with that dungeon's name ("Dire Maul - Gordok Commons",
+-- or just "Dire Maul"), or nil: pictures the game lists under any of its names then fit every wing.
+local function FamilyOf(instanceName)
+    local name = Simple(instanceName)
+    name = name and name:gsub("^the ", "")
+    for _, wing in pairs(name and WINGS or {}) do
+        if name:find(wing.family, 1, true) == 1 then
+            return wing.family
+        end
+    end
+    return nil
+end
+
 -- The English name of a dungeon the table knows, or nil.
 local function NameOf(key)
     for _, d in ipairs(DUNGEONS) do
@@ -1262,4 +1275,4 @@ end
 
 -- ===== shared with the other files =====
 ns.LootTable = { Dungeon = Dungeon, KeyOf = KeyOf, KeyOfRun = KeyOfRun, List = List,
-    IsWing = IsWing, Family = Family, NameOf = NameOf, WingOfMap = WingOfMap, MissingLooks = MissingLooks, Boss = Boss, CanDrop = CanDrop }
+    IsWing = IsWing, Family = Family, FamilyOf = FamilyOf, NameOf = NameOf, WingOfMap = WingOfMap, MissingLooks = MissingLooks, Boss = Boss, CanDrop = CanDrop }

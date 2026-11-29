@@ -344,6 +344,39 @@ return {
         t.eq(east, 5, "five finished east runs kept")
         t.eq(west, 1, "the west run is not pushed out by the east ones")
     end },
+    { "a wing finds its dungeon's picture by the name the game shares between wings", function(w, t)
+        local me = client(w)
+        local lt, art = me.ns.LootTable, me.ns.BookArt
+        t.eq(lt.FamilyOf("Dire Maul - Lorekeeper's Library"), "dire maul", "any Dire Maul name gives the shared key")
+        t.eq(lt.FamilyOf("Stratholme"), "stratholme", "the bare name too")
+        t.ok(lt.FamilyOf("Scholomance") == nil, "a dungeon without wings has none")
+        -- the game has Dire Maul's loading screen, but Stratholme only has its group finder picture, listed under
+        -- a name that is none of the wing names
+        local missing = { ["Interface\\Glues\\LoadingScreens\\LoadScreenStratholme"] = true }
+        me.env.UIParent.CreateTexture = function()
+            local probe = {}
+            function probe.SetTexture(_, f) probe.file = f end
+            function probe.GetTextureFileID() return probe.file and not missing[probe.file] and 1 or nil end
+            return probe
+        end
+        me.env.GetLFGDungeonInfo = function(id)
+            if id == 1 then
+                return "Stratholme - Crusaders' Square", nil, nil, nil, nil, nil, nil, nil, nil, "STRATHOLME"
+            end
+        end
+        local function picture(name, key)
+            local file
+            local tex = { SetTexture = function(_, f) file = f end, SetTexCoord = function() end }
+            art.SetDungeonArt(tex, name, key, 2)
+            return file or ""
+        end
+        picture("Stratholme", nil) -- starts the background read of the group finder
+        w:advance(3)
+        t.has(picture("Dire Maul - East", "dire maul east"), "LoadScreenDireMaul")
+        t.has(picture("Dire Maul", nil), "LoadScreenDireMaul", "a run whose wing is unknown")
+        t.has(picture("Stratholme - Service Entrance", "stratholme service entrance"), "BACKGROUND-STRATHOLME")
+        t.has(picture("Stratholme - Main Gate", "stratholme main gate"), "BACKGROUND-STRATHOLME")
+    end },
     { "the book opened right after login does not read the group finder at once: it is read in the background", function(w, t)
         local me = client(w)
         local calls = 0

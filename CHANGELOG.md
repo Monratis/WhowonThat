@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.15.1
+
+- Fixed: the Dire Maul and Stratholme wings had no picture in the loot book.
+
 ## 4.15.0
 
 - The loot book has a new look: a proper header with its name in the game's journal font, a flat search box and one joined group of filter buttons that match your UI addon, framed dungeon cards that light up in your accent color under the mouse, and gold names for the dungeons you have played. The extra Close button at the bottom is gone (use the X or Esc).
