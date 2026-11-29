@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.12.0
+
+- New: with Pawn installed, an item that is an upgrade for you shows Pawn's green arrow and the gain (e.g. +12%) on the roll buttons and in the roll window. Can be turned off in the settings.
+- New: an "Integrations" page in the settings lists every optional addon Who Won That works with, what it adds, whether it is active, and a link to its download page.
+- Improved: under EllesmereUI, ElvUI or TukUI the windows take the UI's own panels, fonts and outlines, and their thin edges stay one pixel sharp at any UI scale.
+- Improved: in a big raid on a small screen the roll window shows the players that fit and counts the rest.
+
 ## 4.11.10
 
 - Fixed: with several items rolled at once, the roll window no longer waits on one item someone is still choosing on. Items come in the order the game asked for them, but those the group has already decided are shown right away, and the window comes back to the undecided one afterwards.

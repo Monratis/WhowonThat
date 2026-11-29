@@ -148,6 +148,17 @@ local function HasPriceSource()
     return false
 end
 
+-- True when the price addon with this name (as in PROVIDERS) is loaded and offers its price call.
+local function PriceSourceActive(name)
+    for _, provider in ipairs(PROVIDERS) do
+        if provider.name == name then
+            local ok, source = pcall(provider.present)
+            return ok and source ~= nil and source ~= false
+        end
+    end
+    return false
+end
+
 -- Price of an item link in copper from the first price addon that has one, or nil (option off, no price addon,
 -- item never scanned).
 local function ItemPrice(link)
@@ -220,3 +231,4 @@ end
 
 -- ===== shared with the other files =====
 ns.FormatMoney, ns.HasPriceSource, ns.ItemPrice, ns.PriceReport, ns.RunValue = FormatMoney, HasPriceSource, ItemPrice, PriceReport, RunValue
+ns.PriceSourceActive = PriceSourceActive

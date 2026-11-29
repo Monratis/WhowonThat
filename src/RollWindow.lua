@@ -482,6 +482,7 @@ local function ApplyScale(s)
     local old = win:GetScale()
     local l, b, t = win:GetLeft(), win:GetBottom(), win:GetTop()
     win:SetScale(s)
+    ns.SnapPixelLines() -- the window's edges stay one screen pixel thick at the new scale
     if ns.db then
         ns.db.rollWinScale = s
     end
@@ -618,6 +619,8 @@ local function BuildRollPane(rp)
     rp.status:SetJustifyH("LEFT")
     rp.queue = Text(rp, 10)
     rp.queue:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -28, -11)
+    rp.more = Text(rp, 10) -- "+N" under the last row when a big raid has more players than fit on the screen
+    rp.more:SetPoint("BOTTOMLEFT", rp, "BOTTOMLEFT", PAD + 2, 4)
     rp.value = Text(rp, 10) -- the auction house value, when a price addon knows the item
     rp.value:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -10, -26)
     rp.value:SetJustifyH("RIGHT")
@@ -1252,7 +1255,8 @@ function RenderRoll()
         local word = _G.ITEM_QUALITY5_DESC
         quality = Hex(look.r, look.g, look.b) .. (type(word) == "string" and word or "Legendary") .. "|r  "
     end
-    rp.details:SetText(quality .. MUTED .. ItemDetails(d.item) .. "|r")
+    local upgrade = ns.UpgradeMarker(d.item, true) -- Pawn's arrow when the item is an upgrade for you
+    rp.details:SetText(quality .. MUTED .. ItemDetails(d.item) .. "|r" .. (upgrade and ("  " .. upgrade) or ""))
     rp.status:SetText(StatusText(d))
     Gradient(rp.qglow, "HORIZONTAL", look.r, look.g, look.b, tier.wash, look.r, look.g, look.b, 0)
     rp.iconGlow:SetShown(rp.iconGlow.ok and tier.iconGlow == true)
@@ -1281,6 +1285,12 @@ function RenderRoll()
     end
     table.sort(order, DisplayOrder)
     local leader = Leader(d)
+    -- only as many player rows as fit on the screen at the window's scale: a big raid's list would run off it
+    local fit = math.huge
+    local screen, ws, us = UIParent:GetHeight(), win:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    if screen and ws and us and ws > 0 then
+        fit = math.max(5, math.floor((screen * us / ws - ROLL_HEAD - FOOT - 24) / ROW_H))
+    end
     for i, p in ipairs(order) do
         local row = p.row
         if not row then
@@ -1288,14 +1298,17 @@ function RenderRoll()
             row.shownSt, row.y, row.fxStart, row.dx = nil, nil, nil, 0
             p.row = row
         end
-        row.ty = ROLL_HEAD + (i - 1) * ROW_H
+        row.ty = ROLL_HEAD + (math.min(i, fit) - 1) * ROW_H
         if not row.y then
             row.y = row.ty
             PlaceRow(row)
         end
+        row:SetShown(i <= fit) -- the rows past the screen: passed, not chosen yet, or lowest / still spinning
         PaintRollRow(row, p, d, leader, i)
     end
-    win:SetHeight(ROLL_HEAD + math.max(#order, 1) * ROW_H + FOOT)
+    local cut = math.max(0, #order - fit)
+    rp.more:SetText(cut > 0 and (MUTED .. "+" .. cut .. "|r") or "")
+    win:SetHeight(ROLL_HEAD + math.max(math.min(#order, fit), 1) * ROW_H + FOOT + (cut > 0 and 10 or 0))
     StartAnimating()
 end
 

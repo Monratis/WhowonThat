@@ -19,6 +19,7 @@ ignore = {
 globals = {
     -- WoW Engine & UI
     "CreateFrame",
+    "PixelUtil",
     "DEFAULT_CHAT_FRAME",
     "NUM_CHAT_WINDOWS",
     "ChatTypeInfo",

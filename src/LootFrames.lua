@@ -18,7 +18,7 @@ local _, ns = ...
 local L = ns.L
 local Anim, RollFX, Theme = ns.Anim, ns.RollFX, ns.Theme
 local ART, Gradient, PlainNumber, StyleItemBorder = ns.ART, ns.Gradient, ns.PlainNumber, ns.StyleItemBorder
-local TrySetFile, UsableName, ItemLabel = ns.TrySetFile, ns.UsableName, ns.ItemLabel
+local TrySetFile, UsableName, ItemLabel, UpgradeMarker = ns.TrySetFile, ns.UsableName, ns.ItemLabel, ns.UpgradeMarker
 
 local ROW_H, ROW_GAP, SLOT, BTN = 52, 4, 44, 38
 local MAX_ROWS = 8
@@ -252,7 +252,9 @@ local function Fill(e)
     local count = PlainNumber(info[3]) and info[3] > 1 and (" x" .. info[3]) or ""
     row.name:SetText(ItemLabel(e.link) .. count)
     local worth = look.band >= 1 and "|cffd9b56a" or MUTED -- gold from 20 gold up, as in the roll window
-    row.value:SetText(look.price and (worth .. ns.FormatMoney(look.price) .. "|r") or "")
+    local upgrade = UpgradeMarker(e.link)
+    local price = look.price and (worth .. ns.FormatMoney(look.price) .. "|r")
+    row.value:SetText(upgrade and price and (upgrade .. "  " .. price) or upgrade or price or "")
     Gradient(row.wash, "HORIZONTAL", look.r, look.g, look.b, look.tier.wash + 0.04, look.r, look.g, look.b, 0)
     for _, b in ipairs(row.buttons) do
         local def = b.def

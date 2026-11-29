@@ -36,6 +36,23 @@ local ART = {
 }
 ns.summaryStyled = false -- the frame got the dialog look (backdrop API available)
 
+-- The UI's highlight color (EllesmereUI's accent, ElvUI's value color) or the addon's gold. src/Theme.lua loads
+-- later; these only run once the summary is drawn.
+local function SummaryAccent()
+    if ns.Theme then
+        return ns.Theme.Accent()
+    end
+    return GOLD_R, GOLD_G, GOLD_B
+end
+
+-- Under a flat UI (EllesmereUI, ElvUI, TukUI) a text takes the UI's font at its own size.
+local function MatchFont(fs)
+    if ns.Theme then
+        ns.Theme.MatchFont(fs)
+    end
+    return fs
+end
+
 local function HasAtlas(name)
     if not (C_Texture and C_Texture.GetAtlasInfo) then
         return false
@@ -376,11 +393,12 @@ local function PlaceBand(y, h, kind)
     band.glow:Hide()
     band.edge:Hide()
     band.line:Hide()
+    local ar, ag, ab = SummaryAccent()
     if kind == "self" then
-        band.bg:SetColorTexture(GOLD_R, GOLD_G, GOLD_B, 0.035)
-        Gradient(band.glow, "HORIZONTAL", GOLD_R, GOLD_G, GOLD_B, 0.20, GOLD_R, GOLD_G, GOLD_B, 0)
+        band.bg:SetColorTexture(ar, ag, ab, 0.035)
+        Gradient(band.glow, "HORIZONTAL", ar, ag, ab, 0.20, ar, ag, ab, 0)
         band.glow:Show()
-        band.edge:SetColorTexture(GOLD_R, GOLD_G, GOLD_B, 0.85)
+        band.edge:SetColorTexture(ar, ag, ab, 0.85)
         band.edge:Show()
     elseif kind == "bad" then
         band.bg:SetColorTexture(WARN_R, WARN_G, WARN_B, 0.05)
@@ -390,7 +408,7 @@ local function PlaceBand(y, h, kind)
         band.edge:Show()
     elseif kind == "head" then
         band.bg:SetColorTexture(0, 0, 0, 0.4)
-        band.line:SetColorTexture(GOLD_R, GOLD_G, GOLD_B, 0.3)
+        band.line:SetColorTexture(ar, ag, ab, 0.3)
         band.line:Show()
     else
         band.bg:SetColorTexture(1, 1, 1, 0.03)
@@ -430,7 +448,7 @@ local function MakeName()
     b.cls = b:CreateTexture(nil, "ARTWORK")
     b.cls:SetSize(16, 16)
     b.cls:SetPoint("LEFT", 0, 0)
-    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.text = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
     b.text:SetPoint("LEFT", 22, 0)
     b.text:SetPoint("RIGHT", 0, 0)
     b.text:SetJustifyH("LEFT")
@@ -440,7 +458,7 @@ local function MakeName()
 end
 
 local function MakeText()
-    local fs = ns.summaryContent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local fs = MatchFont(ns.summaryContent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     fs:SetWordWrap(false)
     return fs
 end
@@ -460,9 +478,10 @@ local function MakeDetailRow()
     b:SetHeight(DETAIL_ROW)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
-    hl:SetColorTexture(GOLD_R, GOLD_G, GOLD_B, 0.08)
+    hl:SetColorTexture(SummaryAccent())
+    hl:SetAlpha(0.08)
     MakeSlot(b, function(t) t:SetPoint("LEFT", 4, 0) end, 20)
-    b.item = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.item = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     b.item:SetPoint("LEFT", 32, 0)
     b.item:SetWidth(204)
     b.item:SetJustifyH("LEFT")
@@ -470,12 +489,12 @@ local function MakeDetailRow()
     b.cls = b:CreateTexture(nil, "ARTWORK")
     b.cls:SetSize(14, 14)
     b.cls:SetPoint("LEFT", 244, 0)
-    b.winner = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.winner = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     b.winner:SetPoint("LEFT", 262, 0)
     b.winner:SetWidth(100)
     b.winner:SetJustifyH("LEFT")
     b.winner:SetWordWrap(false)
-    b.roll = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.roll = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     b.roll:SetPoint("RIGHT", -6, 0)
     b.roll:SetJustifyH("RIGHT")
     b.roll:SetWordWrap(false)
@@ -488,6 +507,7 @@ end
 -- ===== shared with the other files =====
 ns.ART, ns.Acquire, ns.DETAIL_HEAD, ns.DETAIL_ROW = ART, Acquire, DETAIL_HEAD, DETAIL_ROW
 ns.FormatDuration, ns.GOLD_B, ns.GOLD_G, ns.GOLD_R = FormatDuration, GOLD_B, GOLD_G, GOLD_R
+ns.SummaryAccent, ns.MatchFont = SummaryAccent, MatchFont
 ns.Gradient, ns.ItemTexture, ns.MUTED_B, ns.MUTED_G = Gradient, ItemTexture, MUTED_B, MUTED_G
 ns.MUTED_R, ns.MakeDetailRow, ns.MakeName, ns.MakeStar = MUTED_R, MakeDetailRow, MakeName, MakeStar
 ns.MakeText, ns.MakeTile, ns.PlaceBand, ns.ReleaseAll = MakeText, MakeTile, PlaceBand, ReleaseAll

@@ -177,7 +177,7 @@ function Wow.new(opts)
     for ev in ([[ADDON_LOADED PLAYER_LOGIN PLAYER_ENTERING_WORLD ZONE_CHANGED_NEW_AREA ENCOUNTER_END BOSS_KILL CHAT_MSG_COMBAT_HOSTILE_DEATH
         LFG_COMPLETION_REWARD CHALLENGE_MODE_COMPLETED SCENARIO_COMPLETED GROUP_ROSTER_UPDATE
         LOOT_HISTORY_UPDATE_DROP CHAT_MSG_LOOT CHAT_MSG_ADDON START_LOOT_ROLL GET_ITEM_INFO_RECEIVED
-        CANCEL_LOOT_ROLL CANCEL_ALL_LOOT_ROLLS LOOT_ITEM_ROLL_WON]]):gmatch("%S+") do
+        CANCEL_LOOT_ROLL CANCEL_ALL_LOOT_ROLLS LOOT_ITEM_ROLL_WON PLAYER_EQUIPMENT_CHANGED]]):gmatch("%S+") do
         client.knownEvents[ev] = true
     end
     for _, ev in ipairs(opts.unknownEvents or {}) do client.knownEvents[ev] = nil end
@@ -503,7 +503,7 @@ function Wow.new(opts)
     }
 
     -- ----- Settings API (the panel registers its controls; tests can read what was registered) -----
-    client.settings = { settings = {}, categories = {} }
+    client.settings = { settings = {}, categories = {}, subcategories = {} }
     local function widget() return setmetatable({}, { __index = function() return function() end end }) end
     env.Settings = {
         VarType = { Boolean = "boolean", String = "string", Number = "number" },
@@ -513,6 +513,11 @@ function Wow.new(opts)
             return c
         end,
         RegisterAddOnCategory = function() end,
+        RegisterCanvasLayoutSubcategory = function(parent, frame, name)
+            local c = { name = name, parent = parent, frame = frame, GetID = function() return 2 end }
+            client.settings.subcategories[#client.settings.subcategories + 1] = c
+            return c
+        end,
         RegisterAddOnSetting = function(_, id, key, tbl, _, label, default)
             local s = { id = id, key = key, tbl = tbl, label = label, default = default,
                 SetValueChangedCallback = function(self, fn) self.onChange = fn end }
