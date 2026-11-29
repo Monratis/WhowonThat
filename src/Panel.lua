@@ -173,6 +173,26 @@ local function RegisterPanel()
     end
     AddBool("showUpgrades", L("upgrade_opt"), upgradeTip)
 
+    -- ===== Auto rolls (every rule off until turned on; never Need) =====
+    Header(L("hdr_auto"))
+    AddChoice("autoUnusable", L("auto_unusable"), L("auto_unusable_tip"), {
+        { "off", L("off"), "" },
+        { "greed", L("auto_greed"), "" },
+        { "pass", L("auto_pass"), "" },
+    })
+    if Settings.CreateSlider and Settings.CreateSliderOptions then
+        local cheapSetting = Settings.RegisterAddOnSetting(category, "WWT_AUTOGREEDBELOW", "autoGreedBelow", ns.db,
+            Settings.VarType.Number, L("auto_cheap"), DEFAULTS.autoGreedBelow)
+        local options = Settings.CreateSliderOptions(0, 500, 5)
+        local mixin = _G.MinimalSliderWithSteppersMixin
+        if mixin and mixin.Label and options.SetLabelFormatter then
+            options:SetLabelFormatter(mixin.Label.Right, function(v)
+                return v <= 0 and L("off") or ns.FormatMoney(v * 100)
+            end)
+        end
+        Settings.CreateSlider(category, cheapSetting, options, L("auto_cheap_tip"))
+    end
+
     -- ===== Group chat =====
     Header(L("hdr_group"))
 

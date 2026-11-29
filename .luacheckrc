@@ -67,6 +67,12 @@ globals = {
     "SetPortraitTextureFromCreatureDisplayID",
     "GetLocale",
     "UISpecialFrames",
+    "UnitClass",
+    "IsAltKeyDown",
+    "PlaySound",
+    "SOUNDKIT",
+    "RaidNotice_AddMessage",
+    "RaidWarningFrame",
 
     -- SavedVariables
     "WhoWonThatDB",

@@ -1274,7 +1274,9 @@ function RenderRoll()
         quality = Hex(look.r, look.g, look.b) .. (type(word) == "string" and word or "Legendary") .. "|r  "
     end
     local upgrade = ns.UpgradeMarker(d.item, true) -- Pawn's arrow when the item is an upgrade for you
-    rp.details:SetText(quality .. MUTED .. ItemDetails(d.item) .. "|r" .. (upgrade and ("  " .. upgrade) or ""))
+    local wish = ns.Wishlist.Marker(d.item) -- a star when the item is on your wishlist
+    rp.details:SetText((wish and (wish .. " ") or "") .. quality .. MUTED .. ItemDetails(d.item) .. "|r"
+        .. (upgrade and ("  " .. upgrade) or ""))
     rp.status:SetText(StatusText(d))
     Gradient(rp.qglow, "HORIZONTAL", look.r, look.g, look.b, tier.wash, look.r, look.g, look.b, 0)
     rp.iconGlow:SetShown(rp.iconGlow.ok and tier.iconGlow == true)

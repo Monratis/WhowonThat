@@ -36,6 +36,12 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if ns.db.summary ~= "off" and ns.db.summary ~= "mine" and ns.db.summary ~= "everyone" then
             ns.db.summary = DEFAULTS.summary
         end
+        if ns.db.autoUnusable ~= "off" and ns.db.autoUnusable ~= "greed" and ns.db.autoUnusable ~= "pass" then
+            ns.db.autoUnusable = "off"
+        end
+        if type(ns.db.autoGreedBelow) ~= "number" or ns.db.autoGreedBelow < 0 then
+            ns.db.autoGreedBelow = 0
+        end
         if ns.db.summaryPos ~= nil and type(ns.db.summaryPos) ~= "table" then
             ns.db.summaryPos = nil
         end

@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.16.0
+
+- New: a wishlist. Alt-click an item in the loot book to put it on your wishlist (a gold star marks it). When a wished item drops or its roll starts, you get a message in the middle of the screen, a line in chat and a sound, and the roll buttons and the roll window show the star.
+- New: optional auto rolls, all off until you turn them on in the settings: Greed on items worth less than a value you choose, and Greed or Pass on items your class would not use (the ones a Need would flag as ninja loot). The addon never rolls Need for you. An auto roll waits 10 seconds with a countdown on its button, so you can still pick yourself. Items on your wishlist, Pawn upgrades and Greed on bind on pickup items are always left to you.
+- New: a gear button in the loot book's bottom right corner opens the settings on top of the book.
+- The loot book's header has its name centered and a bigger logo without the dark square behind it.
+
 ## 4.15.2
 
 - Fixed: Stratholme still had no picture in the loot book on WoW Forever; it now uses the game's own Stratholme art.

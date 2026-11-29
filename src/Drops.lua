@@ -69,6 +69,7 @@ local function CheckDrop(encounterID, lootListKey)
         return
     end
     SummaryCall(ns.Summary.OnLootEncounter, encounterID) -- a boss's loot: that boss is dead (maybe the last one)
+    SummaryCall(ns.Wishlist.Seen, info.itemHyperlink) -- a wished item dropped: alert once
     if not (info.winner or info.allPassed) then
         SummaryCall(ns.RollWindow.OnProgress, encounterID, lootListKey, info) -- still rolling: the live view
         return

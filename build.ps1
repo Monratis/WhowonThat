@@ -45,7 +45,8 @@ $filesToInclude = @(
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
-    "icon.tga"
+    "icon.tga",
+    "emblem.tga"
 )
 
 foreach ($file in $filesToInclude) {

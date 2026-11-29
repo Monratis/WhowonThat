@@ -29,6 +29,8 @@ local DEFAULTS = {
     showUpgrades = true, -- with Pawn: its upgrade arrow and gain on the roll buttons and in the roll window
     minimapButton = true, -- the button at the minimap (opens the loot book)
     minimapAngle = 215, -- where around the minimap the button sits, in degrees
+    autoUnusable = "off", -- auto roll on items your class would not use (ninja loot): "off", "greed" or "pass"
+    autoGreedBelow = 0, -- auto Greed on items worth less than this many silver (0 = off); never auto Need
 }
 
 local TYPE_LABEL = { need = "Need", greed = "Greed", de = "Disenchant", pass = "Pass" }
