@@ -76,7 +76,7 @@ ns.locales.esES = {
     help_price = "/wwt price <enlace del objeto> - muestra qué dice cada addon de precios sobre un objeto",
     price_none = "sin precio",
     values_opt = "Mostrar valor de los objetos",
-    values_opt_tip = "Muestra lo que vale cada objeto: lo más alto entre su precio en la casa de subastas (con un addon de precios como Auctionator, TSM o Booty Bay Broker), su precio de venta al vendedor y, si tienes Encantamiento, lo que valen sus materiales al desencantarlo. Una pequeña etiqueta «vendedor» o «desenc.» indica cuándo el valor no es el de subasta.",
+    values_opt_tip = "Muestra lo que vale cada objeto: lo más alto entre su precio en la casa de subastas (con un addon de precios como Auctionator, TSM o Booty Bay Broker), su precio de venta al vendedor y, si tienes Encantamiento, lo que valen sus materiales al desencantarlo.",
     auction_value = "Valor en subasta: %s",
     total_value = "Valor total: %s",
 
@@ -119,7 +119,6 @@ ns.locales.esES = {
     rw_you_pos = "Tú: %dº de %d",
     rw_you_lead = "¡Vas primero!",
     rw_missed = "Por %d",
-    rw_stats = "media %d · máx. %d",
     rw_lucky = "Afortunado",
     rw_lucky_tip = "La media de tiradas más alta de esta partida (%d).",
     rw_unlucky = "Desafortunado",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.12.2
+
+- Changed: the board no longer shows each player's average and best roll under the name; the rows are cleaner (the Lucky / Unlucky badges stay).
+- Changed: the small "vendor" / "DE" tag next to a value is gone; the value alone is shown.
+- Changed: where space is short (a narrow roll window, a long item name on the roll buttons) a value leaves out the copper, and then the silver.
+
 ## 4.12.1
 
 - New: an item's value is now the most it can bring: its auction house price, its vendor price, or - if you have Enchanting - what its disenchant materials sell for at the auction house. A small "vendor" or "DE" tag next to the value says when it is not the auction price.

@@ -76,7 +76,7 @@ ns.locales.itIT = {
     help_price = "/wwt price <link dell'oggetto> - mostra cosa dice ogni addon di prezzi su un oggetto",
     price_none = "nessun prezzo",
     values_opt = "Mostra il valore degli oggetti",
-    values_opt_tip = "Mostra quanto vale ogni oggetto: il più alto tra il prezzo all'asta (con un addon dei prezzi come Auctionator, TSM o Booty Bay Broker), il prezzo dal mercante e, se hai Incantamento, il valore dei materiali ottenuti disincantandolo. Una piccola etichetta «mercante» o «disinc.» indica quando il valore non è il prezzo d'asta.",
+    values_opt_tip = "Mostra quanto vale ogni oggetto: il più alto tra il prezzo all'asta (con un addon dei prezzi come Auctionator, TSM o Booty Bay Broker), il prezzo dal mercante e, se hai Incantamento, il valore dei materiali ottenuti disincantandolo.",
     auction_value = "Valore all'asta: %s",
     total_value = "Valore totale: %s",
 
@@ -119,7 +119,6 @@ ns.locales.itIT = {
     rw_you_pos = "Tu: %d° su %d",
     rw_you_lead = "Sei in testa!",
     rw_missed = "Mancato di %d",
-    rw_stats = "media %d · max %d",
     rw_lucky = "Fortunato",
     rw_lucky_tip = "Media dei tiri più alta di questa spedizione (%d).",
     rw_unlucky = "Sfortunato",

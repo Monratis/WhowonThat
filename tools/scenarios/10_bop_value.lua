@@ -32,20 +32,21 @@ return {
         local me = run(w, { enchanter = true, prices = { [LARGE_GLOWING_SHARD] = 20000 } })
         local screen = World.screen(me)
         t.has(screen, "2g")
-        t.has(screen, "DE")
-        t.lacks(screen, "vendor")
+        t.lacks(screen, "50s", "not the vendor price")
     end },
 
     { "bound item without Enchanting: the vendor price", function(w, t)
         local me = run(w, { prices = { [LARGE_GLOWING_SHARD] = 20000 } })
         local screen = World.screen(me)
         t.has(screen, "50s")
-        t.has(screen, "vendor")
+        t.lacks(screen, "2g", "no disenchant value without Enchanting")
     end },
 
     { "bound item: the vendor price wins when the materials are cheaper", function(w, t)
         local me = run(w, { enchanter = true, prices = { [LARGE_GLOWING_SHARD] = 1000 } })
-        t.has(World.screen(me), "vendor")
+        local screen = World.screen(me)
+        t.has(screen, "50s")
+        t.lacks(screen, "10s", "the cheaper disenchant value")
     end },
 
     { "tradable item: the auction price when it is the highest", function(w, t)
@@ -53,8 +54,8 @@ return {
             prices = { [CLOAK] = 30000, [LARGE_GLOWING_SHARD] = 20000 } })
         local screen = World.screen(me)
         t.has(screen, "3g")
-        t.lacks(screen, "DE")
-        t.lacks(screen, "vendor")
+        t.lacks(screen, "2g")
+        t.lacks(screen, "50s")
     end },
 
     { "tradable item: the disenchant value when it beats the auction price", function(w, t)
@@ -62,14 +63,14 @@ return {
             prices = { [CLOAK] = 10000, [LARGE_GLOWING_SHARD] = 20000 } })
         local screen = World.screen(me)
         t.has(screen, "2g")
-        t.has(screen, "DE")
+        t.lacks(screen, "1g", "not the lower auction price")
     end },
 
     { "tradable item: the vendor price when it beats the auction price", function(w, t)
         local me = run(w, { item = CLOAK, name = "Trade Cloak", prices = { [CLOAK] = 2000 } })
         local screen = World.screen(me)
         t.has(screen, "50s")
-        t.has(screen, "vendor")
+        t.lacks(screen, "20s", "not the lower auction price")
     end },
 
     { "a cheap bound item is not hidden by the minimum value", function(w, t)
@@ -87,5 +88,22 @@ return {
         local me = run(w, { sv = { minValueSilver = 40 }, item = CLOAK, name = "Trade Cloak",
             prices = { [CLOAK] = 2000 } })
         t.has(World.screen(me), "Trade Cloak")
+    end },
+
+    { "where room is short a value leaves out the copper, then the silver", function(w, t)
+        local me = w:addClient({ name = "Monra", class = "MAGE", savedVariables = { rollWinWidth = 220 } })
+        local b = w:addClient({ name = "Brakk", class = "WARRIOR" })
+        w:formGroup({ me, b }, "instance")
+        w:enterInstance({ me, b }, { name = "Deadmines", id = 36, type = "party", mapID = 10, journalID = 63,
+            encounters = { { id = 1, name = "Glubtok" } } })
+        me.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 12345678 end } } }
+        w:encounter(1, "Glubtok")
+        w:drop(1, item(CLOAK, "Trade Cloak")):roll("Brakk", "need", 74):finish("Brakk")
+        w:advance(3)
+        t.has(World.screen(me), "1234g 56s", "the roll header has room for gold and silver")
+        w:advance(30)
+        local board = World.screen(me)
+        t.has(board, "1234g", "the board row shows the gold")
+        t.lacks(board, "56s", "but not the silver and copper")
     end },
 }

@@ -253,8 +253,15 @@ local function Fill(e)
     row.name:SetText(ItemLabel(e.link) .. count)
     local worth = look.band >= 1 and "|cffd9b56a" or MUTED -- gold from 20 gold up, as in the roll window
     local upgrade = UpgradeMarker(e.link)
-    local price = look.price and (worth .. ns.FormatMoney(look.price) .. "|r" .. RollFX.ValueTag(look.source))
-    row.value:SetText(upgrade and price and (upgrade .. "  " .. price) or upgrade or price or "")
+    if look.price then
+        -- the value shares the line with the item's name: past a third of the row it drops copper, then silver
+        ns.FitMoney(row.value, look.price, math.floor(PROMPT_W / 3), function(text)
+            local price = worth .. text .. "|r"
+            return upgrade and (upgrade .. "  " .. price) or price
+        end)
+    else
+        row.value:SetText(upgrade or "")
+    end
     Gradient(row.wash, "HORIZONTAL", look.r, look.g, look.b, look.tier.wash + 0.04, look.r, look.g, look.b, 0)
     for _, b in ipairs(row.buttons) do
         local def = b.def
@@ -577,7 +584,7 @@ local function PlayToast(t)
         parts[#parts + 1] = KindText(t.st) .. " " .. t.roll
     end
     if look.price then
-        parts[#parts + 1] = ns.FormatMoney(look.price) .. RollFX.ValueTag(look.source)
+        parts[#parts + 1] = ns.FormatMoney(look.price)
     end
     f.sub:SetText(MUTED .. table.concat(parts, ns.SUMMARY_DOT or " - ") .. "|r")
     Gradient(f.wash, "HORIZONTAL", look.r, look.g, look.b, tier.wash + 0.06, look.r, look.g, look.b, 0)

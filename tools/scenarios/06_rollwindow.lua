@@ -167,7 +167,7 @@ return {
         t.has(World.screen(me), "You lead!")
     end },
 
-    { "the board keeps everyone's luck over the run", function(w, t)
+    { "the board shows no roll statistics (they only crowded the names)", function(w, t)
         local me = group(w, nil, true)
         w:encounter(1, "Glubtok")
         local rolls = { { 80, 20 }, { 60, 30 }, { 70, 10 } }
@@ -177,8 +177,9 @@ return {
             w:advance(15)
         end
         local screen = World.screen(me)
-        t.has(screen, "avg 70 · best 80") -- Brakk
-        t.has(screen, "avg 20 · best 30") -- Monra
+        t.has(screen, "Brakk")
+        t.lacks(screen, "avg")
+        t.lacks(screen, "best")
     end },
 
     { "a character's surname from the loot history does not list the player twice on the board", function(w, t)
@@ -195,7 +196,6 @@ return {
         t.lacks(screen, "Greytusk")
         t.eq(select(2, screen:gsub("Anton", "")), 1, "one row for Anton")
         t.eq(select(2, screen:gsub("Monra", "")), 1, "one row for Monra")
-        t.has(screen, "avg 77")
     end },
 
     { "an epic item gets the longer finale", function(w, t)
