@@ -148,6 +148,7 @@ ns.locales.itIT = {
     rw_close = "Testa a testa!",
     rw_tip = "Trascina per spostare, tira l'angolo per ridimensionare, Ctrl + rotellina per la scala. Clic destro o X la chiude (torna al prossimo tiro).",
     rw_mover_label = "Finestra dei tiri",
+    rb_mover_label = "Pulsanti dei tiri (Necessità / Avidità)",
     rw_pos_reset = "Posizione e dimensioni della finestra dei tiri ripristinate.",
     rw_demo_name = "Finestra dei tiri",
     rw_demo = "Riproduci un tiro di esempio",

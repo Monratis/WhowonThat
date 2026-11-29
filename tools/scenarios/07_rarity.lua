@@ -165,6 +165,38 @@ return {
         t.ok(rel == loot, "where the player put it")
     end },
 
+    { "the roll buttons can be moved in a layout editor: a stand-in shows, the place is kept, a reset undoes it", function(w, t)
+        local me = group(w)
+        local env, ns = me.env, me.ns
+        w:advance(0.1)
+        local f = ns.EnsureRollButtons()
+        t.ok(f == env.WhoWonThatRollButtons, "the editors get the roll buttons' frame")
+        ns.RollButtonsPreview(true) -- the editor opens
+        t.ok(shown(me, "WhoWonThatRollButtons"), "a stand-in to grab while no roll is on")
+        t.has(World.screen(me), "Roll buttons (Need / Greed)")
+        f:ClearAllPoints()
+        f:SetPoint("CENTER", env.UIParent, "CENTER", 300, -100) -- dragged
+        ns.StoreRollBtnPos("CENTER", "CENTER", 300, -100)
+        ns.RollButtonsPreview(false) -- the editor closes
+        t.ok(not shown(me, "WhoWonThatRollButtons"), "the stand-in goes away")
+        local p = me.ns.db.rollBtnPos
+        t.eq(p and p.point, "BOTTOM", "kept by its bottom edge: the rows grow up from there")
+        me.startRoll(17, EPIC, 60)
+        local point, rel = f:GetPoint(1)
+        t.eq(point, "BOTTOM")
+        t.ok(rel == env.UIParent, "at the saved place, not the game's popup spot")
+        me.endRoll(17)
+        ns.ClearRollBtnPos()
+        t.eq(me.ns.db.rollBtnPos, nil)
+        t.eq(#me.errors, 0)
+    end },
+
+    { "no mover for the roll buttons when they are turned off", function(w, t)
+        local me = group(w, { rollButtons = false })
+        w:advance(0.1)
+        t.eq(me.ns.EnsureRollButtons(), nil)
+    end },
+
     { "the roll buttons show the item's auction house value", function(w, t)
         local me = group(w)
         me.env.ForeverLedgerAPI = { version = 1, GetPrice = function(id) return id == 40 and 1234567 or nil end }

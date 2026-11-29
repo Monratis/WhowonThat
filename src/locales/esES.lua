@@ -148,6 +148,7 @@ ns.locales.esES = {
     rw_close = "¡Foto finish!",
     rw_tip = "Arrastra para mover, tira de la esquina para cambiar el tamaño, Ctrl + rueda para escalar. Clic derecho o X la cierra (vuelve con la siguiente tirada).",
     rw_mover_label = "Ventana de tiradas",
+    rb_mover_label = "Botones de tirada (Necesidad / Codicia)",
     rw_pos_reset = "Posición y tamaño de la ventana de tiradas restablecidos.",
     rw_demo_name = "Ventana de tiradas",
     rw_demo = "Reproducir una tirada de ejemplo",

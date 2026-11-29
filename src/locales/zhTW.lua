@@ -148,6 +148,7 @@ ns.locales.zhTW = {
     rw_close = "險勝！",
     rw_tip = "拖曳移動，拖曳角落調整大小，Ctrl + 滾輪縮放。右鍵或 X 關閉（下次擲骰時會再出現）。",
     rw_mover_label = "擲骰視窗",
+    rb_mover_label = "擲骰按鈕（需求 / 貪婪）",
     rw_pos_reset = "擲骰視窗的位置和大小已重置。",
     rw_demo_name = "擲骰視窗",
     rw_demo = "播放範例擲骰",

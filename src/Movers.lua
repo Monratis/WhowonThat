@@ -1,4 +1,4 @@
--- Who Won That: lets the pop-up button and the roll window be moved from the layout editors players already use.
+-- Who Won That: lets the pop-up button, the roll window and the roll buttons be moved from the layout editors players already use.
 -- Each editor is skipped quietly when it is not installed.
 local _, ns = ...
 
@@ -8,6 +8,9 @@ local StoreSummaryBtnPos = ns.StoreSummaryBtnPos
 local SUMMARY_BTN_W, SUMMARY_BTN_H = ns.SUMMARY_BTN_W, ns.SUMMARY_BTN_H
 local EnsureRollWindow, RollWindowPreview, PlaceRollWindow = ns.EnsureRollWindow, ns.RollWindowPreview, ns.PlaceRollWindow
 local StoreRollWinPos, ClearRollWinPos = ns.StoreRollWinPos, ns.ClearRollWinPos
+local EnsureRollButtons, RollButtonsPreview, PlaceRollButtons = ns.EnsureRollButtons, ns.RollButtonsPreview,
+    ns.PlaceRollButtons
+local StoreRollBtnPos, ClearRollBtnPos = ns.StoreRollBtnPos, ns.ClearRollBtnPos
 
 local function ValidPos(p)
     if type(p) == "table" and type(p.point) == "string" and type(p.relPoint) == "string"
@@ -64,6 +67,19 @@ local MOVABLES = {
             end
         end,
         default = { point = "CENTER", x = 380, y = 160 },
+    },
+    {
+        key = "WWT_RollButtons", owner = "WhoWonThatRollButtons", moverName = "WhoWonThatRollButtons",
+        label = "Who Won That roll buttons (Need / Greed)",
+        euiLabel = function() return ns.L("rb_mover_label") end, order = 902,
+        ensure = EnsureRollButtons,
+        preview = function() RollButtonsPreview(true) end,
+        unpreview = function() RollButtonsPreview(false) end,
+        size = function() return ns.ROLL_BUTTONS_W, ns.ROLL_BUTTONS_PREVIEW_H end,
+        store = StoreRollBtnPos, saved = function() return ns.db and ns.db.rollBtnPos end,
+        clear = ClearRollBtnPos,
+        apply = PlaceRollButtons,
+        default = { point = "BOTTOM", x = 0, y = 230 }, -- about where the game's own roll popups sit
     },
 }
 
