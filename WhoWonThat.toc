@@ -11,10 +11,10 @@
 ## Notes-zhCN: 在小窗口中实时观看每次拾取掷骰：谁选了什么、滚动的数字以及谁赢了。另有地下城拾取总结和可选的队伍通告。设置：/wwt
 ## Category: Loot
 ## X-License: MIT
-## OptionalDeps: Auctionator, TradeSkillMaster, BootyBayBroker, GearQuest, EllesmereUI, ElvUI, Tukui
+## OptionalDeps: Auctionator, TradeSkillMaster, BootyBayBroker, GearQuestForever, Pawn, EllesmereUI, ElvUI, Tukui
 ## IconTexture: Interface/AddOns/WhoWonThat/icon.tga
 ## Author: Monratis
-## Version: 4.11.10
+## Version: 4.12.0
 ## X-Curse-Project-ID: 1807384
 ## X-Website: https://github.com/Monratis/WhowonThat
 ## SavedVariables: WhoWonThatDB
@@ -35,6 +35,7 @@ src/Core.lua
 src/Render.lua
 src/Announce.lua
 src/Prices.lua
+src/Upgrades.lua
 src/SummaryData.lua
 src/SummaryWidgets.lua
 src/SummaryWindow.lua
@@ -48,5 +49,6 @@ src/DungeonBook.lua
 src/SummaryEnd.lua
 src/Drops.lua
 src/Slash.lua
+src/Integrations.lua
 src/Panel.lua
 src/Main.lua

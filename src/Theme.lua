@@ -91,6 +91,16 @@ local function Accent()
     return GOLD_R, GOLD_G, GOLD_B
 end
 
+-- The outline ElvUI puts on its fonts ("OUTLINE", "MONOCHROMEOUTLINE"...); "NONE" and the shadow styles have none.
+local function ElvFontFlags(E)
+    local general = type(E.db) == "table" and type(E.db.general) == "table" and E.db.general
+    local style = general and general.fontStyle
+    if type(style) == "string" and (style:find("OUTLINE") or style == "MONOCHROME") then
+        return style
+    end
+    return ""
+end
+
 -- Font path and outline flags of the UI.
 local function FontInfo()
     local kind = Kind()
@@ -103,7 +113,7 @@ local function FontInfo()
         local E = ElvEngine()
         local path = type(E.media) == "table" and E.media.normFont
         if type(path) == "string" and path ~= "" then
-            return path, ""
+            return path, ElvFontFlags(E)
         end
     elseif kind == "tukui" then
         local _, C = TukEngine()
@@ -126,8 +136,20 @@ local function SetFont(fs, size, outline)
     end
     if fs.SetShadowOffset then
         fs:SetShadowOffset(1, -1)
-        fs:SetShadowColor(0, 0, 0, outline and 0 or 0.8)
+        fs:SetShadowColor(0, 0, 0, flags:find("OUTLINE") and 0 or 0.8) -- an outline needs no shadow under it
     end
+end
+
+-- Under a flat UI a font string made from one of the game's font objects takes the UI's font at its own size;
+-- under Blizzard's look the game's font objects are already right (they also pick the font for the client's
+-- language).
+local function MatchFont(fs)
+    if Kind() == "blizzard" or not fs then
+        return fs
+    end
+    local _, size = fs:GetFont()
+    SetFont(fs, type(size) == "number" and size > 0 and math.floor(size + 0.5) or 12)
+    return fs
 end
 
 local function FlatPanel(frame)
@@ -199,6 +221,25 @@ local function CloseButton(parent)
     return b
 end
 
+-- Lets ElvUI or TukUI skin a plain button as their own. Returns true when they did; the caller then leaves out
+-- its own background and edges.
+local function SkinButton(b)
+    local kind = Kind()
+    if kind == "elvui" then
+        local E = ElvEngine()
+        local ok, skins = false, nil
+        if E.GetModule then
+            ok, skins = pcall(E.GetModule, E, "Skins")
+        end
+        if ok and type(skins) == "table" and type(skins.HandleButton) == "function" then
+            return (pcall(skins.HandleButton, skins, b))
+        end
+    elseif kind == "tukui" and b.SkinButton then
+        return (pcall(b.SkinButton, b))
+    end
+    return false
+end
+
 -- True for the flat looks (EllesmereUI, ElvUI, TukUI): item frames and edges are drawn as 1 pixel lines there.
 local function IsFlat()
     return Kind() ~= "blizzard"
@@ -211,6 +252,6 @@ end
 
 -- ===== shared with the other files =====
 ns.Theme = {
-    Kind = Kind, Accent = Accent, SetFont = SetFont, Panel = Panel, CloseButton = CloseButton,
-    IsFlat = IsFlat, OnRestyle = OnRestyle,
+    Kind = Kind, Accent = Accent, SetFont = SetFont, MatchFont = MatchFont, Panel = Panel, CloseButton = CloseButton,
+    SkinButton = SkinButton, IsFlat = IsFlat, OnRestyle = OnRestyle,
 }

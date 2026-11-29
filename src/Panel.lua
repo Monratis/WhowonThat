@@ -167,6 +167,11 @@ local function RegisterPanel()
     AddBool("wonToast", L("toast_opt"), L("toast_opt_tip"), function()
         SummaryCall(ns.LootFrames.Apply)
     end)
+    local upgradeTip = L("upgrade_opt_tip")
+    if not ns.PawnReady() then
+        upgradeTip = upgradeTip .. "\n\n|cffff5555" .. L("upgrade_missing") .. "|r"
+    end
+    AddBool("showUpgrades", L("upgrade_opt"), upgradeTip)
 
     -- ===== Group chat =====
     Header(L("hdr_group"))
@@ -246,6 +251,7 @@ local function RegisterPanel()
         end
     end
 
+    ns.RegisterIntegrations(category)
     Settings.RegisterAddOnCategory(category)
 end
 

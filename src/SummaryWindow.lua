@@ -13,6 +13,59 @@ local SUMMARY_SUB_Y, SUMMARY_TILE, SUMMARY_TILE_GAP, SUMMARY_TOP = ns.SUMMARY_SU
 local SUMMARY_WIDTH, SetClassColor, SetClassIcon, StyleItemBorder = ns.SUMMARY_WIDTH, ns.SetClassColor, ns.SetClassIcon, ns.StyleItemBorder
 local TrySetFile, VisibleCount = ns.TrySetFile, ns.VisibleCount
 local CanClassUse, MarkCantUse = ns.CanClassUse, ns.MarkCantUse
+local Accent, MatchFont = ns.SummaryAccent, ns.MatchFont
+
+-- Edge lines are kept exactly one screen pixel thick. One UI unit is a fraction of a pixel at a small UI scale
+-- (or a big one at a large scale), so a plain 1 unit line may blur, grow or vanish on some sides of a frame.
+-- The lines are re-measured whenever the UI scale or a window's own scale changes (SnapPixelLines).
+local pixelLines = setmetatable({}, { __mode = "k" }) -- texture -> "w" (vertical line) or "h" (horizontal line)
+
+local function SnapLine(t, dim)
+    local size = 1
+    if PixelUtil and PixelUtil.GetNearestPixelSize and t.GetEffectiveScale then
+        local ok, s = pcall(PixelUtil.GetNearestPixelSize, 1, t:GetEffectiveScale(), 1)
+        if ok and type(s) == "number" and s > 0 then
+            size = s
+        end
+    end
+    if dim == "w" then
+        t:SetWidth(size)
+    else
+        t:SetHeight(size)
+    end
+end
+
+local function SnapPixelLines()
+    for t, dim in pairs(pixelLines) do
+        SnapLine(t, dim)
+    end
+end
+
+-- 1 pixel frame of four textures (flat look; no template needed). Returns the four lines (top, bottom, left, right).
+local function AddEdges(parent, layer, r, g, b, a)
+    local edges = {
+        { "TOPLEFT", "TOPRIGHT", "h" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "h" },
+        { "TOPLEFT", "BOTTOMLEFT", "w" }, { "TOPRIGHT", "BOTTOMRIGHT", "w" },
+    }
+    local lines = {}
+    for i, e in ipairs(edges) do
+        local t = parent:CreateTexture(nil, layer)
+        t:SetColorTexture(r, g, b, a)
+        t:SetPoint(e[1])
+        t:SetPoint(e[2])
+        pixelLines[t] = e[3]
+        SnapLine(t, e[3])
+        lines[i] = t
+    end
+    return lines
+end
+
+-- A button grows past its minimum width when its label is longer (German, Russian...).
+local function FitButton(b, minWidth)
+    local fs = b.GetFontString and b:GetFontString()
+    local textW = fs and fs:GetStringWidth() or 0
+    b:SetWidth(math.max(minWidth, math.ceil(textW) + 24))
+end
 
 -- A Need win of an item that is not for the winner's class (cannot wear it, wrong primary stat): ninja loot, red.
 local function CantUse(d)
@@ -85,7 +138,7 @@ local function RenderBoard(run, mineOnly, width)
             local count = Acquire("text", MakeText)
             count:SetPoint("RIGHT", ns.summaryContent, "TOPRIGHT", -SUMMARY_SIDE, top - SUMMARY_TILE / 2)
             count:SetText("\195\151" .. #e.drops) -- multiplication sign + number
-            count:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+            count:SetTextColor(Accent())
             if e == leader then
                 local star = Acquire("star", MakeStar)
                 star:SetPoint("RIGHT", count, "LEFT", -3, 0)
@@ -105,7 +158,7 @@ local function RenderDetails(run, mineOnly, width)
         local fs = Acquire("text", MakeText)
         fs:SetPoint(h[2], ns.summaryContent, "TOP" .. h[2], h[3], -DETAIL_HEAD / 2)
         fs:SetText(h[1])
-        fs:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+        fs:SetTextColor(Accent())
     end
     local y, n = DETAIL_HEAD + 2, 0
     for _, d in ipairs(run.drops) do
@@ -175,49 +228,42 @@ function ns.RenderSummary()
     fr.count:SetText(ns.Count("items", count) .. (mineOnly and (" " .. ns.L("yours")) or "")
         .. (unusable > 0 and (SUMMARY_DOT .. "|cffff5040" .. ns.L("ninja_footer", unusable) .. "|r") or ""))
     fr.detailsBtn:SetText(ns.summaryDetails and ns.L("board") or ns.L("details"))
+    FitButton(fr.detailsBtn, fr.detailsBtn.minWidth)
     local total, priced = ns.RunValue(run, mineOnly)
     fr.value:SetText(priced > 0 and ns.L("total_value", ns.FormatMoney(total)) or "")
 end
 
--- 1 pixel frame of four textures (flat look; no template needed)
-local function AddEdges(parent, layer, r, g, b, a)
-    local edges = {
-        { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
-        { "TOPLEFT", "BOTTOMLEFT", 1, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 1, nil },
-    }
-    for _, e in ipairs(edges) do
-        local t = parent:CreateTexture(nil, layer)
-        t:SetColorTexture(r, g, b, a)
-        t:SetPoint(e[1])
-        t:SetPoint(e[2])
-        if e[3] then t:SetWidth(e[3]) end
-        if e[4] then t:SetHeight(e[4]) end
-    end
-end
-
--- The game's red panel button with the dialog look; otherwise a flat dark button with a gold edge.
+-- The game's red panel button with the dialog look; otherwise a dark button with an accent edge, skinned by
+-- ElvUI / TukUI when they offer it. b.minWidth is the width a later SetText may grow from.
 local function MakeButton(parent, text, width)
     if ns.summaryStyled then
         local ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelButtonTemplate")
         if ok and b then
             b:SetSize(width, 22)
             b:SetText(text)
+            b.minWidth = width
+            FitButton(b, width)
             return b
         end
     end
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, 22)
-    local bg = b:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.13, 0.115, 0.08, 1)
-    AddEdges(b, "BORDER", GOLD_R, GOLD_G, GOLD_B, 0.55)
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(GOLD_R, GOLD_G, GOLD_B, 0.16)
-    local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    local fs = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
     fs:SetPoint("CENTER")
     b:SetFontString(fs)
     b:SetText(text)
+    if not (ns.Theme and ns.Theme.SkinButton(b)) then
+        local r, g, bl = Accent()
+        local bg = b:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(r * 0.15, g * 0.15, bl * 0.15, 1)
+        AddEdges(b, "BORDER", r, g, bl, 0.55)
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(r, g, bl, 0.16)
+    end
+    b.minWidth = width
+    FitButton(b, width)
     return b
 end
 
@@ -292,26 +338,33 @@ local function DecorateDialog(fr)
     return title
 end
 
--- Flat look: dark rectangle with a thin gold edge and a header band with the centered title.
-local function DecorateFlat(fr)
-    local bg = fr:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.06, 0.07, 0.09, 0.95)
-    AddEdges(fr, "BORDER", GOLD_R, GOLD_G, GOLD_B, 0.8)
+-- Flat look: a header band with the centered title in the accent color. Under a flat UI (EllesmereUI, ElvUI,
+-- TukUI) the window gets that UI's own panel; otherwise a dark rectangle with a thin gold edge.
+local function DecorateFlat(fr, themed)
+    if themed then
+        ns.Theme.Panel(fr)
+    else
+        local bg = fr:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.06, 0.07, 0.09, 0.95)
+        AddEdges(fr, "BORDER", GOLD_R, GOLD_G, GOLD_B, 0.8)
+    end
+    local r, g, b = Accent()
     local headBg = fr:CreateTexture(nil, "BORDER")
-    headBg:SetColorTexture(0.15, 0.115, 0.05, 1)
+    headBg:SetColorTexture(r, g, b, themed and 0.12 or 0.17)
     headBg:SetPoint("TOPLEFT", 1, -1)
     headBg:SetPoint("TOPRIGHT", -1, -1)
     headBg:SetHeight(SUMMARY_HEADER)
     local headLine = fr:CreateTexture(nil, "BORDER")
-    headLine:SetColorTexture(GOLD_R, GOLD_G, GOLD_B, 0.6)
+    headLine:SetColorTexture(r, g, b, 0.6)
     headLine:SetPoint("TOPLEFT", 1, -(SUMMARY_HEADER + 1))
     headLine:SetPoint("TOPRIGHT", -1, -(SUMMARY_HEADER + 1))
-    headLine:SetHeight(1)
-    local title = fr:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    pixelLines[headLine] = "h"
+    SnapLine(headLine, "h")
+    local title = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
     title:SetPoint("CENTER", fr, "TOP", 0, -(SUMMARY_HEADER / 2) - 1)
     title:SetText("WHO WON THAT")
-    title:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+    title:SetTextColor(r, g, b)
 end
 
 -- Sunken list panel: darker fill, an inner shadow under the top edge, dark top / sides and a faint light
@@ -425,16 +478,18 @@ local function CreateSummaryFrame()
     end)
     fr:Hide()
 
-    ns.summaryStyled = fr.SetBackdrop ~= nil and DecorateDialog(fr) ~= nil
+    -- the Blizzard dialog look only under Blizzard's own UI: a flat UI gets its own panel, font and accent
+    local themed = ns.Theme ~= nil and ns.Theme.IsFlat()
+    ns.summaryStyled = not themed and fr.SetBackdrop ~= nil and DecorateDialog(fr) ~= nil
     if not ns.summaryStyled then
-        DecorateFlat(fr)
+        DecorateFlat(fr, themed)
     end
 
-    fr.dur = fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fr.dur = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     fr.dur:SetPoint("TOPRIGHT", -(SUMMARY_PAD + 4), SUMMARY_SUB_Y)
     fr.dur:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
 
-    fr.sub = fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fr.sub = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     fr.sub:SetPoint("TOPLEFT", SUMMARY_PAD + 4, SUMMARY_SUB_Y)
     fr.sub:SetPoint("RIGHT", fr.dur, "LEFT", -8, 0)
     fr.sub:SetJustifyH("LEFT")
@@ -453,11 +508,11 @@ local function CreateSummaryFrame()
     end)
     fr.scroll = scroll
 
-    fr.count = fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fr.count = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     fr.count:SetPoint("BOTTOMLEFT", SUMMARY_PAD + 4, 19)
     fr.count:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
 
-    fr.value = fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fr.value = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     fr.value:SetPoint("BOTTOMLEFT", SUMMARY_PAD + 4, 6)
     fr.value:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
 
@@ -479,6 +534,10 @@ local function CreateSummaryFrame()
             x:SetPoint("TOPRIGHT", -2, -2)
             x:SetScript("OnClick", Close)
         end
+    elseif ns.Theme then
+        local x = ns.Theme.CloseButton(fr)
+        x:SetPoint("RIGHT", fr, "TOPRIGHT", -4, -(SUMMARY_HEADER / 2) - 1) -- centered in the header band
+        x:SetScript("OnClick", Close)
     end
 
     if type(UISpecialFrames) == "table" then
@@ -576,4 +635,4 @@ local function OpenSummary(run, origin)
 end
 
 -- ===== shared with the other files =====
-ns.AddEdges, ns.OpenSummary = AddEdges, OpenSummary
+ns.AddEdges, ns.OpenSummary, ns.SnapPixelLines = AddEdges, OpenSummary, SnapPixelLines

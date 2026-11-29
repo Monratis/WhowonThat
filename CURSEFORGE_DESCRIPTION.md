@@ -39,6 +39,8 @@ After the last boss a small button shows up with what you and the others got. Cl
 ## Also
 
 - Item prices from Auctionator, TradeSkillMaster, Booty Bay Broker, AuctionDB, Naowh Forever or Forever Ledger, if you have one. Cheap stuff under a limit you set is skipped.
+- With Pawn, an item that's an upgrade for you gets Pawn's green arrow and the gain (like +12%) right on the roll buttons.
+- Settings > Integrations lists every optional addon it works with, whether it's active, and a link to its CurseForge page.
 - English, German, French, Spanish, Italian, Portuguese, Russian, Korean and Chinese.
 - `/wwt` opens the settings.
 

@@ -26,6 +26,7 @@ local DEFAULTS = {
     chatLine = true,    -- one short line in your own chat per result; clicking its item replays the roll
     rollButtons = true, -- Need / Greed / Pass at the roll window instead of the game's roll frames
     wonToast = true,    -- the addon's own toast when you win a roll, instead of the game's alert
+    showUpgrades = true, -- with Pawn: its upgrade arrow and gain on the roll buttons and in the roll window
 }
 
 local TYPE_LABEL = { need = "Need", greed = "Greed", de = "Disenchant", pass = "Pass" }

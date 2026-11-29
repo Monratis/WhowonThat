@@ -5,6 +5,7 @@ local ART, AddEdges, ClassColor, GOLD_B = ns.ART, ns.AddEdges, ns.ClassColor, ns
 local GOLD_G, GOLD_R, Gradient, MUTED_B = ns.GOLD_G, ns.GOLD_R, ns.Gradient, ns.MUTED_B
 local MUTED_G, MUTED_R, OpenSummary, Print = ns.MUTED_G, ns.MUTED_R, ns.OpenSummary, ns.Print
 local SUMMARY_DOT, TrySetFile, VisibleCount = ns.SUMMARY_DOT, ns.TrySetFile, ns.VisibleCount
+local SummaryAccent, MatchFont = ns.SummaryAccent, ns.MatchFont
 
 -- ----- the pop-up button -----
 -- At the end of a dungeon the window does not pop up by itself: a small pulsing button appears (like a toast),
@@ -56,9 +57,14 @@ local function BuildSummaryButton()
     b:RegisterForDrag("LeftButton")
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 
-    -- frame: the same dialog border + dark background as the window; flat gold edge if the art is missing
+    -- frame: the same dialog border + dark background as the window under Blizzard's look, the UI's own panel
+    -- under a flat UI (EllesmereUI, ElvUI, TukUI), a flat gold edge if the art is missing
+    local themed = ns.Theme ~= nil and ns.Theme.IsFlat()
+    local ar, ag, ab = SummaryAccent()
     local styled = false
-    if b.SetBackdrop then
+    if themed then
+        ns.Theme.Panel(b)
+    elseif b.SetBackdrop then
         styled = pcall(b.SetBackdrop, b, {
             bgFile = ART.dialogBg,
             edgeFile = ART.dialogEdge,
@@ -69,7 +75,7 @@ local function BuildSummaryButton()
     if styled then
         pcall(b.SetBackdropColor, b, 1, 1, 1, 0.97)
         pcall(b.SetBackdropBorderColor, b, 1, 0.93, 0.8, 1)
-    else
+    elseif not themed then
         local bg = b:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints()
         bg:SetColorTexture(0.06, 0.05, 0.04, 0.96)
@@ -80,9 +86,9 @@ local function BuildSummaryButton()
     sheen:SetPoint("TOPLEFT", inset, -inset)
     sheen:SetPoint("TOPRIGHT", -inset, -inset)
     sheen:SetHeight(SUMMARY_BTN_H / 2)
-    Gradient(sheen, "VERTICAL", GOLD_R, GOLD_G, GOLD_B, 0, GOLD_R, GOLD_G, GOLD_B, 0.14)
+    Gradient(sheen, "VERTICAL", ar, ag, ab, 0, ar, ag, ab, themed and 0.08 or 0.14)
 
-    -- icon tile with a gold ring; a soft glow behind it pulses
+    -- icon tile with a gold ring (a 1 pixel edge under a flat UI); a soft glow behind it pulses
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetSize(34, 34)
     icon:SetPoint("LEFT", 14, 0)
@@ -92,7 +98,13 @@ local function BuildSummaryButton()
         icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     end
     local ring = b:CreateTexture(nil, "OVERLAY")
-    if TrySetFile(ring, ART.iconFrame) then
+    if themed then
+        ring:Hide()
+        local rim = CreateFrame("Frame", nil, b)
+        rim:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+        rim:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+        AddEdges(rim, "OVERLAY", 0, 0, 0, 1)
+    elseif TrySetFile(ring, ART.iconFrame) then
         ring:SetPoint("TOPLEFT", icon, "TOPLEFT", -2, 2)
         ring:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 2, -2)
         ring:SetVertexColor(GOLD_R, GOLD_G, GOLD_B, 1)
@@ -104,7 +116,7 @@ local function BuildSummaryButton()
         glow:SetPoint("CENTER", icon, "CENTER")
         glow:SetSize(72, 72)
         glow:SetBlendMode("ADD")
-        glow:SetVertexColor(1, 0.82, 0.3, 0.9)
+        glow:SetVertexColor(ar, ag, ab, 0.9)
         local pulse = glow:CreateAnimationGroup()
         pulse:SetLooping("BOUNCE")
         local pa = pulse:CreateAnimation("Alpha")
@@ -119,13 +131,17 @@ local function BuildSummaryButton()
     end
 
     -- text
-    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    b.text = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
     b.text:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 1)
     b.text:SetJustifyH("LEFT")
     b.text:SetText(ns.L("loot_summary"))
     b.icon = icon
-    b.text:SetTextColor(1, 0.86, 0.4)
-    b.hint = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    if themed then
+        b.text:SetTextColor(ar, ag, ab)
+    else
+        b.text:SetTextColor(1, 0.86, 0.4)
+    end
+    b.hint = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     b.hint:SetPoint("TOPLEFT", b.text, "BOTTOMLEFT", 0, -3)
     b.hint:SetJustifyH("LEFT")
     b.text:SetWidth(SUMMARY_BTN_W - 84)
@@ -138,7 +154,7 @@ local function BuildSummaryButton()
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetPoint("TOPLEFT", inset, -inset)
     hl:SetPoint("BOTTOMRIGHT", -inset, inset)
-    hl:SetColorTexture(GOLD_R, GOLD_G, GOLD_B, 0.12)
+    hl:SetColorTexture(ar, ag, ab, 0.12)
     local holder = CreateFrame("Frame", nil, b)
     holder:SetPoint("TOPLEFT", inset, -inset)
     holder:SetPoint("BOTTOMRIGHT", -inset, inset)

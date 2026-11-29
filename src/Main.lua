@@ -108,7 +108,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         -- skipped (RegisterEvent raises an error for an unknown event).
         for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ENCOUNTER_END",
             "BOSS_KILL", "CHAT_MSG_COMBAT_HOSTILE_DEATH", "LFG_COMPLETION_REWARD", "CHALLENGE_MODE_COMPLETED", "SCENARIO_COMPLETED",
-            "START_LOOT_ROLL" }) do
+            "START_LOOT_ROLL", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
             pcall(f.RegisterEvent, f, ev)
         end
         SummaryCall(ns.Summary.OnZone)
@@ -147,6 +147,8 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         else
             SummaryCall(ns.Summary.OnRosterUpdate)
         end
+    elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
+        SummaryCall(ns.SnapPixelLines) -- the flat edges stay one screen pixel thick at the new scale
     elseif event == "LOOT_HISTORY_UPDATE_DROP" then
         OnDropUpdate(arg1, arg2)
     elseif event == "CHAT_MSG_LOOT" then
