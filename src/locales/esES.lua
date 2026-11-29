@@ -76,7 +76,7 @@ ns.locales.esES = {
     help_price = "/wwt price <enlace del objeto> - muestra qué dice cada addon de precios sobre un objeto",
     price_none = "sin precio",
     values_opt = "Mostrar valor de los objetos",
-    values_opt_tip = "Muestra el valor en la casa de subastas de los objetos en el resumen del botín (en la descripción emergente del objeto y como total). Los precios vienen del addon Auctionator / TSM / Booty Bay Broker, así que necesitas Auctionator / TSM / Booty Bay Broker y un escaneo que incluya el objeto.",
+    values_opt_tip = "Muestra lo que vale cada objeto: lo más alto entre su precio en la casa de subastas (con un addon de precios como Auctionator, TSM o Booty Bay Broker), su precio de venta al vendedor y, si tienes Encantamiento, lo que valen sus materiales al desencantarlo. Una pequeña etiqueta «vendedor» o «desenc.» indica cuándo el valor no es el de subasta.",
     auction_value = "Valor en subasta: %s",
     total_value = "Valor total: %s",
 
@@ -160,4 +160,8 @@ ns.locales.esES = {
     int_feat_stats = "Estadísticas para detectar el atributo equivocado",
     int_feat_ui = "Aspecto a juego, mover las ventanas",
     int_feat_colors = "Tus propios colores de clase",
+    value_tag_vendor = "vendedor",
+    value_tag_de = "desenc.",
+    vendor_value = "Valor de venta: %s",
+    disenchant_value = "Valor al desencantar: %s",
 }

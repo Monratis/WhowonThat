@@ -128,7 +128,7 @@ local function HandleSlash(input)
             Print(L("help_price"))
         else
             local report = ns.PriceReport(link)
-            if #report == 0 then
+            if not ns.HasPriceSource() then -- the vendor (and disenchant) lines come without one
                 Print(L("min_value_missing"))
             end
             for _, r in ipairs(report) do

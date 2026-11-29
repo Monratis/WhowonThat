@@ -297,9 +297,11 @@ local function ItemButtonEnter(self)
     if self.cantUse then
         GameTooltip:AddLine(ns.L("ninja_tip"), WARN_R, 0.35, 0.3, true)
     end
-    local price = ns.ItemPrice(self.link)
+    local price, source = ns.ItemPrice(self.link)
     if price then
-        GameTooltip:AddLine(ns.L("auction_value", ns.FormatMoney(price)), 1, 1, 1)
+        local label = source == "vendor" and "vendor_value" or source == "disenchant" and "disenchant_value"
+            or "auction_value"
+        GameTooltip:AddLine(ns.L(label, ns.FormatMoney(price)), 1, 1, 1)
     end
     GameTooltip:Show()
 end

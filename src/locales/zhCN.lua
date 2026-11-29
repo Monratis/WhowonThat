@@ -76,7 +76,7 @@ ns.locales.zhCN = {
     help_price = "/wwt price <物品链接> - 显示各价格插件对该物品的报价",
     price_none = "无价格",
     values_opt = "显示物品价值",
-    values_opt_tip = "在战利品总结中显示物品的拍卖行价值（在物品提示和合计中）。价格来自 Auctionator / TSM / Booty Bay Broker 插件，因此需要安装 Auctionator / TSM / Booty Bay Broker 并扫描过该物品。",
+    values_opt_tip = "显示每件物品的价值：取拍卖价格（需要 Auctionator、TSM 或 Booty Bay Broker 等价格插件）、商人售价，以及（如果你会附魔）分解材料价值中最高的一项。数值不是拍卖价格时，会附上小小的“商人”或“分解”标记。",
     auction_value = "拍卖价值：%s",
     total_value = "总价值：%s",
 
@@ -160,4 +160,8 @@ ns.locales.zhCN = {
     int_feat_stats = "用于错误主属性检查的物品属性",
     int_feat_ui = "统一外观，移动窗口",
     int_feat_colors = "自定义职业颜色",
+    value_tag_vendor = "商人",
+    value_tag_de = "分解",
+    vendor_value = "商人售价：%s",
+    disenchant_value = "分解价值：%s",
 }

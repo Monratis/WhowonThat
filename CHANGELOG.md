@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.12.1
+
+- New: an item's value is now the most it can bring: its auction house price, its vendor price, or - if you have Enchanting - what its disenchant materials sell for at the auction house. A small "vendor" or "DE" tag next to the value says when it is not the auction price.
+- Bind on pickup items (no auction house price) are valued by vendor or disenchant and are never hidden by the "skip items below" limit, since someone may still need them.
+
 ## 4.12.0
 
 - New: with Pawn installed, an item that is an upgrade for you shows Pawn's green arrow and the gain (e.g. +12%) on the roll buttons and in the roll window. Can be turned off in the settings.

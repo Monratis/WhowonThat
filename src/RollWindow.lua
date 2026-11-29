@@ -1143,7 +1143,7 @@ function Rarity.ValueText(look, frac)
         return ""
     end
     local color = look.band >= 1 and "|cffd9b56a" or MUTED
-    return color .. ns.FormatMoney(math.floor(look.price * frac / 100) * 100) .. "|r"
+    return color .. ns.FormatMoney(math.floor(look.price * frac / 100) * 100) .. "|r" .. RollFX.ValueTag(look.source)
 end
 
 local function PaintRollRow(row, p, d, leader, index)

@@ -159,12 +159,8 @@ local function PriceSourceActive(name)
     return false
 end
 
--- Price of an item link in copper from the first price addon that has one, or nil (option off, no price addon,
--- item never scanned).
-local function ItemPrice(link)
-    if type(link) ~= "string" or (ns.db and ns.db.showValues == false) then
-        return nil
-    end
+-- Auction house price of an item link in copper from the first price addon that has one, or nil.
+local function AuctionPrice(link)
     for _, provider in ipairs(PROVIDERS) do
         local ok, source = pcall(provider.present)
         if ok and source then
@@ -178,6 +174,66 @@ local function ItemPrice(link)
     return nil
 end
 
+local BIND_ON_PICKUP = 1
+
+-- The item's own data: its vendor price and whether it binds when picked up. nil while the client has not loaded it.
+local function ItemFacts(link)
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if not getInfo then
+        return nil
+    end
+    local ok, name, _, _, _, _, _, _, _, _, _, sellPrice, _, _, bindType = pcall(getInfo, link)
+    if not ok or type(name) ~= "string" then
+        return nil
+    end
+    return { vendor = Positive(sellPrice), bop = bindType == BIND_ON_PICKUP }
+end
+
+-- What disenchanting the item is worth: each material's expected amount at its auction house price. Only for a
+-- character with Enchanting, and only when at least one material has a price.
+local function DisenchantValue(link)
+    if not ns.CanDisenchant() then
+        return nil
+    end
+    local results = ns.DisenchantResults(link)
+    if not results then
+        return nil
+    end
+    local total, priced = 0, false
+    for _, r in ipairs(results) do
+        local price = AuctionPrice("item:" .. r[1])
+        if price then
+            total, priced = total + price * r[2], true
+        end
+    end
+    return priced and Positive(math.floor(total)) or nil
+end
+
+-- Value of an item link in copper: the most it can bring - its auction house price, its vendor price, or (with
+-- Enchanting) what its disenchant materials sell for. Returns the value, where it comes from ("auction", "vendor" or
+-- "disenchant"), the auction house price on its own, and whether the item binds on pickup (a bound item has no
+-- auction house price). nil when the option is off or nothing is known.
+local function ItemPrice(link)
+    if type(link) ~= "string" or (issecretvalue and issecretvalue(link)) or (ns.db and ns.db.showValues == false) then
+        return nil
+    end
+    local facts = ItemFacts(link)
+    local bound = facts ~= nil and facts.bop
+    local auction = not bound and AuctionPrice(link) or nil
+    local best, source = auction, auction and "auction" or nil
+    if facts then
+        local vendor = facts.vendor
+        if vendor and (not best or vendor > best) then
+            best, source = vendor, "vendor"
+        end
+        local disenchant = DisenchantValue(link)
+        if disenchant and (not best or disenchant > best) then
+            best, source = disenchant, "disenchant"
+        end
+    end
+    return best, source, auction, bound
+end
+
 -- What every price addon says about one item: { { name = "Auctionator", price = copper or nil }, ... } for the
 -- addons that are loaded. Used by /wwt price to explain why an item was or was not skipped.
 local function PriceReport(link)
@@ -187,6 +243,14 @@ local function PriceReport(link)
         if ok and source then
             local done, price = pcall(provider.price, source, link)
             report[#report + 1] = { name = provider.name, price = done and Positive(price) or nil }
+        end
+    end
+    -- the other values the window may show instead (it shows the highest)
+    local facts = ItemFacts(link)
+    if facts then
+        report[#report + 1] = { name = ns.L("value_tag_vendor"), price = facts.vendor }
+        if ns.CanDisenchant() then
+            report[#report + 1] = { name = ns.L("value_tag_de"), price = DisenchantValue(link) }
         end
     end
     return report

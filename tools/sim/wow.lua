@@ -454,13 +454,19 @@ function Wow.new(opts)
         GetItemInfo = function(link)
             local it = client.items[itemID(link)]
             if not it then return nil end -- like the game: nothing until the item is loaded
-            return it.name or "Item", link, it.quality or 1
+            -- name, link, quality, item level, required level, type, subtype, stack, slot, icon, vendor price,
+            -- class, subclass, bind type (1 = on pickup)
+            return it.name or "Item", link, it.quality or 1, it.ilvl, nil, nil, nil, nil, it.equipLoc, it.icon,
+                it.sellPrice, it.classID, it.subClassID, it.bindType
         end,
         GetItemQualityColor = function() return 1, 1, 1, "ffffffff" end,
     }
     env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
     env.GetItemInfo, env.GetItemStats, env.GetItemQualityColor = nil, nil, nil
     env.GetItemInfo = env.C_Item.GetItemInfo
+    -- spells this character knows (tests set client.spells[spellID] = true, e.g. 13262 Disenchant)
+    client.spells = opts.spells or {}
+    env.IsPlayerSpell = function(id) return client.spells[id] == true end
 
     -- ----- loot history (Midnight engine structure) -----
     env.Enum = { EncounterLootDropRollState = { NeedMainSpec = 0, NeedOffSpec = 1, Transmog = 2, Greed = 3,

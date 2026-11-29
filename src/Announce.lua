@@ -623,14 +623,16 @@ end
 
 -- With a price addon, items worth less than the user's limit (silver, 0 = off) are left out of the roll window and
 -- get no group line.
--- No price addon or no price = not cheap (we never hide what we cannot value).
+-- No price addon or no auction price = not cheap (we never hide what the auction house cannot value). A bind on
+-- pickup item has no auction price, so it is always shown: someone may still need it. The limit is checked against
+-- the item's best value (auction, vendor or disenchant), the one the window shows.
 local function IsCheapItem(link)
     local limit = ns.db and tonumber(ns.db.minValueSilver) or 0
-    if limit <= 0 then
+    if limit <= 0 or not ns.ItemPrice then
         return false
     end
-    local price = ns.ItemPrice and ns.ItemPrice(link)
-    return price ~= nil and price < limit * 100
+    local best, _, auction = ns.ItemPrice(link)
+    return auction ~= nil and best ~= nil and best < limit * 100
 end
 
 local function InAnyGroup()
