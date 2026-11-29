@@ -76,7 +76,7 @@ ns.locales.koKR = {
     help_price = "/wwt price <아이템 링크> - 각 가격 애드온이 아이템에 대해 알려주는 가격 표시",
     price_none = "가격 없음",
     values_opt = "아이템 가치 표시",
-    values_opt_tip = "전리품 요약에 아이템의 경매장 가치를 표시합니다(아이템 툴팁과 합계). 가격은 Auctionator / TSM / Booty Bay Broker 애드온에서 가져오므로 Auctionator / TSM / Booty Bay Broker와 해당 아이템이 포함된 스캔이 필요합니다.",
+    values_opt_tip = "각 아이템의 가치를 표시합니다: 경매장 가격(Auctionator, TSM, Booty Bay Broker 같은 가격 애드온 필요), 상인 판매가, 그리고 마법부여가 있다면 마력 추출 재료의 가치 중 가장 높은 값입니다. 경매장 가격이 아닐 때는 작은 \"상인\" 또는 \"마력 추출\" 표시가 붙습니다.",
     auction_value = "경매장 가치: %s",
     total_value = "총 가치: %s",
 
@@ -160,4 +160,8 @@ ns.locales.koKR = {
     int_feat_stats = "잘못된 주 능력치 확인용 아이템 능력치",
     int_feat_ui = "어울리는 외형, 창 이동",
     int_feat_colors = "사용자 직업 색상",
+    value_tag_vendor = "상인",
+    value_tag_de = "마력 추출",
+    vendor_value = "상인 판매가: %s",
+    disenchant_value = "마력 추출 가치: %s",
 }

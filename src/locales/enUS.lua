@@ -80,7 +80,7 @@ ns.locales.enUS = {
     help_price = "/wwt price <item link> - show what each price addon says about an item",
     price_none = "no price",
     values_opt = "Show item values",
-    values_opt_tip = "Shows the auction house value of the items in the loot summary (in the item tooltip and as a total). The prices come from a price addon (Auctionator, TSM or Booty Bay Broker), so you need one of them and a scan that includes the item.",
+    values_opt_tip = "Shows what each item is worth: the highest of its auction house price (with a price addon such as Auctionator, TSM or Booty Bay Broker), its vendor price and, if you have Enchanting, what its disenchant materials sell for. A small \"vendor\" or \"DE\" tag says when the value is not the auction price.",
     auction_value = "Auction value: %s",
     total_value = "Total value: %s",
 
@@ -165,4 +165,8 @@ ns.locales.enUS = {
     int_feat_stats = "Item stats for the wrong-stat Need check",
     int_feat_ui = "Matching look, moving the windows",
     int_feat_colors = "Your own class colors",
+    value_tag_vendor = "vendor",
+    value_tag_de = "DE",
+    vendor_value = "Vendor value: %s",
+    disenchant_value = "Disenchant value: %s",
 }

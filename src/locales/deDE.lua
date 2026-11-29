@@ -76,7 +76,7 @@ ns.locales.deDE = {
     help_price = "/wwt price <Gegenstandslink> - zeigt, was jedes Preis-Addon zu einem Gegenstand sagt",
     price_none = "kein Preis",
     values_opt = "Gegenstandswerte anzeigen",
-    values_opt_tip = "Zeigt den Auktionshauswert der Gegenstände in der Beute-Zusammenfassung (im Gegenstands-Tooltip und als Summe). Die Preise stammen vom Addon Auctionator / TSM / Booty Bay Broker, du brauchst es also samt einem Scan, der den Gegenstand enthält.",
+    values_opt_tip = "Zeigt, was jeder Gegenstand wert ist: den höchsten Wert aus Auktionshauspreis (mit einem Preis-Addon wie Auctionator, TSM oder Booty Bay Broker), Händlerpreis und – wenn du Verzauberkunst hast – dem Erlös seiner Entzauberungsmaterialien. Ein kleines „Händler“ oder „Entz.“ zeigt, wenn der Wert nicht der Auktionspreis ist.",
     auction_value = "Auktionshauswert: %s",
     total_value = "Gesamtwert: %s",
 
@@ -160,4 +160,8 @@ ns.locales.deDE = {
     int_feat_stats = "Werte für die Prüfung falscher Primärwerte",
     int_feat_ui = "Passender Look, Fenster verschieben",
     int_feat_colors = "Eigene Klassenfarben",
+    value_tag_vendor = "Händler",
+    value_tag_de = "Entz.",
+    vendor_value = "Händlerwert: %s",
+    disenchant_value = "Entzauberungswert: %s",
 }

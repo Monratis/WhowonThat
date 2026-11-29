@@ -76,7 +76,7 @@ ns.locales.itIT = {
     help_price = "/wwt price <link dell'oggetto> - mostra cosa dice ogni addon di prezzi su un oggetto",
     price_none = "nessun prezzo",
     values_opt = "Mostra il valore degli oggetti",
-    values_opt_tip = "Mostra il valore alla casa d'aste degli oggetti nel riepilogo del bottino (nel tooltip dell'oggetto e come totale). I prezzi provengono dall'addon Auctionator / TSM / Booty Bay Broker, quindi servono Auctionator / TSM / Booty Bay Broker e una scansione che includa l'oggetto.",
+    values_opt_tip = "Mostra quanto vale ogni oggetto: il più alto tra il prezzo all'asta (con un addon dei prezzi come Auctionator, TSM o Booty Bay Broker), il prezzo dal mercante e, se hai Incantamento, il valore dei materiali ottenuti disincantandolo. Una piccola etichetta «mercante» o «disinc.» indica quando il valore non è il prezzo d'asta.",
     auction_value = "Valore all'asta: %s",
     total_value = "Valore totale: %s",
 
@@ -160,4 +160,8 @@ ns.locales.itIT = {
     int_feat_stats = "Statistiche per il controllo della caratteristica sbagliata",
     int_feat_ui = "Aspetto coordinato, spostare le finestre",
     int_feat_colors = "I tuoi colori di classe",
+    value_tag_vendor = "mercante",
+    value_tag_de = "disinc.",
+    vendor_value = "Valore dal mercante: %s",
+    disenchant_value = "Valore disincantando: %s",
 }

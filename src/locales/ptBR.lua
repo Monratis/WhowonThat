@@ -76,7 +76,7 @@ ns.locales.ptBR = {
     help_price = "/wwt price <link do item> - mostra o que cada addon de preços diz sobre um item",
     price_none = "sem preço",
     values_opt = "Mostrar valor dos itens",
-    values_opt_tip = "Mostra o valor na casa de leilões dos itens no resumo do saque (na dica do item e como total). Os preços vêm do addon Auctionator / TSM / Booty Bay Broker, então é preciso ter o Auctionator / TSM / Booty Bay Broker e uma varredura que inclua o item.",
+    values_opt_tip = "Mostra quanto vale cada item: o maior entre o preço na casa de leilões (com um addon de preços como Auctionator, TSM ou Booty Bay Broker), o preço de venda ao vendedor e, se você tiver Encantamento, quanto valem os materiais ao desencantá-lo. Uma pequena etiqueta \"vendedor\" ou \"desenc.\" indica quando o valor não é o do leilão.",
     auction_value = "Valor no leilão: %s",
     total_value = "Valor total: %s",
 
@@ -160,4 +160,8 @@ ns.locales.ptBR = {
     int_feat_stats = "Atributos para a checagem de atributo errado",
     int_feat_ui = "Visual combinando, mover as janelas",
     int_feat_colors = "Suas próprias cores de classe",
+    value_tag_vendor = "vendedor",
+    value_tag_de = "desenc.",
+    vendor_value = "Valor de venda: %s",
+    disenchant_value = "Valor ao desencantar: %s",
 }

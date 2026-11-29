@@ -76,7 +76,7 @@ ns.locales.frFR = {
     help_price = "/wwt price <lien de l'objet> - affiche ce que chaque addon de prix indique pour un objet",
     price_none = "pas de prix",
     values_opt = "Afficher la valeur des objets",
-    values_opt_tip = "Affiche la valeur en hôtel des ventes des objets dans le résumé du butin (dans l'infobulle de l'objet et en total). Les prix viennent de l'addon Auctionator / TSM / Booty Bay Broker : il faut donc Auctionator / TSM / Booty Bay Broker et un scan qui inclut l'objet.",
+    values_opt_tip = "Affiche ce que vaut chaque objet : le plus élevé entre son prix à l'hôtel des ventes (avec un addon de prix comme Auctionator, TSM ou Booty Bay Broker), son prix chez le marchand et, si vous avez l'Enchantement, la valeur de ses composants de désenchantement. Une petite mention « marchand » ou « désench. » indique quand la valeur n'est pas le prix aux enchères.",
     auction_value = "Valeur à l'HV : %s",
     total_value = "Valeur totale : %s",
 
@@ -160,4 +160,8 @@ ns.locales.frFR = {
     int_feat_stats = "Caractéristiques pour le contrôle de mauvaise stat",
     int_feat_ui = "Apparence assortie, déplacement des fenêtres",
     int_feat_colors = "Vos propres couleurs de classe",
+    value_tag_vendor = "marchand",
+    value_tag_de = "désench.",
+    vendor_value = "Valeur marchand : %s",
+    disenchant_value = "Valeur en désenchantement : %s",
 }

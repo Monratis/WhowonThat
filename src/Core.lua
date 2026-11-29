@@ -17,7 +17,7 @@ local DEFAULTS = {
     announce = "off",   -- send results to group chat: "off" or "all" (an old "mine" is migrated to "all" on load)
     detail = "all",     -- how much an announcement says: "winner", "rolls" (winner + Need/Greed) or "all" (also passes)
     hintSeen = false,   -- the first-run introduction was shown
-    showValues = true,  -- show auction house values (from Auctionator, TSM or Booty Bay Broker) in the loot summary
+    showValues = true,  -- show item values: the best of auction price (with a price addon), vendor and disenchant value
     minValueSilver = 20, -- with a price addon: items worth less than this many silver are not shown or announced (0 = off)
     language = "auto",  -- language of settings and messages: "auto" (the game's language) or a locale such as "deDE"
     summary = "everyone", -- loot summary window at the end of a dungeon: "off", "mine" (only my items) or "everyone"
