@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.15.2
+
+- Fixed: Stratholme still had no picture in the loot book on WoW Forever; it now uses the game's own Stratholme art.
+
 ## 4.15.1
 
 - Fixed: the Dire Maul and Stratholme wings had no picture in the loot book.
