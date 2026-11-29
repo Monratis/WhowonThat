@@ -407,4 +407,46 @@ return {
         t.ok(calls >= 3500, "read in the background")
         t.has(World.screen(me), "Ragefire Chasm")
     end },
+    { "the cards show level ranges; out of range and no upgrades (once Pawn answered everything) are faded", function(w, t)
+        local me = w:addClient({ name = "Monra", class = "MAGE", level = 20 })
+        me.env.C_Item.GetItemInfo = function(id) -- every item loaded
+            return "Item " .. id, "|cff0070dd|Hitem:" .. id .. "::::::::|h[Item " .. id .. "]|h|r"
+        end
+        me.env.PawnIsReady = function() return true end
+        me.env.PawnGetItemData = function(link) return { Link = link } end
+        me.env.PawnIsItemAnUpgrade = function(it) -- only the cape (Deadmines) is an upgrade
+            if it.Link:find("item:5193:", 1, true) then
+                return { { ScaleName = "Frost", LocalizedScaleName = "Frost", PercentUpgrade = 0.25 } }
+            end
+            return nil
+        end
+        me.env.PawnCommon = { ShowItemLevelUpgrades = false }
+        local function card(name)
+            for _, f in ipairs(me.frames) do
+                if f.faded ~= nil and f:IsVisible() and f.name and f.name._text == name then
+                    return f
+                end
+            end
+            error("no card " .. name)
+        end
+        me.slash("/wwt book")
+        t.has(World.screen(me), "Level 17-24")
+        t.ok(card("Ragefire Chasm").faded, "13-18 at level 20: out of range")
+        t.ok(not card("Wailing Caverns").faded, "not faded while Pawn has not answered yet")
+        w:advance(120) -- Pawn answers every item in the background, then the book redraws
+        t.ok(card("Wailing Caverns").faded, "in range, but nothing there is an upgrade")
+        t.has(World.plain(card("Wailing Caverns").info._text), "no upgrades")
+        t.ok(not card("The Deadmines").faded, "the cape is an upgrade")
+        t.ok(card("Scholomance").faded, "58-60 at level 20: out of range")
+    end },
+    { "without Pawn only the level range fades a card", function(w, t)
+        local me = w:addClient({ name = "Monra", class = "MAGE", level = 20 })
+        me.slash("/wwt book")
+        local faded = {}
+        for _, f in ipairs(me.frames) do
+            if f.faded ~= nil and f:IsVisible() then faded[f.name._text] = f.faded end
+        end
+        t.eq(faded["Wailing Caverns"], false)
+        t.eq(faded["Ragefire Chasm"], true)
+    end },
 }

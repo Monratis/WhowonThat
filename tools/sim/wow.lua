@@ -335,6 +335,9 @@ function Wow.new(opts)
         if not m then return nil end
         return m.class:sub(1, 1) .. m.class:sub(2):lower(), m.class
     end
+    env.UnitLevel = function(unit)
+        return client.unitMember(unit) and (opts.level or 60) or 0
+    end
     env.UnitExists = function(unit) return client.unitMember(unit) ~= nil end
     env.UnitIsUnit = function(a, b)
         local x, y = client.unitMember(a), client.unitMember(b)
