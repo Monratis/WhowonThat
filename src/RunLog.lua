@@ -116,7 +116,7 @@ local function PackRun(run)
     local icon = run.icon
     return { v = PACK_VERSION, id = run.id, n = run.name, t = run.instanceType, s = start,
         d = math.floor(run.duration + 0.5), r = table.concat(roster, LINE), b = table.concat(bosses, LINE),
-        k = table.concat(kills, LINE), x = table.concat(drops, LINE), uf = run.userFavorite, e = run.epic,
+        k = table.concat(kills, LINE), x = table.concat(drops, LINE), uf = run.userFavorite, e = run.epic, w = run.wing,
         ic = icon and icon.file, icc = icon and icon.coords and table.concat(icon.coords, ",") }
 end
 
@@ -134,7 +134,7 @@ local function UnpackRun(e)
     local start = e.s
     local run = { id = e.id, name = e.n, instanceType = e.t, startTime = 0, startedAt = start,
         duration = tonumber(e.d) or 0, archived = true, roster = {}, rosterCount = 0, drops = {}, kills = {},
-        userFavorite = e.uf, epic = e.e, packed = e }
+        userFavorite = e.uf, epic = e.e, wing = type(e.w) == "string" and e.w or nil, packed = e }
     if e.ic then
         local coords
         if type(e.icc) == "string" then
@@ -252,11 +252,11 @@ local function PackedFavorite(e)
 end
 
 -- Keeps the newest RUNS_PER_DUNGEON ordinary runs of each dungeon, plus every favorite (works on packed entries,
--- so nothing has to be unpacked for it).
+-- so nothing has to be unpacked for it). Wings that share one instance (Dire Maul, Stratholme) count apart.
 local function Prune(entries)
     local kept, count = {}, {}
     for _, e in ipairs(entries) do
-        local key = tostring(e.id or e.n)
+        local key = type(e.w) == "string" and e.w or tostring(e.id or e.n)
         count[key] = count[key] or 0
         if PackedFavorite(e) then
             kept[#kept + 1] = e
@@ -308,6 +308,11 @@ local function Archive(run)
     run.duration = run.duration or math.max(0, (run.endTime or run.leftAt or GetTime()) - run.startTime)
     run.startedAt = run.startedAt or (Now() - run.duration)
     run.epic = HasMyEpic(run) or nil
+    if not run.wing and ns.LootTable then
+        -- not seen on the map (older client data, or no map): the bosses tell the wing; kept for the pruning
+        local key = ns.LootTable.KeyOfRun(run)
+        run.wing = ns.LootTable.IsWing(key) and key or nil
+    end
     run.board, run.luck, run.seen, run.killedBosses, run.savedGT, run.savedAt = nil, nil, nil, nil, nil, nil
     local ok, entry = pcall(PackRun, run)
     if not ok then
@@ -423,6 +428,17 @@ local function HasKill(run, encounterID, name)
     return false
 end
 
+-- The wing of a dungeon whose wings the game calls by one name (Dire Maul, Stratholme), from the map the player
+-- stands on; noted once, at the first place inside that tells it.
+local function NoteWing(run)
+    if not run or run.wing or run.archived or not (C_Map and C_Map.GetBestMapForUnit and ns.LootTable)
+        or ns.InstanceRunInfo() ~= run.id then
+        return -- only inside the run's own instance: the map of another place says nothing about it
+    end
+    local ok, mapID = pcall(C_Map.GetBestMapForUnit, "player")
+    run.wing = ok and ns.LootTable.WingOfMap(mapID) or nil
+end
+
 -- A boss died in the run. Several events can report the same kill: it is noted once.
 local function NoteKill(run, encounterID, name)
     if not UsableName(name) then
@@ -431,6 +447,7 @@ local function NoteKill(run, encounterID, name)
     if not (run and (encounterID or name)) then
         return
     end
+    NoteWing(run)
     run.kills = run.kills or {}
     name = name and Capitalized(name)
     if not HasKill(run, encounterID, name) and #run.kills < MAX_KILLS then
@@ -543,7 +560,7 @@ end
 -- ===== shared with the other files =====
 ns.RunLog = {
     Init = Init, Archive = Archive, StartRun = StartRun, TakeSavedRun = TakeSavedRun, Stamp = Stamp,
-    NoteKill = NoteKill, HasKill = HasKill, DropBoss = DropBoss, KillTime = KillTime, List = RunList,
+    NoteKill = NoteKill, NoteWing = NoteWing, HasKill = HasKill, DropBoss = DropBoss, KillTime = KillTime, List = RunList,
     IsFavorite = IsFavorite, SetFavorite = SetFavorite, EnsureIcon = EnsureIcon,
     FormatDate = FormatDate, Duration = RunDuration,
 }

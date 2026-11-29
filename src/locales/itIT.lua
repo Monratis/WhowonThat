@@ -65,6 +65,7 @@ ns.locales.itIT = {
     no_summary = "Ancora nessun riepilogo del bottino. Si riempie con gli oggetti vinti durante una spedizione.",
     help_book = "/wwt book - il libro del bottino: ogni spedizione salvata, chi ha vinto cosa e da quale boss",
     book_back = "Indietro",
+    book_title = "Libro del bottino",
     book_nothing = "niente vinto",
     book_favorite = "Segna come preferita: conservata per sempre",
     book_unfavorite = "Rimuovi dai preferiti",

@@ -156,14 +156,22 @@ local function ItemLabel(link)
     return link:match("%[(.-)%]") or link
 end
 
+-- Items shown while the client had no data for them yet: [item ID] = true. Only their arrival redraws the window,
+-- once for several arriving together (pending).
+local itemWait = { ids = {}, pending = false }
+
 -- "Plate · Head · Item Level 45" from the client's own (translated) names; empty while the item is not cached yet
 local function ItemDetails(link)
     local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     if not getInfo then
         return ""
     end
-    local ok, _, _, _, ilvl, _, _, subType, _, equipLoc = pcall(getInfo, link)
-    if not ok then
+    local ok, name, _, _, ilvl, _, _, subType, _, equipLoc = pcall(getInfo, link)
+    if not ok or type(name) ~= "string" then
+        local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+        if id then
+            itemWait.ids[id] = true
+        end
         return ""
     end
     local parts = {}
@@ -839,14 +847,17 @@ end
 local buildFailed = false
 -- Right after login the client has not loaded most items yet: once their data arrives, draw the window again so
 -- the item type, slot and level show up. Several items often arrive together, so one redraw covers them all.
-local itemInfoPending = false
-local function OnItemInfo()
-    if itemInfoPending or not (win and win:IsShown()) then
+local function OnItemInfo(_, _, itemID)
+    if not itemWait.ids[itemID] then
+        return -- any item the client loads (bags, tooltips, other addons) fires this: only ours matter
+    end
+    itemWait.ids[itemID] = nil
+    if itemWait.pending or not (win and win:IsShown()) then
         return
     end
-    itemInfoPending = true
+    itemWait.pending = true
     C_Timer.After(0.1, function()
-        itemInfoPending = false
+        itemWait.pending = false
         if win and win:IsShown() then
             Restyle()
         end

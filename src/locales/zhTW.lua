@@ -65,6 +65,7 @@ ns.locales.zhTW = {
     no_summary = "還沒有戰利品總結。它會隨著副本中贏得的物品而填入。",
     help_book = "/wwt book - 戰利品之書：每次儲存的副本紀錄，誰從哪個首領拿到了什麼",
     book_back = "返回",
+    book_title = "戰利品之書",
     book_nothing = "未獲得物品",
     book_favorite = "標為收藏：永久保留",
     book_unfavorite = "取消收藏",

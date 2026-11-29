@@ -237,6 +237,7 @@ local function SummaryOnZone()
     if id then
         -- same instance: back from the graveyard / a repair trip, or a zone change inside it
         if run and run.id == id and not (run.ended and run.left) then
+            RunLog.NoteWing(run)
             run.left, run.leftAt = nil, nil
             SnapshotRoster(run)
             return
@@ -244,7 +245,9 @@ local function SummaryOnZone()
         if run and #run.drops > 0 then
             ns.summaryLast = run
         end
-        SnapshotRoster(RunLog.StartRun(id, name, instanceType))
+        run = RunLog.StartRun(id, name, instanceType)
+        RunLog.NoteWing(run)
+        SnapshotRoster(run)
     elseif run and not run.left then
         if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
             return -- released to a graveyard outside: the run goes on

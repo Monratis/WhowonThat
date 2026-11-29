@@ -65,6 +65,7 @@ ns.locales.zhCN = {
     no_summary = "还没有战利品总结。它会随着副本中赢得的物品而填充。",
     help_book = "/wwt book - 战利品之书：每次保存的副本记录，谁从哪个首领拿到了什么",
     book_back = "返回",
+    book_title = "战利品之书",
     book_nothing = "未获得物品",
     book_favorite = "标为收藏：永久保留",
     book_unfavorite = "取消收藏",

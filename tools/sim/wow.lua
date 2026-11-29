@@ -208,6 +208,7 @@ function Wow.new(opts)
     env._G = env
     env.string = setmetatable({}, { __index = string })
     env.table = setmetatable({}, { __index = table })
+    env.coroutine = setmetatable({}, { __index = coroutine })
     env.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
     env.table.wipe = env.wipe
     env.strsplit = function(sep, s) local out = {}; for p in (s .. sep):gmatch("(.-)" .. sep:gsub("%p", "%%%0")) do out[#out + 1] = p end return unpack(out) end
@@ -552,8 +553,27 @@ function Wow.new(opts)
     for k, v in pairs(opts.globals or {}) do env[k] = v end
 
     -- ===== scheduler =====
-    -- Advances virtual time, running timers (and OnUpdate scripts are not needed: the addon uses C_Timer).
+    -- OnUpdate scripts of shown frames, `frames` times (as many game frames), each `elapsed` seconds long. The
+    -- addon does background work this way (a little per frame), so its result shows after an advance.
+    local MAX_FRAMES = 300
+    local function RunFrames(frames, elapsed)
+        for _ = 1, frames do
+            local any = false
+            for _, f in ipairs(client.frames) do
+                local h = f._scripts.OnUpdate
+                if h and f:IsVisible() then
+                    any = true
+                    local ok, err = pcall(h, f, elapsed)
+                    if not ok then client.errors[#client.errors + 1] = "OnUpdate: " .. tostring(err) end
+                end
+            end
+            if not any then break end
+        end
+    end
+
+    -- Advances virtual time, running timers, then OnUpdate scripts (30 frames a second, at most MAX_FRAMES).
     function client.advance(seconds, step)
+        local frames = math.min(MAX_FRAMES, math.floor(seconds * 30))
         local target = client.now + seconds
         while true do
             local best
@@ -575,6 +595,7 @@ function Wow.new(opts)
             if not ok then client.errors[#client.errors + 1] = tostring(err) end
         end
         client.now = target
+        RunFrames(frames, 1 / 30)
         -- drop finished timers
         local keep = {}
         for _, t in ipairs(client.timers) do if not t.cancelled then keep[#keep + 1] = t end end

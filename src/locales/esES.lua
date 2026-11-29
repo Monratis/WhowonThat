@@ -65,6 +65,7 @@ ns.locales.esES = {
     no_summary = "Aún no hay resumen del botín. Se llena con los objetos ganados durante una mazmorra.",
     help_book = "/wwt book - el libro del botín: cada mazmorra guardada, quién ganó qué de qué jefe",
     book_back = "Atrás",
+    book_title = "Libro del botín",
     book_nothing = "nada ganado",
     book_favorite = "Marcar como favorita: se guarda para siempre",
     book_unfavorite = "Quitar de favoritas",

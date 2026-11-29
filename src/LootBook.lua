@@ -7,13 +7,19 @@ local ClassColor, DungeonBook, FormatDuration, KIND_ICON = ns.ClassColor, ns.Dun
 local LABEL_COLOR, MakeDetailRow, MatchFont, MUTED_B = ns.LABEL_COLOR, ns.MakeDetailRow, ns.MatchFont, ns.MUTED_B
 local MUTED_G, MUTED_R, SetClassColor, SetClassIcon = ns.MUTED_G, ns.MUTED_R, ns.SetClassColor, ns.SetClassIcon
 local ItemTexture, StyleItemBorder, Accent, Gradient = ns.ItemTexture, ns.StyleItemBorder, ns.SummaryAccent, ns.Gradient
-local MakeTile = ns.MakeTile
-local SUMMARY_DOT, SUMMARY_FOOT, SUMMARY_PAD = ns.SUMMARY_DOT, ns.SUMMARY_FOOT, ns.SUMMARY_PAD
+local MakeTile, AddEdges = ns.MakeTile, ns.AddEdges
+local SUMMARY_DOT, SUMMARY_PAD = ns.SUMMARY_DOT, ns.SUMMARY_PAD
 local LootTable, BookArt, Simple = ns.LootTable, ns.BookArt, ns.DungeonBook.Simple
 
 local BOOK_FRAME_NAME = "WhoWonThatLootBook"
-local BOOK_WIDTH, BOOK_HEIGHT = 720, 560
-local TOP = 34                                             -- below the title band
+local BOOK_WIDTH, BOOK_HEIGHT = 720, 572
+local HEADER = 46                                          -- the book's own header: emblem, title, close button
+local TOP = HEADER + 10                                    -- below the header and its rule
+local RUN_FOOT = 34                                        -- the strip under a run's list (its star and numbers)
+local EMBLEM = "Interface\\AddOns\\WhoWonThat\\icon.tga"
+local TITLE_FONT = "Fonts\\MORPHEUS.TTF"                  -- the game's book and journal face (Latin letters only)
+local LATIN = { enUS = true, enGB = true, deDE = true, frFR = true, esES = true, esMX = true, itIT = true,
+    ptBR = true }
 local INNER_WIDTH = BOOK_WIDTH - 2 * SUMMARY_PAD - 8       -- width of the rows in a list panel
 local CARD_GAP = 10
 local CARD_WIDTH = (INNER_WIDTH - CARD_GAP) / 2
@@ -27,12 +33,16 @@ local TILES = 11                                           -- tiles shown in a b
 local PAWN_ARROW = "Interface\\AddOns\\Pawn\\Textures\\UpgradeArrow"
 local WON_X = 440                                          -- where the "won by" column of an item row starts
 local FILTER_HEIGHT = 26                                   -- the search and filter bar of the front page
+local CHIP_HEIGHT = 22                                     -- a filter button inside its group
 local FILTERS = { { id = "all", text = "book_filter_all" }, { id = "played", text = "book_filter_played" },
     { id = "new", text = "book_filter_new" }, { id = "favorites", text = "book_filter_favorites" },
     { id = "upgrades", text = "book_filter_upgrades" } }
 local UPGRADE_GREEN = "|cff00ff00" -- Pawn's color for upgrades
+local SEARCH_DELAY = 0.25 -- seconds after the last key before the search runs
 local UPGRADE_MIN = 0.20 -- the book counts an item as an upgrade from this Pawn gain on (item level alone: never)
 local GOLD_R, GOLD_G, GOLD_B = 1, 0.82, 0                  -- the journal's title gold
+local PARCH_R, PARCH_G, PARCH_B = 0.86, 0.80, 0.66         -- warm off-white: names of dungeons not played yet
+local SOFT_R, SOFT_G, SOFT_B = 0.80, 0.78, 0.72            -- secondary text on pictures
 local STAR_FILE = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" -- the star of a favorite run
 
 local book          -- the window, made on first use
@@ -101,6 +111,19 @@ local function SetTab(tab, active)
         tab.label:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
     end
     tab:SetWidth(math.max(60, (tab.label:GetStringWidth() or 0) + 24))
+end
+
+-- A filter button of the front page, one of a joined group: the chosen one is filled with the accent color.
+local function SetChip(chip, active)
+    local r, g, b = Accent()
+    chip.fill:SetColorTexture(r, g, b, 0.24)
+    chip.fill:SetShown(active)
+    if active then
+        chip.label:SetTextColor(1, 1, 1)
+    else
+        chip.label:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    end
+    chip:SetWidth(math.max(48, (chip.label:GetStringWidth() or 0) + 22))
 end
 
 local function OnClickOpen(self)
@@ -184,15 +207,23 @@ local function TableKey(runs)
     return nil
 end
 
+-- The front page entry a run belongs to: its name. Wings the game calls by one name (Dire Maul, Stratholme) are
+-- told apart by where the run was or its bosses, and get the wing's name.
+local function EntryName(run)
+    local wing = LootTable.KeyOfRun(run)
+    return LootTable.IsWing(wing) and LootTable.NameOf(wing) or run.name
+end
+
 -- Every dungeon of the front page: the ones with saved runs and the ones the loot table knows, in level order
 -- (dungeons neither book knows: by name, last). { name, key = loot table key, runs = { newest first } }
 local function Dungeons()
     local list, byName, byKey = {}, {}, {}
     for _, run in ipairs(ns.RunLog.List()) do
-        local e = byName[run.name]
+        local name = EntryName(run)
+        local e = byName[name]
         if not e then
-            e = { name = run.name, runs = {} }
-            byName[run.name] = e
+            e = { name = name, runs = {} }
+            byName[name] = e
             list[#list + 1] = e
         end
         e.runs[#e.runs + 1] = run
@@ -203,7 +234,9 @@ local function Dungeons()
             byKey[e.key] = true
         end
     end
-    for _, d in ipairs(LootTable.List()) do
+    local rank = {}
+    for i, d in ipairs(LootTable.List()) do
+        rank[d.key] = i
         if not byKey[d.key] then
             list[#list + 1] = { name = d.name, key = d.key, runs = {} }
         end
@@ -217,6 +250,10 @@ local function Dungeons()
         end
         if a.order and a.order ~= b.order then
             return a.order < b.order
+        end
+        local ra, rb = rank[a.key or ""], rank[b.key or ""]
+        if ra and rb and ra ~= rb then
+            return ra < rb -- wings of one dungeon in the table's order
         end
         return a.name < b.name
     end)
@@ -347,15 +384,64 @@ local function BigUpgrade(link)
     return gain and gain >= UPGRADE_MIN and ns.UpgradeMarker(link) or nil
 end
 
-local function UpgradeOf(id, seen)
-    return BigUpgrade(ItemLink(id, seen))
-end
-
 local function PawnOn()
     return ns.db and ns.db.showUpgrades and ns.PawnReady() or false
 end
 
--- How many items of the dungeon's loot table would be upgrades for you (0 without Pawn).
+-- Pawn is slow to answer (it reads each item's tooltip) and the front page counts upgrades over every dungeon's
+-- loot, over a thousand items: asking all of them at once froze the game. Items Pawn has not answered yet are
+-- asked a few per frame in the background; the book redraws once they are done if any of them is an upgrade.
+local PAWN_PER_FRAME = 6
+local pawnQueue, pawnTried = {}, {} -- links waiting; [link] = true once asked (until new item data or gear)
+local pawnWorker, pawnFound
+local onPawnDone -- set by the book: redraws it
+
+local function PawnStep(self)
+    for _ = 1, PAWN_PER_FRAME do
+        local link = table.remove(pawnQueue)
+        if not link then
+            self:Hide()
+            if pawnFound and onPawnDone then
+                onPawnDone()
+            end
+            pawnFound = false
+            return
+        end
+        if BigUpgrade(link) then
+            pawnFound = true
+        end
+    end
+end
+
+local function AskPawnLater(link)
+    if pawnTried[link] or not CreateFrame then
+        return
+    end
+    pawnTried[link] = true
+    pawnQueue[#pawnQueue + 1] = link
+    if not pawnWorker then
+        pawnWorker = CreateFrame("Frame")
+        pawnWorker:SetScript("OnUpdate", PawnStep)
+    end
+    pawnWorker:Show()
+end
+
+-- Pawn's arrow for a loot table item; an item Pawn has not answered yet counts as none for now and is asked in the
+-- background.
+local function KnownUpgradeOf(id, seen)
+    local link = ItemLink(id, seen)
+    if not link then
+        return nil
+    end
+    if ns.UpgradeAnswered(link) then
+        return BigUpgrade(link)
+    end
+    AskPawnLater(link)
+    return nil
+end
+
+-- How many items of the dungeon's loot table would be upgrades for you (0 without Pawn), as far as Pawn has
+-- answered yet.
 local function CountUpgrades(e)
     if not PawnOn() then
         return 0
@@ -372,7 +458,7 @@ local function CountUpgrades(e)
     local n = 0
     for _, boss in ipairs(BossList(e)) do
         for _, id in ipairs(boss.items) do
-            if UpgradeOf(id, seen[id]) then
+            if KnownUpgradeOf(id, seen[id]) then
                 n = n + 1
             end
         end
@@ -531,18 +617,24 @@ local function MakeCard()
     b.line:SetPoint("BOTTOMLEFT", 1, 1)
     b.line:SetPoint("BOTTOMRIGHT", -1, 1)
     b.line:SetHeight(2)
-    Highlight(b, 0.12)
+    AddEdges(b, "OVERLAY", 1, 1, 1, 0.08) -- a faint frame keeps dark pictures apart from the dark panel
+    b.hover = AddEdges(b, "HIGHLIGHT", 1, 1, 1, 0.9) -- the accent frame under the mouse (colored when drawn)
+    local lift = b:CreateTexture(nil, "HIGHLIGHT")
+    lift:SetPoint("TOPLEFT", 1, -1)
+    lift:SetPoint("BOTTOMRIGHT", -1, 1)
+    lift:SetColorTexture(1, 1, 1, 0.05)
     b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    b.name:SetPoint("TOPLEFT", 12, -10)
+    b.name:SetPoint("TOPLEFT", 14, -12)
     b.name:SetPoint("RIGHT", -90, 0)
     b.name:SetJustifyH("LEFT")
     b.name:SetWordWrap(false)
-    b.name:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
-    b.runs = Text(b, "GameFontHighlight")
-    b.runs:SetPoint("TOPRIGHT", -12, -12)
+    b.name:SetShadowOffset(1, -1)
+    b.name:SetShadowColor(0, 0, 0, 1)
+    b.runs = Text(b)
+    b.runs:SetPoint("TOPRIGHT", -14, -15)
     b.info = Text(b)
-    b.info:SetPoint("BOTTOMLEFT", 12, 9)
-    b.info:SetPoint("RIGHT", -12, 0)
+    b.info:SetPoint("BOTTOMLEFT", 14, 11)
+    b.info:SetPoint("RIGHT", -14, 0)
     b.info:SetJustifyH("LEFT")
     b:SetScript("OnClick", OnClickOpen)
     return b
@@ -643,37 +735,42 @@ local function RenderHome(list)
         card.art:SetDesaturated(#e.runs == 0)
         card.art:SetAlpha(#e.runs == 0 and 0.55 or 1) -- not played yet: a faded picture
         card.name:SetText(e.name)
+        if #e.runs > 0 then
+            card.name:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+        else
+            card.name:SetTextColor(PARCH_R, PARCH_G, PARCH_B)
+        end
         card.runs:SetText(#e.runs > 0 and ns.L("book_tab_runs", #e.runs) or "")
+        card.runs:SetTextColor(r, g, b)
+        for _, edge in ipairs(card.hover) do
+            edge:SetColorTexture(r, g, b, 0.9)
+        end
         if f.matched then
             card.info:SetText(f.matched) -- what the search found in this dungeon
             card.info:SetTextColor(r, g, b)
         else
             card.info:SetText(ns.L("book_card", #BossList(e), MyWins(e.runs))
                 .. (f.upgrades > 0 and (SUMMARY_DOT .. UPGRADE_GREEN .. ns.L("book_upgrades", f.upgrades) .. "|r") or ""))
-            card.info:SetTextColor(1, 1, 1)
+            card.info:SetTextColor(SOFT_R, SOFT_G, SOFT_B)
         end
         card.line:SetColorTexture(r, g, b, 1)
         card.line:SetShown(#e.runs > 0)
         card.open = function() ChooseDungeon(e.name) end
     end
     book.noMatch:SetShown(#shown == 0)
-    -- the filter buttons, right-aligned; "Upgrades" only while Pawn can answer
-    local last
-    for i = #book.filters, 1, -1 do
-        local chip = book.filters[i]
+    -- the filter buttons, joined in one group at the right; "Upgrades" only while Pawn can answer
+    local x = 2
+    for _, chip in ipairs(book.filters) do
         local shown = chip.filter ~= "upgrades" or PawnOn()
         chip:SetShown(shown)
         if shown then
+            SetChip(chip, (view.filter or "all") == chip.filter)
             chip:ClearAllPoints()
-            if last then
-                chip:SetPoint("RIGHT", last, "LEFT", -4, 0)
-            else
-                chip:SetPoint("RIGHT", book.bar, "RIGHT", 0, 0)
-            end
-            last = chip
-            SetTab(chip, (view.filter or "all") == chip.filter)
+            chip:SetPoint("LEFT", book.chips, "LEFT", x, 0)
+            x = x + chip:GetWidth()
         end
     end
+    book.chips:SetWidth(x + 2)
     local rows = math.ceil(#shown / 2)
     cards:SetHeight(math.max(rows * (CARD_HEIGHT + CARD_GAP), 1))
 end
@@ -996,6 +1093,10 @@ Render = function(keepScroll)
     book.star:Hide()
     book.count:SetText("")
     book.back:SetShown(not home)
+    book.emblem:SetShown(home)
+    -- only a run's page has something under its list (the star and the run's numbers)
+    book.pagePanel:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -SUMMARY_PAD,
+        view.level == "run" and RUN_FOOT or SUMMARY_PAD)
     if home then
         RenderHome(list)
         if not keepScroll then
@@ -1072,29 +1173,80 @@ local function MakeTab(fr, text, onClick)
     return tab
 end
 
--- The search box of the front page: the game's search box look when it has one, else a plain dark box.
-local function MakeSearchBox(parent)
-    local ok, box = pcall(CreateFrame, "EditBox", nil, parent, "SearchBoxTemplate")
-    if not ok or not box then
-        box = CreateFrame("EditBox", nil, parent)
-        local bg = box:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        bg:SetColorTexture(0, 0, 0, 0.5)
-        box:SetTextInsets(6, 6, 0, 0)
-        box:SetFontObject("GameFontHighlightSmall")
+-- A flat search box: a dark well with a faint frame (the accent while typing), a magnifier and a hint text.
+local function MakeFlatSearchBox(parent)
+    local box = CreateFrame("EditBox", nil, parent)
+    local bg = box:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0, 0, 0, 0.45)
+    local edges = AddEdges(box, "BORDER", 1, 1, 1, 0.12)
+    local glass = box:CreateTexture(nil, "ARTWORK")
+    glass:SetSize(14, 14)
+    glass:SetPoint("LEFT", 7, 0)
+    pcall(glass.SetTexture, glass, "Interface\\Common\\UI-Searchbox-Icon")
+    glass:SetVertexColor(MUTED_R, MUTED_G, MUTED_B)
+    box:SetTextInsets(26, 8, 0, 0)
+    box:SetFontObject("GameFontHighlightSmall")
+    MatchFont(box)
+    local hint = Text(box)
+    hint:SetPoint("LEFT", 26, 0)
+    hint:SetPoint("RIGHT", -8, 0)
+    hint:SetJustifyH("LEFT")
+    hint:SetText(ns.L("book_search"))
+    hint:SetTextColor(MUTED_R, MUTED_G, MUTED_B, 0.8)
+    local function Refresh(self)
+        local focused = self.HasFocus and self:HasFocus()
+        hint:SetShown(not focused and (self:GetText() or "") == "")
+        local r, g, b, a = 1, 1, 1, 0.12
+        if focused then
+            r, g, b = Accent()
+            a = 0.8
+        end
+        for _, edge in ipairs(edges) do
+            edge:SetColorTexture(r, g, b, a)
+        end
     end
-    box:SetSize(260, 22)
-    box:SetPoint("LEFT", parent, "LEFT", 6, 0)
+    box:SetScript("OnEditFocusGained", Refresh)
+    box:SetScript("OnEditFocusLost", Refresh)
+    box:HookScript("OnTextChanged", Refresh)
+    return box
+end
+
+-- The search box of the front page: the game's search box under the Blizzard dialog look, else a flat one that
+-- matches the UI addon's panels.
+local function MakeSearchBox(parent)
+    local ok, box = false, nil
+    if ns.summaryStyled then
+        ok, box = pcall(CreateFrame, "EditBox", nil, parent, "SearchBoxTemplate")
+    end
+    if not ok or not box then
+        box = MakeFlatSearchBox(parent)
+    end
+    box:SetSize(250, FILTER_HEIGHT - 2)
+    box:SetPoint("LEFT", parent, "LEFT", 0, 0)
     box:SetAutoFocus(false)
     if type(box.Instructions) == "table" and box.Instructions.SetText then
         box.Instructions:SetText(ns.L("book_search"))
     end
+    -- the search goes through every item of every dungeon: it runs once typing pauses, not on each key
+    local typed = 0
     box:HookScript("OnTextChanged", function(self)
         local text = self:GetText() or ""
-        if text ~= (view.search or "") then
-            view.search = text
-            Render()
+        if text == (view.search or "") then
+            return
         end
+        view.search = text
+        if not (C_Timer and C_Timer.After) then
+            Render()
+            return
+        end
+        typed = typed + 1
+        local mine = typed
+        C_Timer.After(SEARCH_DELAY, function()
+            if mine == typed then
+                Render()
+            end
+        end)
     end)
     box:SetScript("OnEscapePressed", function(self)
         self:ClearFocus()
@@ -1102,12 +1254,13 @@ local function MakeSearchBox(parent)
     return box
 end
 
--- Back: an arrow button in the top left corner (the game's "previous page" arrow), with its name as tooltip.
-local function MakeBackButton(fr)
+-- Back: an arrow button in the header, where the emblem is on the front page (the game's "previous page" arrow),
+-- with its name as tooltip.
+local function MakeBackButton(fr, anchor)
     local b = CreateFrame("Button", nil, fr)
-    b:SetSize(26, 26)
-    b:SetPoint("TOPLEFT", fr, "TOPLEFT", 6, -3)
-    b:SetFrameLevel(fr:GetFrameLevel() + 10) -- over the title band
+    b:SetSize(28, 28)
+    b:SetPoint("CENTER", anchor, "CENTER")
+    b:SetFrameLevel(fr:GetFrameLevel() + 10)
     pcall(b.SetNormalTexture, b, "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
     pcall(b.SetPushedTexture, b, "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
     pcall(b.SetHighlightTexture, b, "Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
@@ -1125,6 +1278,70 @@ local function MakeBackButton(fr)
         end
     end)
     return b
+end
+
+-- The book's header: its emblem (the Back arrow takes its place on a dungeon's page), the name in the game's
+-- journal face, the addon's name under it, and a fine rule in the accent color across the window.
+local function MakeHeader(fr)
+    local r, g, b = Accent()
+    local glow = fr:CreateTexture(nil, "BORDER")
+    glow:SetPoint("TOPLEFT", 1, -1)
+    glow:SetPoint("TOPRIGHT", -1, -1)
+    glow:SetHeight(HEADER)
+    glow:SetColorTexture(1, 1, 1, 1)
+    Gradient(glow, "VERTICAL", r, g, b, 0, r, g, b, 0.08)
+    local rule = fr:CreateTexture(nil, "ARTWORK")
+    rule:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -HEADER)
+    rule:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -SUMMARY_PAD, -HEADER)
+    rule:SetHeight(1)
+    rule:SetColorTexture(1, 1, 1, 1)
+    Gradient(rule, "HORIZONTAL", r, g, b, 0.7, r, g, b, 0.05)
+
+    fr.emblem = fr:CreateTexture(nil, "ARTWORK")
+    fr.emblem:SetSize(28, 28)
+    fr.emblem:SetPoint("LEFT", fr, "TOPLEFT", SUMMARY_PAD + 2, -(HEADER / 2) - 1)
+    pcall(fr.emblem.SetTexture, fr.emblem, EMBLEM)
+
+    local name = fr:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+    if GetLocale and LATIN[GetLocale()] then
+        pcall(name.SetFont, name, TITLE_FONT, 22, "")
+    end
+    name:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD + 40, -8)
+    name:SetText(ns.L("book_title"))
+    name:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+    name:SetShadowOffset(1, -1)
+    name:SetShadowColor(0, 0, 0, 1)
+    local sub = Text(fr)
+    sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 1, -1)
+    sub:SetText("Who Won That")
+    sub:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+end
+
+-- The group the filter buttons sit in: a dark well with a faint frame, as wide as its buttons (set by RenderHome).
+local function MakeChipGroup(parent)
+    local group = CreateFrame("Frame", nil, parent)
+    group:SetHeight(CHIP_HEIGHT + 4)
+    group:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+    local bg = group:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0, 0, 0, 0.45)
+    AddEdges(group, "BORDER", 1, 1, 1, 0.12)
+    return group
+end
+
+local function MakeChip(group, text, onClick)
+    local chip = CreateFrame("Button", nil, group)
+    chip:SetHeight(CHIP_HEIGHT)
+    chip.fill = chip:CreateTexture(nil, "BACKGROUND")
+    chip.fill:SetAllPoints()
+    local hover = chip:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 1, 1, 0.06)
+    chip.label = Text(chip)
+    chip.label:SetPoint("CENTER", 0, 0)
+    chip.label:SetText(text)
+    chip:SetScript("OnClick", onClick)
+    return chip
 end
 
 local function CreateBook()
@@ -1150,10 +1367,11 @@ local function CreateBook()
 
     -- same look as the summary window: the dialog under Blizzard's UI, the UI addon's panel under a flat one
     local themed = ns.Theme ~= nil and ns.Theme.IsFlat()
-    ns.summaryStyled = not themed and fr.SetBackdrop ~= nil and chrome.DecorateDialog(fr) ~= nil
+    ns.summaryStyled = not themed and fr.SetBackdrop ~= nil and chrome.DecorateDialog(fr, true) ~= nil
     if not ns.summaryStyled then
-        chrome.DecorateFlat(fr, themed)
+        chrome.DecorateFlat(fr, themed, true)
     end
+    MakeHeader(fr)
 
     -- the front page: a filter bar (search box, filter buttons) over the dungeon cards
     local bar = CreateFrame("Frame", nil, fr)
@@ -1161,20 +1379,20 @@ local function CreateBook()
     bar:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -SUMMARY_PAD, -TOP)
     bar:SetHeight(FILTER_HEIGHT)
     fr.search = MakeSearchBox(bar)
+    fr.chips = MakeChipGroup(bar)
     fr.filters = {}
-    for i = #FILTERS, 1, -1 do
-        local f = FILTERS[i]
-        local label = (f.id == "favorites" and ("|T" .. STAR_FILE .. ":12:12|t ") or "") .. ns.L(f.text)
-        local chip = MakeTab(bar, label, function()
+    for _, f in ipairs(FILTERS) do
+        local label = (f.id == "favorites" and ("|T" .. STAR_FILE .. ":11:11|t ") or "") .. ns.L(f.text)
+        local chip = MakeChip(fr.chips, label, function()
             view.filter = f.id
             Render()
         end)
         chip.filter = f.id
-        table.insert(fr.filters, 1, chip) -- placed by RenderHome, which leaves out the ones not shown
+        fr.filters[#fr.filters + 1] = chip -- placed by RenderHome, which leaves out the ones not shown
     end
     local homeScroll = Panel(fr, chrome, function(p)
-        p:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -(TOP + FILTER_HEIGHT + 6))
-        p:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -SUMMARY_PAD, SUMMARY_FOOT)
+        p:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -(TOP + FILTER_HEIGHT + 8))
+        p:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -SUMMARY_PAD, SUMMARY_PAD)
     end)
     cards = CreateFrame("Frame", nil, homeScroll)
     cards:SetSize(INNER_WIDTH, 1)
@@ -1216,8 +1434,9 @@ local function CreateBook()
 
     local scroll = Panel(page, chrome, function(p)
         p:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -MAIN_TOP)
-        p:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -SUMMARY_PAD, SUMMARY_FOOT)
+        p:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -SUMMARY_PAD, SUMMARY_PAD)
     end)
+    fr.pagePanel = scroll:GetParent()
     content = CreateFrame("Frame", nil, scroll)
     content:SetSize(INNER_WIDTH, 1)
     Scrolling(scroll, content)
@@ -1239,39 +1458,51 @@ local function CreateBook()
         end)
     end
     BookArt.OnFaceLearned(RedrawSoon)
+    onPawnDone = RedrawSoon
     pcall(fr.RegisterEvent, fr, "GET_ITEM_INFO_RECEIVED")
     pcall(fr.RegisterEvent, fr, "PLAYER_EQUIPMENT_CHANGED")
     fr:SetScript("OnEvent", function(_, event, itemID)
         if event == "PLAYER_EQUIPMENT_CHANGED" then
+            wipe(pawnTried) -- Pawn forgot its answers: ask again
             RedrawSoon()
         elseif asked[itemID] then
             asked[itemID] = false
-            RedrawSoon()
+            if view.level == "home" and not (view.search and view.search ~= "") then
+                -- the front page shows no item, only upgrade counts: hundreds of items arrive after the first
+                -- open, and redrawing every card for each burst stuttered; Pawn is asked about the item instead
+                -- and redraws the book only when it is an upgrade
+                local link = ItemLink(itemID)
+                if link then
+                    pawnTried[link] = nil
+                    AskPawnLater(link)
+                end
+            else
+                wipe(pawnTried) -- an item Pawn could not answer without its data may now be answered
+                RedrawSoon()
+            end
         end
     end)
 
     fr.star = MakeStarButton(fr)
-    fr.star:SetPoint("BOTTOMLEFT", SUMMARY_PAD + 2, 18)
+    fr.star:SetPoint("BOTTOMLEFT", SUMMARY_PAD + 2, (RUN_FOOT - 16) / 2)
     fr.count = Text(fr)
     fr.count:SetPoint("LEFT", fr.star, "RIGHT", 4, 0)
     fr.count:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
 
+    -- the header's X (and Esc) close the book: no second Close button at the bottom
     local function Close()
         fr:Hide()
     end
-    local close = chrome.MakeButton(fr, ns.L("close"), 80)
-    close:SetPoint("BOTTOMRIGHT", -(SUMMARY_PAD + 2), 13)
-    close:SetScript("OnClick", Close)
-    fr.back = MakeBackButton(fr)
+    fr.back = MakeBackButton(fr, fr.emblem)
+    local x
     if ns.summaryStyled then
-        local ok, x = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
-        if ok and x then
-            x:SetPoint("TOPRIGHT", -2, -2)
-            x:SetScript("OnClick", Close)
-        end
+        local ok, b = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
+        x = ok and b or nil
     elseif ns.Theme then
-        local x = ns.Theme.CloseButton(fr)
-        x:SetPoint("RIGHT", fr, "TOPRIGHT", -4, -(ns.SUMMARY_HEADER / 2) - 1)
+        x = ns.Theme.CloseButton(fr)
+    end
+    if x then
+        x:SetPoint("RIGHT", fr, "TOPRIGHT", -(SUMMARY_PAD - 2), -(HEADER / 2) - 1)
         x:SetScript("OnClick", Close)
     end
     if type(UISpecialFrames) == "table" then
@@ -1300,7 +1531,7 @@ local function ShowRun(run)
     if type(run) ~= "table" then
         return Show()
     end
-    view.level, view.dungeon, view.run = "run", run.name, run
+    view.level, view.dungeon, view.run = "run", EntryName(run), run
     trail = {}
     Show()
 end

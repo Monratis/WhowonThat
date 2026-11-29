@@ -65,6 +65,7 @@ ns.locales.deDE = {
     no_summary = "Noch keine Beute-Zusammenfassung. Sie füllt sich mit den Gegenständen, die du in einem Dungeon gewinnst.",
     help_book = "/wwt book - das Beutebuch: alle gespeicherten Dungeon-Läufe, wer was von welchem Boss gewonnen hat",
     book_back = "Zurück",
+    book_title = "Beutebuch",
     book_nothing = "nichts gewonnen",
     book_favorite = "Als Favorit markieren: wird dauerhaft behalten",
     book_unfavorite = "Aus den Favoriten entfernen",

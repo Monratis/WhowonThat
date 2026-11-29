@@ -213,10 +213,13 @@ end
 -- Enchanting) what its disenchant materials sell for. Returns the value, where it comes from ("auction", "vendor" or
 -- "disenchant"), the auction house price on its own, and whether the item binds on pickup (a bound item has no
 -- auction house price). nil when the option is off or nothing is known.
-local function ItemPrice(link)
-    if type(link) ~= "string" or (issecretvalue and issecretvalue(link)) or (ns.db and ns.db.showValues == false) then
-        return nil
-    end
+-- The windows redraw often (each roll, each frame while one is resized) and ask the value of every item they show:
+-- a price addon lookup plus each disenchant material's price. Answers are kept for a while; prices barely move.
+local PRICE_KEEP = 60 -- seconds
+local PRICE_MAX = 400 -- links kept before the memory starts over
+local priceMemory, priceCount = {}, 0
+
+local function ComputePrice(link)
     local facts = ItemFacts(link)
     local bound = facts ~= nil and facts.bop
     local auction = not bound and AuctionPrice(link) or nil
@@ -230,6 +233,28 @@ local function ItemPrice(link)
         if disenchant and (not best or disenchant > best) then
             best, source = disenchant, "disenchant"
         end
+    end
+    return best, source, auction, bound, facts ~= nil
+end
+
+local function ItemPrice(link)
+    if type(link) ~= "string" or (issecretvalue and issecretvalue(link)) or (ns.db and ns.db.showValues == false) then
+        return nil
+    end
+    local now = GetTime and GetTime() or 0
+    local m = priceMemory[link]
+    if m and now - m.at < PRICE_KEEP then
+        return m.best, m.source, m.auction, m.bound
+    end
+    local best, source, auction, bound, loaded = ComputePrice(link)
+    if loaded then -- an item still loading has no vendor price or binding yet: asked again next time
+        if not m then
+            if priceCount >= PRICE_MAX then
+                priceMemory, priceCount = {}, 0
+            end
+            priceCount = priceCount + 1
+        end
+        priceMemory[link] = { at = now, best = best, source = source, auction = auction, bound = bound }
     end
     return best, source, auction, bound
 end

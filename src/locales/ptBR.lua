@@ -65,6 +65,7 @@ ns.locales.ptBR = {
     no_summary = "Ainda não há resumo do saque. Ele se preenche com os itens ganhos durante uma masmorra.",
     help_book = "/wwt book - o livro do saque: cada masmorra salva, quem ganhou o quê de qual chefe",
     book_back = "Voltar",
+    book_title = "Livro de saque",
     book_nothing = "nada ganho",
     book_favorite = "Marcar como favorita: guardada para sempre",
     book_unfavorite = "Remover dos favoritos",

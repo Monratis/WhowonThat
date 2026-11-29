@@ -26,43 +26,61 @@ local LOADING = {
     ["sunken temple"] = { "SunkenTemple", "TempleOfAtalHakkar" },
     ["blackrock depths"] = { "BlackrockDepths", "BlackRockDepths" },
     ["blackrock spire"] = { "BlackrockSpire", "BlackRockSpire" },
-    ["dire maul"] = { "DireMaul" },
+    ["dire maul east"] = { "DireMaul" },
+    ["dire maul west"] = { "DireMaul" },
+    ["dire maul north"] = { "DireMaul" },
     ["scholomance"] = { "Scholomance" },
-    ["stratholme"] = { "Stratholme" },
+    ["stratholme main gate"] = { "Stratholme" },
+    ["stratholme service entrance"] = { "Stratholme" },
 }
 local LOADING_PART = { 0.02, 0.98, 0.25, 0.82, 983, 438 } -- x0, x1, y0, y1, and its size in pixels
 local LFG_PART = { 0, 1, 0, 1, 512, 256 }                  -- the group finder's dungeon background
 local BUTTON_PART = { 0, 0.68, 0, 0.75, 174, 96 }          -- the journal's dungeon button picture
+local LORE_PART = { 0, 1, 0, 1, 512, 256 }                 -- the journal's dungeon lore picture
 local LFG_BACKGROUND = "Interface\\LFGFrame\\UI-LFG-BACKGROUND-"
 
-local journal -- [dungeon key or simple name] = { art = file, bosses = { [simple boss name] = { icon, display } } }
+local WarmUp -- below: reads the pictures in the background
+local onLearned -- called after a picture source or a boss's look became known (the loot book redraws)
+
+local journal -- [dungeon key or simple name] = { art = file, lore = file, bosses = { [simple boss name] = { icon, display } } }
 
 local function Key(name)
     local s = Simple(name)
     return s and (s:gsub("^the ", ""))
 end
 
+-- In the background warm-up (a coroutine) a long scan pauses now and then, so it never holds up a frame for long.
+local function Pause()
+    if coroutine.isyieldable() then
+        coroutine.yield()
+    end
+end
+
+local function JournalInUse()
+    return EncounterJournal and EncounterJournal.IsShown and EncounterJournal:IsShown()
+end
+
 -- Reads the game's dungeon journal once: every dungeon's button picture and its bosses' portraits.
 local function ScanJournal()
-    journal = {}
     if not (EJ_GetNumTiers and EJ_SelectTier and EJ_GetInstanceByIndex and EJ_GetInstanceInfo) then
+        journal = {}
         return
     end
-    if EncounterJournal and EncounterJournal.IsShown and EncounterJournal:IsShown() then
-        journal = nil -- the player is using it: changing its tier now would change their view; try again later
-        return
-    end
+    local found = {}
     local current = EJ_GetCurrentTier and select(2, pcall(EJ_GetCurrentTier))
     local okTiers, tiers = pcall(EJ_GetNumTiers)
     for tier = 1, okTiers and type(tiers) == "number" and tiers or 0 do
+        if JournalInUse() then
+            return -- the player is using it: changing its tier now would change their view; try again later
+        end
         pcall(EJ_SelectTier, tier)
         for i = 1, 200 do
             local ok, id, name = pcall(EJ_GetInstanceByIndex, i, false)
             if not ok or type(id) ~= "number" then
                 break
             end
-            local okInfo, _, _, _, button = pcall(EJ_GetInstanceInfo, id)
-            local e = { art = okInfo and button or nil, bosses = {} }
+            local okInfo, _, _, _, button, lore = pcall(EJ_GetInstanceInfo, id)
+            local e = { art = okInfo and button or nil, lore = okInfo and lore or nil, bosses = {} }
             if EJ_SelectInstance then
                 pcall(EJ_SelectInstance, id) -- the encounter calls read the selected dungeon
             end
@@ -88,25 +106,36 @@ local function ScanJournal()
             end
             local key = Key(name)
             if key then
-                journal[key] = e
-                local tableKey = ns.LootTable.KeyOf(name)
-                if tableKey then
-                    journal[tableKey] = journal[tableKey] or e
-                end
+                found[key] = e
+                local tableKey = ns.LootTable.KeyOf(name) or key
+                found[tableKey] = found[tableKey] or e
             end
+            if type(current) == "number" then
+                pcall(EJ_SelectTier, current) -- the player's view stays as it was while the scan pauses
+            end
+            Pause()
+            if JournalInUse() then
+                return
+            end
+            pcall(EJ_SelectTier, tier)
         end
     end
     if type(current) == "number" then
         pcall(EJ_SelectTier, current)
     end
+    journal = found
 end
 
 -- True when the game has this texture file. A texture that is never shown asks the client for it; without the
--- needed API every file counts as there.
+-- needed API every file counts as there. Each file is checked once: the loot book asks on every redraw.
 local probe
+local existing = {} -- [file] = true / false
 local function Exists(file)
     if type(file) == "number" then
         return true
+    end
+    if existing[file] ~= nil then
+        return existing[file]
     end
     probe = probe or (UIParent and UIParent:CreateTexture(nil, "BACKGROUND"))
     if not (probe and probe.GetTextureFileID) then
@@ -115,7 +144,8 @@ local function Exists(file)
     probe:SetTexture(nil)
     local ok = pcall(probe.SetTexture, probe, file)
     local okID, id = pcall(probe.GetTextureFileID, probe)
-    return ok and okID and id ~= nil
+    existing[file] = ok and okID and id ~= nil
+    return existing[file]
 end
 
 local loading = {} -- [key] = the file that exists, or false
@@ -133,41 +163,55 @@ local function LoadingScreen(key)
     return loading[key] or nil
 end
 
--- The group finder's background picture of every dungeon it lists, by dungeon key and name; read once.
+-- The group finder's background pictures of every dungeon it lists, by dungeon key and name; read once. One
+-- dungeon can be listed several times (other modes, events), and not every listed picture is in the game files.
 local lfg
+local function AddLfg(found, k, file)
+    if k then
+        found[k] = found[k] or {}
+        table.insert(found[k], file)
+    end
+end
+
+local function ScanLfg()
+    local found = {}
+    for id = 1, GetLFGDungeonInfo and 3500 or 0 do
+        local ok, dungeonName, _, _, _, _, _, _, _, _, texture = pcall(GetLFGDungeonInfo, id)
+        if ok and type(dungeonName) == "string" and type(texture) == "string" and texture ~= ""
+            and not (issecretvalue and (issecretvalue(dungeonName) or issecretvalue(texture))) then
+            local file = LFG_BACKGROUND .. texture
+            AddLfg(found, Key(dungeonName), file)
+            AddLfg(found, ns.LootTable.KeyOf(dungeonName), file)
+        end
+        if id % 100 == 0 then
+            Pause()
+        end
+    end
+    lfg = found
+end
+
 local function LfgBackground(name, key)
     if not lfg then
-        lfg = {}
-        if GetLFGDungeonInfo then
-            for id = 1, 3500 do
-                local ok, dungeonName, _, _, _, _, _, _, _, _, texture = pcall(GetLFGDungeonInfo, id)
-                if ok and type(dungeonName) == "string" and type(texture) == "string" and texture ~= ""
-                    and not (issecretvalue and (issecretvalue(dungeonName) or issecretvalue(texture))) then
-                    local file = LFG_BACKGROUND .. texture
-                    local k = Key(dungeonName)
-                    if k and not lfg[k] then
-                        lfg[k] = file
-                    end
-                    local tableKey = ns.LootTable.KeyOf(dungeonName)
-                    if tableKey and not lfg[tableKey] then
-                        lfg[tableKey] = file
-                    end
-                end
+        WarmUp() -- never read here at once: it froze the game; the book redraws when it is done
+        return nil
+    end
+    for _, k in ipairs({ key or "", Key(name) or "", ns.LootTable.Family(key) or "" }) do
+        for _, file in ipairs(lfg[k] or {}) do
+            if Exists(file) then
+                return file
             end
         end
     end
-    local file = (key and lfg[key]) or lfg[Key(name) or ""]
-    if file and not Exists(file) then
-        return nil
-    end
-    return file
+    return nil
 end
 
+-- The journal's entry of a dungeon; a wing the journal does not list on its own gets its whole dungeon's entry.
 local function Journal(name, key)
     if not journal then
-        ScanJournal()
+        WarmUp()
+        return nil
     end
-    return journal and ((key and journal[key]) or journal[Key(name) or ""])
+    return (key and journal[key]) or journal[Key(name) or ""] or journal[ns.LootTable.Family(key) or ""]
 end
 
 -- Texture coordinates that cut `part` of a picture to the frame's width / height, from its middle.
@@ -187,9 +231,11 @@ local function SetDungeonArt(tex, name, key, ratio)
     if not file then
         file, part = LfgBackground(name, key), LFG_PART
     end
-    if not file then
-        local e = Journal(name, key)
-        file, part = e and e.art, BUTTON_PART
+    local e = not file and Journal(name, key)
+    if e and e.art and Exists(e.art) then
+        file, part = e.art, BUTTON_PART
+    elseif e and e.lore and Exists(e.lore) then
+        file, part = e.lore, LORE_PART
     end
     if not file or not pcall(tex.SetTexture, tex, file) then
         return false
@@ -216,7 +262,6 @@ end
 
 local queue, queued, gaveUp = {}, {}, {}
 local model, job
-local onLearned -- called after a look was learned (the loot book redraws)
 
 local function Ask(m, npc)
     if m.ClearModel then
@@ -301,6 +346,43 @@ local function OnFaceLearned(fn)
     onLearned = fn
 end
 
+-- The dungeon pictures come from long scans of the group finder and the journal; done at once when the loot book
+-- first opened, they froze the game. A while after login they are read in the background, a little each frame.
+-- Started again when needed: the journal is skipped while the player has it open.
+local warmer, scan
+function WarmUp()
+    if scan or not CreateFrame then
+        return -- already reading
+    end
+    local had = (lfg and 1 or 0) + (journal and 1 or 0)
+    scan = coroutine.create(function()
+        if not lfg then
+            ScanLfg()
+        end
+        if not journal then
+            ScanJournal()
+        end
+    end)
+    warmer = warmer or CreateFrame("Frame")
+    warmer:SetScript("OnUpdate", function(self)
+        local ok, err = coroutine.resume(scan)
+        if not ok and geterrorhandler then
+            geterrorhandler()(err)
+        end
+        if not ok or coroutine.status(scan) == "dead" then
+            scan = nil
+            self:SetScript("OnUpdate", nil)
+            self:Hide()
+            -- a redraw only when something new was read: the journal is skipped while open, and a redraw that
+            -- starts the scan again would otherwise go on every frame
+            if ok and onLearned and (lfg and 1 or 0) + (journal and 1 or 0) > had then
+                onLearned()
+            end
+        end
+    end)
+    warmer:Show()
+end
+
 -- A while after login, learn in the background the faces of the bosses the loot table has no look for (once: the
 -- learned looks are saved), so the loot book shows them right away.
 local LOGIN_DELAY = 15 -- seconds: after the login rush
@@ -312,6 +394,7 @@ starter:SetScript("OnEvent", function(self)
         return
     end
     C_Timer.After(LOGIN_DELAY, function()
+        WarmUp()
         local known = Looks()
         for _, npc in ipairs(ns.LootTable.MissingLooks()) do
             if not known[npc] then
