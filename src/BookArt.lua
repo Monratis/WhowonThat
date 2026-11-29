@@ -36,6 +36,23 @@ local BUTTON_PART = { 0, 0.68, 0, 0.75, 174, 96 }          -- the journal's dung
 local LORE_PART = { 0, 1, 0, 1, 512, 256 }                 -- the journal's dungeon lore picture
 local LFG_BACKGROUND = "Interface\\LFGFrame\\UI-LFG-BACKGROUND-"
 
+-- Game pictures named outright, for dungeons whose loading screen the client may not have and whose group finder or
+-- journal entry gives none (Stratholme on WoW Forever); tried in turn when nothing else gave a picture.
+local JOURNAL_ART = "Interface\\EncounterJournal\\UI-EJ-"
+local KNOWN = {
+    ["dire maul"] = {
+        { LFG_BACKGROUND .. "DIREMAUL", LFG_PART },
+        { JOURNAL_ART .. "DUNGEONBUTTON-DireMaul", BUTTON_PART },
+        { JOURNAL_ART .. "LOREBG-DireMaul", LORE_PART },
+    },
+    ["stratholme"] = {
+        { LFG_BACKGROUND .. "STRATHOLME", LFG_PART },
+        { JOURNAL_ART .. "DUNGEONBUTTON-Stratholme", BUTTON_PART },
+        { JOURNAL_ART .. "LOREBG-Stratholme", LORE_PART },
+        { SCREENS .. "CoTStratholme", LOADING_PART }, -- the burning city of the Caverns of Time: last resort
+    },
+}
+
 local WarmUp -- below: reads the pictures in the background
 local onLearned -- called after a picture source or a boss's look became known (the loot book redraws)
 
@@ -214,6 +231,16 @@ local function Journal(name, key)
         or journal[ns.LootTable.FamilyOf(name) or ""]
 end
 
+-- The first of the named pictures of the dungeon (or its wings) that the game has: file and part, or nil.
+local function KnownArt(key)
+    for _, art in ipairs(KNOWN[key] or KNOWN[ns.LootTable.Family(key)] or {}) do
+        if Exists(art[1]) then
+            return art[1], art[2]
+        end
+    end
+    return nil
+end
+
 -- Texture coordinates that cut `part` of a picture to the frame's width / height, from its middle.
 local function Crop(part, ratio)
     local x0, x1, y0, y1, w, h = part[1], part[2], part[3], part[4], part[5], part[6]
@@ -227,7 +254,8 @@ end
 
 -- Puts the dungeon's picture on a texture of width / height `ratio`; false when there is none.
 local function SetDungeonArt(tex, name, key, ratio)
-    local file, part = LoadingScreen(key or ns.LootTable.FamilyOf(name) or ""), LOADING_PART
+    local k = key or ns.LootTable.FamilyOf(name) or ""
+    local file, part = LoadingScreen(k), LOADING_PART
     if not file then
         file, part = LfgBackground(name, key), LFG_PART
     end
@@ -236,6 +264,9 @@ local function SetDungeonArt(tex, name, key, ratio)
         file, part = e.art, BUTTON_PART
     elseif e and e.lore and Exists(e.lore) then
         file, part = e.lore, LORE_PART
+    end
+    if not file then
+        file, part = KnownArt(k)
     end
     if not file or not pcall(tex.SetTexture, tex, file) then
         return false

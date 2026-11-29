@@ -377,6 +377,26 @@ return {
         t.has(picture("Stratholme - Service Entrance", "stratholme service entrance"), "BACKGROUND-STRATHOLME")
         t.has(picture("Stratholme - Main Gate", "stratholme main gate"), "BACKGROUND-STRATHOLME")
     end },
+    { "Stratholme still gets a game picture when neither its loading screen nor the group finder gives one", function(w, t)
+        local me = client(w)
+        local missing = {
+            ["Interface\\Glues\\LoadingScreens\\LoadScreenStratholme"] = true,
+            ["Interface\\LFGFrame\\UI-LFG-BACKGROUND-STRATHOLME"] = true,
+        }
+        me.env.UIParent.CreateTexture = function()
+            local probe = {}
+            function probe.SetTexture(_, f) probe.file = f end
+            function probe.GetTextureFileID() return probe.file and not missing[probe.file] and 1 or nil end
+            return probe
+        end
+        me.env.GetLFGDungeonInfo = function() return nil end
+        local file
+        local tex = { SetTexture = function(_, f) file = f end, SetTexCoord = function() end }
+        me.ns.BookArt.SetDungeonArt(tex, "Stratholme - Main Gate", "stratholme main gate", 2)
+        w:advance(3) -- the group finder and the journal are read
+        t.ok(me.ns.BookArt.SetDungeonArt(tex, "Stratholme - Main Gate", "stratholme main gate", 2), "a picture")
+        t.has(file or "", "DUNGEONBUTTON-Stratholme", "the journal's Stratholme picture, named outright")
+    end },
     { "the book opened right after login does not read the group finder at once: it is read in the background", function(w, t)
         local me = client(w)
         local calls = 0
