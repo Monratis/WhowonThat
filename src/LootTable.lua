@@ -1,0 +1,1173 @@
+-- Who Won That: loot table. What each dungeon boss can drop, so the loot book can show it next to what really
+-- dropped in your runs. Written by hand for this addon and cross-checked against what other loot sources list;
+-- only item IDs are kept, the game supplies names, icons and quality in the player's language.
+local _, ns = ...
+
+local Simple = ns.DungeonBook.Simple
+
+-- [dungeon] = { { boss name, npc = NPC ID, look = display ID of its model, itemID, ... }, ... } in kill order. The dungeon name is in the DungeonBook
+-- form (lowercase letters and spaces, no leading "the"); wings of one dungeon share one entry. Boss names are the
+-- English ones, as shown when the game has not told us the local name yet.
+local LOOT = {
+    ["ragefire chasm"] = {
+        { "Oggleflint", npc = 11517, look = 11611,
+            272996, -- Trogg Scepter
+            272998, -- Bone Knuckles
+            272999, -- Barbaric Crossbow
+        },
+        { "Taragaman the Hungerer", npc = 11520, look = 7970,
+            14149, -- Subterranean Cape
+            14540, -- Taragaman the Hungerer's Heart
+            14145, -- Cursed Felblade
+            14148, -- Crystalline Cuffs
+        },
+        { "Jergosh the Invoker", npc = 11518, look = 11429,
+            14150, -- Robe of Evocation
+            14147, -- Cavedweller Bracers
+            14151, -- Chanting Blade
+        },
+        { "Bazzalan", npc = 11519, look = 2007,
+            273003, -- Searing Dagger
+            273005, -- Satyrskin Cloak
+            273007, -- Chasm Walkers
+        },
+    },
+    ["wailing caverns"] = {
+        { "Lady Anacondra", npc = 3671, look = 4313,
+            10412, -- Belt of the Fang
+            6446, -- Snakeskin Bag
+            5404, -- Serpent's Shoulders
+            273088, -- Snake Eye Kaleidoscope
+        },
+        { "Lord Cobrahn", npc = 3669, look = 4213,
+            10410, -- Leggings of the Fang
+            6460, -- Cobrahn's Grasp
+            6465, -- Robe of the Moccasin
+        },
+        { "Kresh", npc = 3653, look = 5126,
+            13245, -- Kresh's Back
+            6447, -- Worn Turtle Shell Shield
+            273084, -- Cloak of Hermitic Bliss
+        },
+        { "Lord Pythas", npc = 3670, look = 4214,
+            6473, -- Armor of the Fang
+            6472, -- Stinging Viper
+            273089, -- Slither Cord
+        },
+        { "Skum", npc = 3674, look = 4203,
+            6449, -- Glowing Lizardscale Cloak
+            6448, -- Tail Spike
+            273137, -- Skum's Bucket
+        },
+        { "Lord Serpentis", npc = 3673, look = 4215,
+            10411, -- Footpads of the Fang
+            6459, -- Savage Trodders
+            5970, -- Serpent Gloves
+            6469, -- Venomstrike
+        },
+        { "Verdan the Everliving", npc = 5775, look = 4256,
+            6631, -- Living Root
+            6629, -- Sporid Cape
+            6630, -- Seedcloud Buckler
+        },
+        { "Mutanus the Devourer", npc = 3654, look = 4088,
+            6627, -- Mutant Scale Breastplate
+            6461, -- Slime-encrusted Pads
+            6463, -- Deep Fathom Ring
+            10441, -- Glowing Shard
+        },
+        { "Deviate Faerie Dragon", npc = 5912, look = 1267,
+            5243, -- Firebelcher
+            6632, -- Feyscale Cloak
+        },
+    },
+    ["deadmines"] = {
+        { "Rhahk'Zor", npc = 644, look = 14403,
+            5187, -- Rhahk'Zor's Hammer
+            872, -- Rockslicer
+            273289, -- Ogre Loincloth
+        },
+        { "Sneed's Shredder", npc = 642, look = 1269,
+            2169, -- Buzzer Blade
+            1937, -- Buzz Saw
+            285292, -- Dull Sawblade
+        },
+        { "Sneed", npc = 643, look = 7125,
+            5194, -- Taskmaster Axe
+            5195, -- Gold-flecked Gloves
+            273293, -- Bandsaw Wristbands
+        },
+        { "Gilnid", npc = 1763, look = 7124,
+            1156, -- Lavishly Jeweled Ring
+            5199, -- Smelting Pants
+            273297, -- Goblin Hammer
+        },
+        { "Mr. Smite", npc = 646, look = 2026,
+            7230, -- Smite's Mighty Hammer
+            5192, -- Thief's Blade
+            5196, -- Smite's Reaver
+            284715, -- First Mate Band
+        },
+        { "Captain Greenskin", npc = 647, look = 7113,
+            5201, -- Emberstone Staff
+            5200, -- Impaling Harpoon
+            10403, -- Blackened Defias Belt
+        },
+        { "Edwin VanCleef", npc = 639, look = 2029,
+            5193, -- Cape of the Brotherhood
+            5191, -- Cruel Barb
+            10399, -- Blackened Defias Armor
+            5202, -- Corsair's Overshirt
+            2874, -- An Unsent Letter
+        },
+        { "Cookie", npc = 645, look = 1305,
+            5198, -- Cookie's Stirring Rod
+            5197, -- Cookie's Tenderizer
+            273298, -- Lookie's Spyglass
+        },
+    },
+    ["shadowfang keep"] = {
+        { "Rethilgore", npc = 3914,
+            5254, -- Rugged Spaulders
+            273456, -- Cell Keeper's Claws
+            273457, -- Sorcerer Collar
+        },
+        { "Razorclaw the Butcher", npc = 3886, look = 524,
+            1292, -- Butcher's Cleaver
+            6633, -- Butcher's Slicer
+            6226, -- Bloody Apron
+        },
+        { "Baron Silverlaine", npc = 3887, look = 3222,
+            6321, -- Silverlaine's Family Seal
+            6323, -- Baron's Scepter
+            273637, -- Blade of Silverlaine
+        },
+        { "Commander Springvale", npc = 4278, look = 3223,
+            6320, -- Commander's Crest
+            3191, -- Arced War Axe
+            273643, -- Worgenbane Talisman
+        },
+        { "Odo the Blindwatcher", npc = 4279, look = 522,
+            6318, -- Odo's Ley Staff
+            6319, -- Girdle of the Blindwatcher
+            273645, -- Blindwatcher's Sight
+        },
+        { "Fenrus the Devourer", npc = 4274, look = 2352,
+            6340, -- Fenrus' Hide
+            3230, -- Black Wolf Bracers
+            273646, -- Half-Eaten Boots
+        },
+        { "Wolf Master Nandos", npc = 3927, look = 11179,
+            3748, -- Feline Mantle
+            6314, -- Wolfmaster Cape
+            273647, -- Worgpelt Leggings
+        },
+        { "Archmage Arugal", npc = 4275, look = 2353,
+            6220, -- Meteor Shard
+            6324, -- Robes of Arugal
+            6392, -- Belt of Arugal
+        },
+        { "Deathsworn Captain", npc = 3872, look = 3224,
+            6642, -- Phantom Armor
+            6641, -- Haunting Blade
+        },
+    },
+    ["stockade"] = {
+        { "Targorr the Dread", npc = 1696, look = 517,
+            273804, -- Executioner Mantle
+            273805, -- Blackrock Harness
+            273806, -- Dark Horde Band
+        },
+        { "Kam Deepfury", npc = 1666, look = 825,
+            2280, -- Kam's Walking Stick
+            273807, -- Demolition Girdle
+            273808, -- Bridgebreaker Bindings
+        },
+        { "Hamhock", npc = 1717, look = 3250,
+            273809, -- Hamhock's Cleaver
+            273810, -- Ogre Grips
+            273811, -- Repurposed Rack
+        },
+        { "Dextren Ward", npc = 1663, look = 2149,
+            273817, -- Graverobber's Shovel
+            273819, -- Boneslicer
+            273820, -- Nightskulker Ring
+        },
+        { "Bazil Thredd", npc = 1716, look = 1621,
+            273824, -- Defias Jailbreakers
+            273825, -- Red Wool Cloak
+            273827, -- Debt Collector
+            273829, -- Concealed Hand Crossbow
+        },
+    },
+    ["blackfathom deeps"] = {
+        { "Ghamoo-ra", npc = 4887, look = 5027,
+            6907, -- Tortoise Armor
+            6908, -- Ghamoo-ra's Bind
+            273839, -- Spiked Shell Band
+        },
+        { "Lady Sarevess", npc = 4831, look = 4979,
+            888, -- Naga Battle Gloves
+            3078, -- Naga Heartpiercer
+            11121, -- Darkwater Talwar
+        },
+        { "Gelihast", npc = 6243, look = 1773,
+            1470, -- Murloc Skin Bag
+            6905, -- Reef Axe
+            6906, -- Algae Fists
+            273840, -- Cursed Murloc Eye
+        },
+        { "Baron Aquanis", npc = 12876, look = 110,
+            16782, -- Strange Water Globe
+        },
+        { "Twilight Lord Kelris", npc = 4832, look = 4939,
+            1155, -- Rod of the Sleepwalker
+            5881, -- Head of Kelris
+            6903, -- Gaze Dreamer Pants
+            273846, -- Twilight Lord Girdle
+        },
+        { "Old Serra'kis", npc = 4830, look = 1816,
+            6901, -- Glowing Thresher Cape
+            6902, -- Bands of Serra'kis
+            6904, -- Bite of Serra'kis
+        },
+        { "Aku'mai", npc = 4829, look = 2837,
+            6909, -- Strike of the Hydra
+            6910, -- Leech Pants
+            6911, -- Moss Cinch
+        },
+    },
+    ["gnomeregan"] = {
+        { "Grubbis", npc = 7361, look = 144378,
+            9445, -- Grubbis Paws
+            274042, -- Skullduggery Belt
+            274043, -- Irradiated Shield
+        },
+        { "Viscous Fallout", npc = 7079, look = 5497,
+            9453, -- Toxic Revenger
+            9452, -- Hydrocane
+            9454, -- Acidic Walkers
+        },
+        { "Electrocutioner 6000", npc = 6235, look = 6915,
+            9446, -- Electrocutioner Leg
+            9447, -- Electrocutioner Lagnut
+            9448, -- Spidertank Oilrag
+        },
+        { "Crowd Pummeler 9-60", npc = 6229, look = 6774,
+            9449, -- Manual Crowd Pummeler
+            9450, -- Gnomebot Operating Boots
+            274068, -- Thermaplugg Medal of Honor
+        },
+        { "Dark Iron Ambassador", npc = 6228, look = 6669,
+            9455, -- Emissary Cuffs
+            9456, -- Glass Shooter
+            9457, -- Royal Diplomatic Scepter
+        },
+        { "Mekgineer Thermaplugg", npc = 7800, look = 6980,
+            9458, -- Thermaplugg's Central Core
+            9459, -- Thermaplugg's Left Arm
+            9461, -- Charged Gear
+            9492, -- Electromagnetic Gigaflux Reactivator
+        },
+    },
+    ["razorfen kraul"] = {
+        { "Roogug", npc = 6168, look = 6110,
+            6841, -- Vial of Phlogiston
+            274149, -- Thornweaver Drape
+            274152, -- Roogug's Severed Head
+            274155, -- Geomancer Headdress
+        },
+        { "Aggem Thorncurse", npc = 4424, look = 6097,
+            6681, -- Thornspike
+            274158, -- Death Prophet Spine
+            274159, -- Thorncursed Grips
+        },
+        { "Death Speaker Jargba", npc = 4428, look = 4644,
+            6682, -- Death Speaker Robes
+            2816, -- Death Speaker Scepter
+            6685, -- Death Speaker Mantle
+        },
+        { "Overlord Ramtusk", npc = 4420, look = 4652,
+            6686, -- Tusken Helm
+            6687, -- Corpsemaker
+            274161, -- Quillord Mail Leggings
+        },
+        { "Agathelos the Raging", npc = 4422, look = 2450,
+            6690, -- Ferine Leggings
+            6691, -- Swinetusk Shank
+            274160, -- Quilrager Throwing Axe
+        },
+        { "Blind Hunter", npc = 4425, look = 4735,
+            6695, -- Stygian Bone Amulet
+            6696, -- Nightstalker Bow
+            6697, -- Batwing Mantle
+        },
+        { "Charlga Razorflank", npc = 4421, look = 4642,
+            6694, -- Heart of Agamaggan
+            6693, -- Agamaggan's Clutch
+            6692, -- Pronged Reaver
+            17008, -- Small Scroll
+            274463, -- Tattered Note
+        },
+    },
+    ["scarlet monastery"] = {
+        { "Interrogator Vishas", npc = 3983, look = 2044,
+            7682, -- Torturing Poker
+            7683, -- Bloody Brass Knuckles
+            274290, -- Painwalker Buckler
+        },
+        { "Bloodmage Thalnos", npc = 4543, look = 11396,
+            7684, -- Bloodmage Mantle
+            7685, -- Orb of the Forgotten Seer
+            274291, -- Polished Skullcap
+        },
+        { "Houndmaster Loksey", npc = 3974, look = 2040,
+            3456, -- Dog Whistle
+            7710, -- Loksey's Training Stick
+            7756, -- Dog Training Gloves
+            274292, -- Houndmaster Boomerang
+        },
+        { "Arcanist Doan", npc = 6487, look = 5266,
+            7712, -- Mantle of Doan
+            7711, -- Robe of Doan
+            7713, -- Illusionary Rod
+            7714, -- Hypnotic Blade
+            274293, -- Spellsever Crossbow
+            274294, -- Library Walkers
+        },
+        { "Herod", npc = 3975, look = 2041,
+            7717, -- Ravager
+            7718, -- Herod's Shoulder
+            10330, -- Scarlet Leggings
+            7719, -- Raging Berserker's Helm
+            274295, -- Band of Crimson Light
+        },
+        { "Scarlet Commander Mograine", npc = 3976, look = 2042,
+            7723, -- Mograine's Might
+            7724, -- Gauntlets of Divinity
+            10328, -- Scarlet Chestpiece
+            7726, -- Aegis of the Scarlet Commander
+            10330, -- Scarlet Leggings
+        },
+        { "High Inquisitor Whitemane", npc = 3977, look = 2043,
+            7722, -- Triune Amulet
+            7720, -- Whitemane's Chapeau
+            7721, -- Hand of Righteousness
+        },
+        { "High Inquisitor Fairbanks", npc = 4542, look = 2605,
+            19507, -- Inquisitor's Shawl
+            19508, -- Branded Leather Bracers
+            19509, -- Dusty Mail Boots
+        },
+        { "Azshir the Sleepless", npc = 6490, look = 5534,
+            7708, -- Necrotic Wand
+            7709, -- Blighted Leggings
+            7731, -- Ghostshard Talisman
+        },
+    },
+    ["razorfen downs"] = {
+        { "Tuten'kash", npc = 7355, look = 7845,
+            10776, -- Silky Spider Cape
+            10775, -- Carapace of Tuten'kash
+            10777, -- Arachnid Gloves
+        },
+        { "Mordresh Fire Eye", npc = 7357, look = 8055,
+            10769, -- Glowing Eye of Mordresh
+            10770, -- Mordresh's Lifeless Skull
+            10771, -- Deathmage Sash
+        },
+        { "Glutton", npc = 8567, look = 7864,
+            10772, -- Glutton's Cleaver
+            10774, -- Fleshhide Shoulders
+            274385, -- Abomination Chain
+        },
+        { "Ragglesnout", npc = 7354, look = 11382,
+            10758, -- X'caliboar
+            10767, -- Savage Boar's Guard
+            10768, -- Boar Champion's Belt
+        },
+        { "Amnennar the Coldbringer", npc = 7358, look = 7971,
+            10761, -- Coldrage Dagger
+            10762, -- Robes of the Lich
+            10763, -- Icemetal Barbute
+            10764, -- Deathchill Armor
+            10765, -- Bonefingers
+            274381, -- Coldbringer Spine
+        },
+    },
+    ["uldaman"] = {
+        { "Revelosh", npc = 6910, look = 5945,
+            9388, -- Revelosh's Armguards
+            9390, -- Revelosh's Gloves
+            9387, -- Revelosh's Boots
+            9389, -- Revelosh's Spaulders
+        },
+        { "Ironaya", npc = 7228, look = 6089,
+            9409, -- Ironaya's Bracers
+            9407, -- Stoneweaver Leggings
+            9408, -- Ironshod Bludgeon
+            274484, -- Axe of Inevitable Ruin
+        },
+        { "Obsidian Sentinel", npc = 7023, look = 5285,
+            274425, -- White Obsidian Wand
+            274428, -- Dark Golem Breastplate
+            274430, -- Rock Sentinel Slicer
+            274485, -- Axe of Lingering Dread
+        },
+        { "Ancient Stone Keeper", npc = 7206, look = 10798,
+            9410, -- Cragfists
+            9411, -- Rockshard Pauldrons
+            274431, -- Sandstorm Staff
+        },
+        { "Galgann Firehammer", npc = 7291, look = 6059,
+            9419, -- Galgann's Firehammer
+            9412, -- Galgann's Fireblaster
+            11310, -- Flameseer Mantle
+            11311, -- Emberscale Cape
+        },
+        { "Grimlok", npc = 4854, look = 11165,
+            9416, -- Grimlok's Charge
+            9415, -- Grimlok's Tribal Vestments
+            9414, -- Oilskin Leggings
+        },
+        { "Archaedas", npc = 2748, look = 5988,
+            9413, -- The Rockpounder
+            11118, -- Archaedic Stone
+            9418, -- Stoneslayer
+            274432, -- Stone Keeper Spire
+        },
+    },
+    ["zulfarrak"] = {
+        { "Antu'sul", npc = 8127, look = 7353,
+            9379, -- Sang'thraze the Deflector
+            9639, -- The Hand of Antu'sul
+            9640, -- Vice Grips
+            9641, -- Lifeblood Amulet
+        },
+        { "Theka the Martyr", npc = 7272, look = 6696,
+            274638, -- Sandfury Pauldrons
+            274639, -- Sacrificial Chain Vest
+            274641, -- Theka's Last Breath
+        },
+        { "Witch Doctor Zum'rah", npc = 7271, look = 6434,
+            18082, -- Zum'rah's Vexing Cane
+            18083, -- Jumanza Grips
+            274642, -- Blood Ritual Ring
+        },
+        { "Hydromancer Velratha", npc = 7795, look = 6685,
+            274651, -- Zealot Plate
+            274652, -- Wall of Water
+            274653, -- Deep Ritual Girdle
+        },
+        { "Shadowpriest Sezz'ziz", npc = 7275, look = 6441,
+            9473, -- Jinxed Hoodoo Skin
+            9474, -- Jinxed Hoodoo Kilt
+            9470, -- Bad Mojo Mask
+            9475, -- Diabolic Skiver
+        },
+        { "Chief Ukorz Sandscalp", npc = 7267, look = 6439,
+            9478, -- Ripsaw
+            9476, -- Big Bad Pauldrons
+            9479, -- Embrace of the Lycan
+            9477, -- The Chief's Enforcer
+            11086, -- Jang'thraze the Protector
+        },
+        { "Gahz'rilla", npc = 7273, look = 7271,
+            9467, -- Gahz'rilla Fang
+            9469, -- Gahz'rilla Scale Armor
+            274657, -- Hydra Leather Legs
+        },
+    },
+    ["maraudon"] = {
+        { "Noxxion", npc = 13282, look = 11172,
+            17746, -- Noxxion's Shackles
+            17744, -- Heart of Noxxion
+            17745, -- Noxious Shooter
+        },
+        { "Razorlash", npc = 12258, look = 12389,
+            17750, -- Chloromesh Girdle
+            17747, -- Razorlash Root
+            17748, -- Vinerot Sandals
+            17749, -- Phytoskin Spaulders
+            17751, -- Brusslehide Leggings
+        },
+        { "Lord Vyletongue", npc = 12236, look = 12334,
+            17754, -- Infernal Trickster Leggings
+            17755, -- Satyrmane Sash
+            17752, -- Satyr's Lash
+            275864, -- Putridus Wall
+        },
+        { "Celebras the Cursed", npc = 12225, look = 12350,
+            17740, -- Soothsayer's Headdress
+            17738, -- Claw of Celebras
+            17739, -- Grovekeeper's Drape
+        },
+        { "Landslide", npc = 12203, look = 12293,
+            17736, -- Rockgrip Gauntlets
+            17737, -- Cloud Stone
+            17734, -- Helm of the Mountain
+            17943, -- Fist of Stone
+        },
+        { "Tinkerer Gizlock", npc = 13601, look = 7125,
+            17718, -- Gizlock's Hypertech Buckler
+            17717, -- Megashot Rifle
+            17719, -- Inventor's Focal Sword
+        },
+        { "Rotgrip", npc = 13596, look = 13589,
+            17728, -- Albino Crocscale Boots
+            17730, -- Gatorbite Axe
+            17732, -- Rotgrip Mantle
+        },
+        { "Princess Theradras", npc = 12201, look = 12292,
+            17713, -- Blackstone Ring
+            17710, -- Charstone Dirk
+            17711, -- Elemental Rockridge Leggings
+            17715, -- Eye of Theradras
+            17714, -- Bracers of the Stone Princess
+        },
+    },
+    ["sunken temple"] = {
+        { "Atal'alarion", npc = 8580, look = 7873,
+            10800, -- Darkwater Bracers
+            10798, -- Atal'alarion's Tusk Ring
+            10799, -- Headspike
+        },
+        { "Jammal'an the Prophet", npc = 5710, look = 6708,
+            10808, -- Gloves of the Atal'ai Prophet
+            10807, -- Kilt of the Atal'ai Prophet
+            10806, -- Vestments of the Atal'ai Prophet
+        },
+        { "Ogom the Wretched", npc = 5711, look = 6709,
+            10803, -- Blade of the Wretched
+            10804, -- Fist of the Damned
+            10805, -- Eater of the Dead
+        },
+        { "Shade of Eranikus", npc = 5709, look = 7806,
+            10454, -- Essence of Eranikus
+            10835, -- Crest of Supremacy
+            10829, -- Dragon's Eye
+        },
+    },
+    ["blackrock depths"] = {
+        { "Lord Roccor", npc = 9025, look = 5781,
+            11630, -- Rockshard Pellets
+            11631, -- Stoneshell Guard
+            11632, -- Earthslag Shoulders
+            22234, -- Mantle of Lost Hope
+            22397, -- Idol of Ferocity
+        },
+        { "High Interrogator Gerstahn", npc = 9018, look = 8761,
+            11624, -- Kentic Amice
+            11625, -- Enthralled Sphere
+            11626, -- Blackveil Cape
+            22240, -- Greaves of Withering Despair
+        },
+        { "Houndmaster Grebmar", npc = 9319, look = 9212,
+            11629, -- Houndmaster's Rifle
+            11623, -- Spritecaster Cape
+            11627, -- Fleetfoot Greaves
+            11628, -- Houndmaster's Bow
+        },
+        { "Lord Incendius", npc = 9017, look = 1204,
+            11767, -- Emberplate Armguards
+            11764, -- Cinderhide Armsplints
+            11765, -- Pyremail Wristguards
+            11766, -- Flameweave Cuffs
+        },
+        { "Bael'Gar", npc = 9016, look = 12162,
+            11802, -- Lavacrest Leggings
+            11803, -- Force of Magma
+            11805, -- Rubidium Hammer
+            11807, -- Sash of the Burning Heart
+        },
+        { "General Angerforge", npc = 9033, look = 8756,
+            11816, -- Angerforge's Battle Axe
+            11810, -- Force of Will
+            11817, -- Lord General's Sword
+            11820, -- Royal Decorated Armor
+            11821, -- Warstrife Leggings
+        },
+        { "Golem Lord Argelmach", npc = 8983, look = 8759,
+            11669, -- Naglering
+            11819, -- Second Wind
+            11822, -- Omnicast Boots
+            11823, -- Luminary Kilt
+            273127, -- Golem Heart
+        },
+        { "Hurley Blackbreath", npc = 9537, look = 8658,
+            11735, -- Ragefury Eyepatch
+            18043, -- Coal Miner Boots
+            18044, -- Hurley's Tankard
+            22275, -- Firemoss Boots
+        },
+        { "Phalanx", npc = 9502, look = 8177,
+            11744, -- Bloodfist
+            11745, -- Fists of Phalanx
+            22212, -- Golem Fitted Pauldrons
+            276879, -- Backroom Bulwark
+        },
+        { "Plugger Spazzring", npc = 9499, look = 8652,
+            12791, -- Barman Shanker
+            12793, -- Mixologist's Tunic
+            276877, -- Brewmancer Nightcap
+        },
+        { "Ambassador Flamelash", npc = 9156, look = 8329,
+            11808, -- Circle of Flame
+            11809, -- Flame Wrath
+            11812, -- Cape of the Fire Salamander
+            11814, -- Molten Fists
+            11832, -- Burst of Knowledge
+        },
+        { "Magmus", npc = 9938, look = 12162,
+            11746, -- Golem Skull Helm
+            11935, -- Magmus Stone
+            22208, -- Lavastone Hammer
+            22395, -- Totem of Rage
+            22400, -- Libram of Truth
+            277129, -- Fragment of the Firelands
+        },
+        { "Emperor Dagran Thaurissan", npc = 9019, look = 8807,
+            11815, -- Hand of Justice
+            11930, -- The Emperor's New Cape
+            11933, -- Imperial Jewel
+            11684, -- Ironfoe
+            11924, -- Robes of the Royal Crown
+            11928, -- Thaurissan's Royal Scepter
+            11931, -- Dreadforge Retaliator
+            11932, -- Guiding Stave of Wisdom
+            11934, -- Emperor's Seal
+            22204, -- Wristguards of Renown
+            22207, -- Sash of the Grand Hunt
+        },
+    },
+    ["blackrock spire"] = {
+        { "Highlord Omokk", npc = 9196, look = 11565,
+            12534, -- Omokk's Head
+            12336, -- Gemstone of Spirestone
+            13166, -- Slamshot Shoulders
+            13167, -- Fist of Omokk
+            13168, -- Plate of the Shaman King
+            13169, -- Tressermane Leggings
+            13170, -- Skyshroud Leggings
+            16670, -- Boots of Elements
+        },
+        { "Shadow Hunter Vosh'gajin", npc = 9236, look = 9732,
+            13352, -- Vosh'gajin's Snakestone
+            12626, -- Funeral Cuffs
+            12651, -- Blackcrow
+            12653, -- Riphook
+            12654, -- Doomshot
+            13255, -- Trueaim Gauntlets
+            13257, -- Demonic Runed Spaulders
+            16712, -- Shadowcraft Gloves
+        },
+        { "War Master Voone", npc = 9237, look = 9733,
+            12335, -- Gemstone of Smolderthorn
+            12582, -- Keris of Zul'Serak
+            13173, -- Flightblade Throwing Axe
+            13177, -- Talisman of Evasion
+            13179, -- Brazecore Armguards
+            16676, -- Beaststalker's Gloves
+            22231, -- Kayser's Boots of Precision
+        },
+        { "Mother Smolderweb", npc = 10596, look = 9929,
+            13213, -- Smolderweb's Eye
+            13183, -- Venomspitter
+            13244, -- Gilded Gauntlets
+            16715, -- Wildheart Boots
+        },
+        { "Urok Doomhowl", npc = 10584, look = 11583,
+            13178, -- Rosewine Circle
+            13258, -- Slaghide Gauntlets
+            13259, -- Ribsteel Footguards
+            22232, -- Marksman's Girdle
+        },
+        { "Quartermaster Zigris", npc = 9736, look = 9738,
+            13252, -- Cloudrunner Girdle
+            13253, -- Hands of Power
+        },
+        { "Halycon", npc = 10220, look = 9567,
+            13212, -- Halycon's Spiked Collar
+            13210, -- Pads of the Dread Wolf
+            13211, -- Slashclaw Bracers
+            22313, -- Ironweave Bracers
+        },
+        { "Gizrul the Slavener", npc = 10268, look = 9564,
+            13205, -- Rhombeard Protector
+            13206, -- Wolfshear Leggings
+            13208, -- Bleak Howler Armguards
+            16718, -- Wildheart Spaulders
+        },
+        { "Overlord Wyrmthalak", npc = 9568, look = 8711,
+            12337, -- Gemstone of Bloodaxe
+            13143, -- Mark of the Dragon Lord
+            13161, -- Trindlehaven Staff
+            13162, -- Reiver Claws
+            13163, -- Relentless Scythe
+            16679, -- Beaststalker's Mantle
+            22321, -- Heart of Wyrmthalak
+        },
+        { "Pyroguard Emberseer", npc = 9816, look = 143803,
+            12905, -- Wildfire Cape
+            12926, -- Flaming Band
+            12927, -- Truestrike Shoulders
+            12929, -- Emberfury Talisman
+            16672, -- Gauntlets of Elements
+        },
+        { "Warchief Rend Blackhand", npc = 10429, look = 9778,
+            12940, -- Dal'Rend's Sacred Charge
+            12939, -- Dal'Rend's Tribal Guardian
+            12583, -- Blackhand Doomsaw
+            12587, -- Eye of Rend
+            12590, -- Felstriker
+            12935, -- Warmaster Legguards
+            12936, -- Battleborn Armbraces
+            16733, -- Spaulders of Valor
+            18102, -- Dragonrider Boots
+            18103, -- Band of Rumination
+            18104, -- Feralsurge Girdle
+            22247, -- Faith Healer's Boots
+        },
+        { "The Beast", npc = 10430, look = 10193,
+            12709, -- Finkle's Skinner
+            12963, -- Blademaster Leggings
+            12964, -- Tristam Legguards
+            12965, -- Spiritshroud Leggings
+            12966, -- Blackmist Armguards
+            12967, -- Bloodmoon Cloak
+            12968, -- Frostweaver Cape
+            12969, -- Seeping Willow
+            16729, -- Lightforge Spaulders
+            22311, -- Ironweave Boots
+        },
+        { "General Drakkisath", npc = 10363, look = 10115,
+            12592, -- Blackblade of Shahram
+            12602, -- Draconian Deflector
+            13098, -- Painweaver Band
+            13141, -- Tooth of Gnarr
+            13142, -- Brigam Girdle
+            16666, -- Vest of Elements
+            16674, -- Beaststalker's Tunic
+            16688, -- Magister's Robes
+            16690, -- Devout Robe
+            16700, -- Dreadmist Robe
+            16706, -- Wildheart Vest
+            16721, -- Shadowcraft Tunic
+            16726, -- Lightforge Breastplate
+            16730, -- Breastplate of Valor
+            22253, -- Tome of the Lost
+            22267, -- Spellweaver's Turban
+            22268, -- Draconic Infused Emblem
+            22269, -- Shadow Prowler's Cloak
+        },
+    },
+    ["dire maul"] = {
+        { "Lethtendris", npc = 14327, look = 14378,
+            18301, -- Lethtendris's Wand
+            18302, -- Band of Vigor
+            18311, -- Quel'dorai Channeling Rod
+            18325, -- Felhide Cap
+        },
+        { "Hydrospawn", npc = 13280, look = 5489,
+            18305, -- Breakwater Legguards
+            18307, -- Riptide Shoes
+            18317, -- Tempest Talisman
+            18322, -- Waterspout Boots
+            18324, -- Waveslicer
+        },
+        { "Zevrim Thornhoof", npc = 11490, look = 11335,
+            18306, -- Gloves of Shadowy Mist
+            18308, -- Clever Hat
+            18313, -- Helm of Awareness
+            18319, -- Fervent Helm
+            18323, -- Satyr's Bow
+        },
+        { "Alzzin the Wildshaper", npc = 11492, look = 14416,
+            18315, -- Ring of Demonic Potency
+            18312, -- Energized Chestplate
+            18309, -- Gloves of Restoration
+            18310, -- Fiendish Machete
+            18314, -- Ring of Demonic Guile
+            18318, -- Merciful Greaves
+            18321, -- Energetic Rod
+            18326, -- Razor Gauntlets
+            18327, -- Whipvine Cord
+            18328, -- Shadewood Cloak
+        },
+        { "Tendris Warpwood", npc = 11489, look = 14383,
+            18393, -- Warpwood Binding
+            18352, -- Petrified Bark Shield
+            18353, -- Stoneflower Staff
+            18390, -- Tanglemoss Leggings
+        },
+        { "Illyanna Ravenoak", npc = 11488, look = 11270,
+            18347, -- Well Balanced Axe
+            18349, -- Gauntlets of Accuracy
+            18383, -- Force Imbued Gauntlets
+            18386, -- Padre's Trousers
+        },
+        { "Magister Kalendris", npc = 11487, look = 14384,
+            18350, -- Amplifying Cloak
+            18351, -- Magically Sealed Bracers
+            18371, -- Mindtap Talisman
+            18374, -- Flamescarred Shoulders
+            18397, -- Elder Magus Pendant
+        },
+        { "Immol'thar", npc = 11496, look = 14173,
+            18370, -- Vigilance Charm
+            18372, -- Blade of the New Moon
+            18377, -- Quickdraw Gloves
+            18379, -- Odious Greaves
+            18381, -- Evil Eye Pendant
+            18384, -- Bile-etched Spaulders
+            18385, -- Robe of Everlasting Night
+            18389, -- Cloak of the Cosmos
+            18391, -- Eyestalk Cord
+            18394, -- Demon Howl Wristguards
+        },
+        { "Prince Tortheldrin", npc = 11486, look = 11256,
+            18373, -- Chestplate of Tranquility
+            18375, -- Bracers of the Eclipse
+            18376, -- Timeworn Mace
+            18378, -- Silvermoon Leggings
+            18380, -- Eldritch Reinforced Legplates
+            18382, -- Fluctuating Cloak
+            18388, -- Stoneshatter
+            18392, -- Distracting Dagger
+            18395, -- Emerald Flame Ring
+            18396, -- Mind Carver
+        },
+        { "Stomper Kreeg", npc = 14322, look = 11545,
+            18425, -- Kreeg's Mug
+        },
+        { "Guard Fengus", npc = 14321, look = 11561,
+            18450, -- Robe of Combustion
+            18451, -- Hyena Hide Belt
+            18458, -- Modest Armguards
+            18459, -- Gallant's Wristguards
+            18460, -- Unsophisticated Hand Cannon
+            18462, -- Jagged Bone Fist
+            18463, -- Ogre Pocket Knife
+            18464, -- Gordok Nose Ring
+        },
+        { "Captain Kromcrush", npc = 14325, look = 11564,
+            18503, -- Kromcrush's Chestplate
+            18502, -- Monstrous Glaive
+            18505, -- Mugger's Belt
+            18507, -- Boots of the Full Moon
+        },
+        { "King Gordok", npc = 11501, look = 11583,
+            18520, -- Barbarous Blade
+            18521, -- Grimy Metal Boots
+            18522, -- Band of the Ogre King
+            18523, -- Brightly Glowing Stone
+            18524, -- Leggings of Destruction
+            18525, -- Bracers of Prosperity
+            18526, -- Crown of the Ogre King
+            18527, -- Harmonious Gauntlets
+        },
+    },
+    ["scholomance"] = {
+        { "Kirtonos the Herald", npc = 10506, look = 143673,
+            13955, -- Stoneform Shoulders
+            13956, -- Clutch of Andros
+            13957, -- Gargoyle Slashers
+            13960, -- Heart of the Fiend
+            13967, -- Windreaver Greaves
+            13969, -- Loomguard Armbraces
+            13983, -- Gravestone War Axe
+            14024, -- Frightalon
+            16734, -- Boots of Valor
+        },
+        { "Jandice Barov", npc = 10503, look = 11073,
+            14541, -- Barovian Family Sword
+            14545, -- Ghostloom Leggings
+            14548, -- Royal Cap Spaulders
+            16701, -- Dreadmist Mantle
+            18689, -- Phantasmal Cloak
+            18690, -- Wraithplate Leggings
+            22394, -- Staff of Metanoia
+        },
+        { "Rattlegore", npc = 11622, look = 12073,
+            14528, -- Rattlecage Buckler
+            14531, -- Frightskull Shaft
+            14537, -- Corpselight Greaves
+            14538, -- Deadwalker Mantle
+            14539, -- Bone Ring Helm
+            16711, -- Shadowcraft Boots
+            18686, -- Bone Golem Shoulders
+        },
+        { "Ras Frostwhisper", npc = 10508, look = 7919,
+            14487, -- Bonechill Hammer
+            13314, -- Alanna's Embrace
+        },
+        { "Doctor Theolen Krastinov", npc = 11261, look = 10901,
+            14617, -- Sawbones Shirt
+            16684, -- Magister's Gloves
+        },
+        { "Lorekeeper Polkelt", npc = 10901, look = 11492,
+            16705, -- Dreadmist Wraps
+        },
+        { "Darkmaster Gandling", npc = 1853, look = 11070,
+            13937, -- Headmaster's Charge
+            13398, -- Boots of the Shrieker
+            13938, -- Bonecreeper Stylus
+            13944, -- Tombstone Breastplate
+            13951, -- Vigorsteel Vambraces
+            13953, -- Silent Fang
+            13964, -- Witchblade
+            16667, -- Coif of Elements
+            16677, -- Beaststalker's Cap
+            16686, -- Magister's Crown
+            16693, -- Devout Crown
+            16698, -- Dreadmist Mask
+            16707, -- Shadowcraft Cap
+            16720, -- Wildheart Cowl
+            16727, -- Lightforge Helm
+            16731, -- Helm of Valor
+            22433, -- Don Mauricio's Band of Domination
+        },
+    },
+    ["stratholme"] = {
+        { "The Unforgiven", npc = 10516, look = 10771,
+            13404, -- Mask of the Unforgiven
+            13405, -- Wailing Nightbane Pauldrons
+            13408, -- Soul Breaker
+            13409, -- Tearfall Bracers
+        },
+        { "Timmy the Cruel", npc = 10808, look = 571,
+            13402, -- Timmy's Galoshes
+            13400, -- Vambraces of the Sadist
+            13401, -- The Cruel Hand of Timmy
+            13403, -- Grimgore Noose
+            16724, -- Lightforge Gauntlets
+        },
+        { "Cannon Master Willey", npc = 10997, look = 10674,
+            13382, -- Cannonball Runner
+            13377, -- Miniature Cannon Balls
+            13380, -- Willey's Portable Howitzer
+            13381, -- Master Cannoneer Boots
+            16708, -- Shadowcraft Spaulders
+            18721, -- Barrage Girdle
+            22403, -- Diana's Pearl Necklace
+            22404, -- Willey's Back Scratcher
+            22405, -- Mantle of the Scarlet Crusade
+            22406, -- Redemption
+            22407, -- Helm of the New Moon
+        },
+        { "Archivist Galford", npc = 10811, look = 10544,
+            13385, -- Tome of Knowledge
+            13386, -- Archivist Cape
+            13387, -- Foresight Girdle
+            16692, -- Devout Gloves
+            18716, -- Ash Covered Boots
+        },
+        { "Balnazzar", npc = 10813, look = 10691,
+            12103, -- Star of Mystaria
+            13348, -- Demonshear
+            13353, -- Book of the Dead
+            13358, -- Wyrmtongue Shoulders
+            13359, -- Crown of Tyranny
+            13360, -- Gift of the Elven Magi
+            13369, -- Fire Striders
+            16725, -- Lightforge Boots
+            18717, -- Hammer of the Grand Crusader
+            18718, -- Grand Crusader's Helm
+            18720, -- Shroud of the Nathrezim
+        },
+        { "Baroness Anastari", npc = 10436, look = 10698,
+            18728, -- Anastari Heirloom
+            13514, -- Wail of the Banshee
+            13534, -- Banshee Finger
+            13535, -- Coldtouch Phantom Wraps
+            13537, -- Chillhide Bracers
+            13538, -- Windshrieker Pauldrons
+            13539, -- Banshee's Touch
+            16704, -- Dreadmist Sandals
+            18729, -- Screeching Bow
+            18730, -- Shadowy Laced Handwraps
+        },
+        { "Nerub'enkan", npc = 10437, look = 9793,
+            13508, -- Eye of Arachnida
+            13529, -- Husk of Nerub'enkan
+            13530, -- Fangdrip Runners
+            13531, -- Crypt Stalker Leggings
+            13532, -- Darkspinner Claws
+            13533, -- Acid-etched Pauldrons
+            16675, -- Beaststalker's Boots
+            18738, -- Carapace Spine Crossbow
+            18739, -- Chitinous Plate Legguards
+            18740, -- Thuzadin Sash
+        },
+        { "Maleki the Pallid", npc = 10438, look = 10546,
+            18735, -- Maleki's Footwraps
+            13524, -- Skull of Burning Shadows
+            13525, -- Darkbind Fingers
+            13526, -- Flamescarred Girdle
+            13527, -- Lavawalker Greaves
+            13528, -- Twilight Void Bracers
+            16691, -- Devout Sandals
+            18734, -- Pale Moon Cloak
+            18737, -- Bone Slicing Hatchet
+        },
+        { "Magistrate Barthilas", npc = 10435, look = 10433,
+            13376, -- Royal Tribunal Cloak
+            18722, -- Death Grips
+            18725, -- Peacemaker
+            18726, -- Magistrate's Cuffs
+            18727, -- Crimson Felt Hat
+            23198, -- Idol of Brutality
+        },
+        { "Ramstein the Gorger", npc = 10439, look = 12818,
+            13515, -- Ramstein's Lightning Bolts
+            13372, -- Slavedriver's Cane
+            13373, -- Band of Flesh
+            13374, -- Soulstealer Mantle
+            13375, -- Crest of Retribution
+            16737, -- Gauntlets of Valor
+            18723, -- Animated Chain Necklace
+        },
+        { "Baron Rivendare", npc = 10440, look = 10729,
+            13335, -- Deathcharger's Reins
+            13505, -- Runeblade of Baron Rivendare
+            13251, -- Head of Baron Rivendare
+            13340, -- Cape of the Black Baron
+            13344, -- Dracorian Gauntlets
+            13345, -- Seal of Rivendare
+            13346, -- Robes of the Exalted
+            13349, -- Scepter of the Unholy
+            13361, -- Skullforge Reaver
+            13368, -- Bonescraper
+            16668, -- Kilt of Elements
+            16678, -- Beaststalker's Pants
+            16687, -- Magister's Leggings
+            16694, -- Devout Skirt
+            16699, -- Dreadmist Leggings
+            16709, -- Shadowcraft Pants
+            16719, -- Wildheart Kilt
+            16728, -- Lightforge Legplates
+            16732, -- Legplates of Valor
+            22408, -- Ritssyn's Wand of Bad Mojo
+            22409, -- Tunic of the Crescent Moon
+            22410, -- Gauntlets of Deftness
+            22411, -- Helm of the Executioner
+            22412, -- Thuzadin Mantle
+        },
+    },
+}
+
+-- Lookups by boss name and NPC ID, built on first use (not while the addon loads).
+local BY_BOSS, BY_NPC
+local function Index()
+    if not BY_BOSS then
+        BY_BOSS, BY_NPC = {}, {}
+        for _, bosses in pairs(LOOT) do
+            for _, boss in ipairs(bosses) do
+                BY_BOSS[Simple(boss[1]) or boss[1]] = boss
+                BY_NPC[boss.npc] = boss
+            end
+        end
+    end
+    return BY_BOSS, BY_NPC
+end
+
+-- The dungeons in level order with their English names, for a list of every dungeon the table knows.
+local DUNGEONS = {
+    { "ragefire chasm", "Ragefire Chasm" }, { "wailing caverns", "Wailing Caverns" }, { "deadmines", "The Deadmines" },
+    { "shadowfang keep", "Shadowfang Keep" }, { "stockade", "The Stockade" }, { "blackfathom deeps", "Blackfathom Deeps" },
+    { "gnomeregan", "Gnomeregan" }, { "razorfen kraul", "Razorfen Kraul" }, { "scarlet monastery", "Scarlet Monastery" },
+    { "razorfen downs", "Razorfen Downs" }, { "uldaman", "Uldaman" }, { "zulfarrak", "Zul'Farrak" },
+    { "maraudon", "Maraudon" }, { "sunken temple", "Sunken Temple" }, { "blackrock depths", "Blackrock Depths" },
+    { "blackrock spire", "Blackrock Spire" }, { "dire maul", "Dire Maul" }, { "scholomance", "Scholomance" },
+    { "stratholme", "Stratholme" },
+}
+
+-- The table's key of a dungeon name (a wing such as "Scarlet Monastery: Library" gives the whole dungeon), or nil.
+local function KeyOf(instanceName)
+    local name = Simple(instanceName)
+    name = name and name:gsub("^the ", "")
+    if not name then
+        return nil
+    end
+    if LOOT[name] then
+        return name
+    end
+    for dungeon in pairs(LOOT) do
+        if name:find(dungeon, 1, true) == 1 then
+            return dungeon
+        end
+    end
+    return nil
+end
+
+-- The table's key of a saved run's dungeon: by its name, or (other client languages) by the fight ID of a kill.
+local function KeyOfRun(run)
+    local key = KeyOf(run.name)
+    for _, k in ipairs(not key and run.kills or {}) do
+        key = KeyOf(ns.DungeonBook.InstanceOf(k.id))
+        if key then
+            break
+        end
+    end
+    return key
+end
+
+-- The bosses of a dungeon, { { boss name, npc = NPC ID, itemID, ... }, ... }, or nil.
+local function Dungeon(instanceName)
+    local key = KeyOf(instanceName)
+    return key and LOOT[key]
+end
+
+-- { { key = , name = English name }, ... } of every dungeon the table knows, in level order.
+local function List()
+    local list = {}
+    for _, d in ipairs(DUNGEONS) do
+        if LOOT[d[1]] and #LOOT[d[1]] > 0 then
+            list[#list + 1] = { key = d[1], name = d[2] }
+        end
+    end
+    return list
+end
+
+-- The NPC IDs of the bosses whose look the table does not have (their faces are learned in the game).
+local function MissingLooks()
+    local list = {}
+    for _, bosses in pairs(LOOT) do
+        for _, boss in ipairs(bosses) do
+            if not boss.look then
+                list[#list + 1] = boss.npc
+            end
+        end
+    end
+    return list
+end
+
+-- The item IDs a boss can drop, found by its name or NPC ID; nil for a boss the table does not know.
+local function Boss(name, npcID)
+    local byBoss, byNpc = Index()
+    local boss = (npcID and byNpc[npcID]) or byBoss[Simple(name) or ""]
+    if not boss then
+        return nil
+    end
+    local items = {}
+    for i = 2, #boss do
+        items[#items + 1] = boss[i]
+    end
+    return items
+end
+
+local function CanDrop(bossName, itemID)
+    local boss = Index()[Simple(bossName) or ""]
+    if not boss or type(itemID) ~= "number" then
+        return false
+    end
+    for i = 2, #boss do
+        if boss[i] == itemID then
+            return true
+        end
+    end
+    return false
+end
+
+-- ===== shared with the other files =====
+ns.LootTable = { Dungeon = Dungeon, KeyOf = KeyOf, KeyOfRun = KeyOfRun, List = List, MissingLooks = MissingLooks, Boss = Boss, CanDrop = CanDrop }

@@ -194,6 +194,9 @@ local function RegisterPanel()
 
     -- ===== Dungeon summary =====
     Header(L("hdr_summary"))
+    AddBool("minimapButton", L("minimap_opt"), L("minimap_opt_tip"), function()
+        SummaryCall(ns.MinimapButton.Apply)
+    end)
 
     AddChoice("summary", L("summary"), L("summary_tip"), {
         { "everyone", L("summary_everyone"), L("summary_everyone_tip") },

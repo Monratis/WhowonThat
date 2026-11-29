@@ -1,7 +1,7 @@
 -- Who Won That: dungeon loot summary: end-of-dungeon detection and the Summary table other files use.
 local _, ns = ...
 
-local DungeonBook = ns.DungeonBook
+local DungeonBook, RunLog = ns.DungeonBook, ns.RunLog
 local AddRosterName, HAS_HISTORY, InstanceRunInfo, NewRun = ns.AddRosterName, ns.HAS_HISTORY, ns.InstanceRunInfo, ns.NewRun
 local PlainNumber, RecordWin, RefreshSummaryWindow, ShowSummarySoon = ns.PlainNumber, ns.RecordWin, ns.RefreshSummaryWindow, ns.ShowSummarySoon
 local ShowSummaryWhenSafe, SnapshotRoster, SummaryCommand, UsableName = ns.ShowSummaryWhenSafe, ns.SnapshotRoster, ns.SummaryCommand, ns.UsableName
@@ -55,6 +55,34 @@ local function IsFinalEncounter(encounterID)
             finalEncounterOf[journalID] = last
         end
         return last ~= nil and last == encounterID
+    end)
+    return ok and result == true
+end
+
+-- Dungeons neither the book nor the journal's last entry can settle: over once every boss the journal lists for
+-- the instance is down (by fight ID or name). Needs them all, so an optional boss never ends a run too early.
+local function AllJournalBossesDown(run)
+    if not (EJ_GetInstanceForMap and EJ_GetEncounterInfoByIndex and C_Map and C_Map.GetBestMapForUnit) then
+        return false
+    end
+    local ok, result = pcall(function()
+        local journalID = EJ_GetInstanceForMap(C_Map.GetBestMapForUnit("player"))
+        if not PlainNumber(journalID) or journalID == 0 then
+            return false
+        end
+        local count = 0
+        for i = 1, 40 do
+            local name, _, _, _, _, _, dungeonEncounterID = EJ_GetEncounterInfoByIndex(i, journalID)
+            if not name then
+                break
+            end
+            count = count + 1
+            local id = PlainNumber(dungeonEncounterID) and dungeonEncounterID or nil
+            if not RunLog.HasKill(run, id, UsableName(name) and name or nil) then
+                return false
+            end
+        end
+        return count > 0
     end)
     return ok and result == true
 end
@@ -132,13 +160,38 @@ local function SummaryOnEncounterEnd(encounterID, success, name)
     if id then
         run.lastEncounterID = id
     end
+    RunLog.NoteKill(run, id, name)
+    RunLog.EnsureIcon(run)
     local ended = DungeonBook.EndedBy(run, id, name)
-    if ended == nil and id then
-        ended = IsFinalEncounter(id)
+    if ended == nil then
+        ended = (id and IsFinalEncounter(id)) or AllJournalBossesDown(run)
     end
     if ended then
         SummaryEnd(run, id)
     end
+end
+
+-- Loot of a boss showed up in the loot history: that boss is dead. Some fights never send their end event (or send
+-- fight ID 0), so this is the dependable sign that the last boss went down. Trash loot ("Miscellaneous") has no
+-- boss name and is skipped.
+local function SummaryOnLootEncounter(encounterID)
+    local run = ns.summaryRun
+    if not run or run.left or run.ended or not PlainNumber(encounterID) then
+        return
+    end
+    run.lootEncounters = run.lootEncounters or {}
+    if run.lootEncounters[encounterID] then
+        return
+    end
+    run.lootEncounters[encounterID] = true
+    local name = ns.EncounterName(encounterID)
+    if not UsableName(name) or RunLog.HasKill(run, nil, name) then
+        return -- trash, or a kill the fight events already counted
+    end
+    run.lastEncounterID = encounterID -- the loot history's ID: what the wait for open rolls looks up
+    local lastKillAt = run.lastKillAt
+    SummaryOnEncounterEnd(nil, 1, name)
+    run.lastKillAt = lastKillAt -- not a fight event: a death message right after it must still count
 end
 
 -- A boss died according to the combat death message (for clients where the fight events never come). Counts the
@@ -178,7 +231,9 @@ end
 -- Entering / leaving an instance (PLAYER_ENTERING_WORLD, ZONE_CHANGED_NEW_AREA).
 local function SummaryOnZone()
     local id, name, instanceType = InstanceRunInfo()
+    RunLog.TakeSavedRun(id) -- after a /reload: the run in progress goes on
     local run = ns.summaryRun
+    RunLog.EnsureIcon(run)
     if id then
         -- same instance: back from the graveyard / a repair trip, or a zone change inside it
         if run and run.id == id and not (run.ended and run.left) then
@@ -189,8 +244,7 @@ local function SummaryOnZone()
         if run and #run.drops > 0 then
             ns.summaryLast = run
         end
-        ns.summaryRun = NewRun(id, name, instanceType)
-        SnapshotRoster(ns.summaryRun)
+        SnapshotRoster(RunLog.StartRun(id, name, instanceType))
     elseif run and not run.left then
         if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
             return -- released to a graveyard outside: the run goes on
@@ -216,11 +270,13 @@ local function SummaryOnGroupLeft()
             ShowSummarySoon(run, 2)
         end
     end
+    if run then
+        RunLog.Archive(run)
+    end
     ns.summaryRun = nil
     local id, name, instanceType = InstanceRunInfo()
     if id then
-        ns.summaryRun = NewRun(id, name, instanceType)
-        SnapshotRoster(ns.summaryRun)
+        SnapshotRoster(RunLog.StartRun(id, name, instanceType))
     end
 end
 
@@ -276,6 +332,7 @@ ns.Summary = {
     Refresh = function() RefreshSummaryWindow(ns.summaryShowing) end,
     OnZone = SummaryOnZone,
     OnEncounterEnd = SummaryOnEncounterEnd,
+    OnLootEncounter = SummaryOnLootEncounter,
     OnDeathMessage = SummaryOnDeathMessage,
     OnCompleted = SummaryOnCompleted,
     OnGroupLeft = SummaryOnGroupLeft,

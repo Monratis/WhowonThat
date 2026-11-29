@@ -68,6 +68,7 @@ local function CheckDrop(encounterID, lootListKey)
     if type(info) ~= "table" then
         return
     end
+    SummaryCall(ns.Summary.OnLootEncounter, encounterID) -- a boss's loot: that boss is dead (maybe the last one)
     if not (info.winner or info.allPassed) then
         SummaryCall(ns.RollWindow.OnProgress, encounterID, lootListKey, info) -- still rolling: the live view
         return

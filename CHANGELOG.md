@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.13.0
+
+- New: the loot book (`/wwt book`), a dungeon journal for your own runs. The front page shows every dungeon as a picture card in level order, also the ones you have not played yet.
+- Search the loot book by dungeon, boss or item name, and filter the cards: played, not played, favorites, upgrades.
+- A dungeon has two tabs. Bosses: each boss with its portrait and everything it can drop - hover an item for its tooltip - plus who won it and in how many kills it dropped. My runs: your runs (when, how long, with whom) and inside a run who won what, boss by boss, with trash loot under "Other loot".
+- The loot book knows what every boss of the classic dungeons can drop (about 700 items from 150 bosses); for other dungeons it lists what you saw drop.
+- With Pawn installed, the loot book marks the items that would be a real upgrade for you (+20% or more) and counts them per boss and per dungeon.
+- New: runs are saved. A `/reload` (or a quick relog) inside a dungeon carries on with the same run: the loot summary and the roll window's board keep what was already won.
+- The book keeps the last 5 runs of each dungeon. A run where you won an epic (or better) is starred as a favorite and kept for good; click the star to add or remove any run yourself.
+- The summary's "Details" view lists the items under the boss they dropped from.
+- New: a minimap button. Left-click opens the loot book, right-click the settings; drag it around the minimap, or turn it off in the settings. The entry in the minimap's addon menu opens the loot book too.
+- Fixed: the end of a dungeon is recognized much more reliably. Loot from the last boss now counts as its kill (some fights never report their end), and a dungeon the addon does not know ends once every boss the dungeon journal lists is down - no more waiting until you leave the group.
+- The end-of-dungeon pop-up shows the dungeon's own icon, and clicking it opens that run's page in the loot book (loot boss by boss).
+- The run history is stored compactly and read only when the loot book opens, so it stays small and fast even after years of runs; a damaged entry is skipped instead of causing an error.
+
 ## 4.12.2
 
 - Changed: the board no longer shows each player's average and best roll under the name; the rows are cleaner (the Lucky / Unlucky badges stay).

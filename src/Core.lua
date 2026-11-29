@@ -27,6 +27,8 @@ local DEFAULTS = {
     rollButtons = true, -- Need / Greed / Pass at the roll window instead of the game's roll frames
     wonToast = true,    -- the addon's own toast when you win a roll, instead of the game's alert
     showUpgrades = true, -- with Pawn: its upgrade arrow and gain on the roll buttons and in the roll window
+    minimapButton = true, -- the button at the minimap (opens the loot book)
+    minimapAngle = 215, -- where around the minimap the button sits, in degrees
 }
 
 local TYPE_LABEL = { need = "Need", greed = "Greed", de = "Disenchant", pass = "Pass" }

@@ -45,6 +45,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if ns.db.rollWinPos ~= nil and type(ns.db.rollWinPos) ~= "table" then
             ns.db.rollWinPos = nil
         end
+        SummaryCall(ns.RunLog.Init) -- the saved run in progress and the run history
         ApplyDetail()
         -- no switches in the panel for these: always the intended behavior
         ns.db.byBoss, ns.db.flagUnusable = true, true
@@ -54,15 +55,16 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
     elseif event == "PLAYER_LOGIN" then
         f:UnregisterEvent("PLAYER_LOGIN")
         if AddonCompartmentFrame and AddonCompartmentFrame.RegisterAddon then
-            -- entry in the minimap addon menu: like /wwt, the roll window in a dungeon or raid, else the settings
+            -- entry in the minimap addon menu: the loot book, like the minimap button
             AddonCompartmentFrame:RegisterAddon({
                 text = "Who Won That",
                 icon = "Interface/AddOns/WhoWonThat/icon.tga",
                 notCheckable = true,
-                func = function() HandleSlash("") end,
+                func = function() SummaryCall(ns.LootBook.Toggle) end,
             })
         end
         ns.RegisterMovers() -- after every addon has loaded, so the UI addons' mover screens exist
+        SummaryCall(ns.MinimapButton.Apply)
         if ns.commReady then
             ns.StartVersionCheck() -- tells the guild which version we run, so an outdated copy can notice
         end
@@ -108,7 +110,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         -- skipped (RegisterEvent raises an error for an unknown event).
         for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ENCOUNTER_END",
             "BOSS_KILL", "CHAT_MSG_COMBAT_HOSTILE_DEATH", "LFG_COMPLETION_REWARD", "CHALLENGE_MODE_COMPLETED", "SCENARIO_COMPLETED",
-            "START_LOOT_ROLL", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+            "START_LOOT_ROLL", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "PLAYER_LOGOUT" }) do
             pcall(f.RegisterEvent, f, ev)
         end
         SummaryCall(ns.Summary.OnZone)
@@ -147,6 +149,8 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         else
             SummaryCall(ns.Summary.OnRosterUpdate)
         end
+    elseif event == "PLAYER_LOGOUT" then
+        SummaryCall(ns.RunLog.Stamp) -- also on /reload: the saved run can pick up where it was
     elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
         SummaryCall(ns.SnapPixelLines) -- the flat edges stay one screen pixel thick at the new scale
     elseif event == "LOOT_HISTORY_UPDATE_DROP" then

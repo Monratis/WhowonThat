@@ -63,6 +63,7 @@ local known = {}        -- [dropKey] = drop table, or false for an item that is 
 local knownCount = 0
 local queue = {}        -- drops waiting to be shown, in the order the game asked for the rolls
 local current           -- the drop on screen in roll mode
+-- Both live in the run (ns.summaryRun.board / .luck), which is saved, so a /reload keeps the board.
 local results = {}      -- finished wins for the board: { item, full, short, class, isSelf, kind, tag, roll }
 local luck = {}         -- [short name] = { n = rolls, sum = total } over the run (for the Lucky / Unlucky badges)
 local resultsRun        -- ns.summaryRun the results belong to
@@ -104,8 +105,9 @@ local function CheckRun()
     local run = ns.summaryRun
     if run and run ~= resultsRun then
         resultsRun = run
-        wipe(results)
-        wipe(luck)
+        run.board = type(run.board) == "table" and run.board or {}
+        run.luck = type(run.luck) == "table" and run.luck or {}
+        results, luck = run.board, run.luck
         userClosed = nil
     end
 end

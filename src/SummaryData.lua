@@ -116,6 +116,9 @@ local function RefreshSummaryWindow(run)
     if ns.summaryFrame and ns.summaryFrame:IsShown() and ns.summaryShowing == run and ns.RenderSummary then
         ns.RenderSummary()
     end
+    if ns.LootBook then
+        ns.LootBook.Refresh() -- an open loot book shows the new item too
+    end
 end
 
 -- A finished drop with a winner: remembered for the run's summary. encounterID / lootListKey (loot history
@@ -157,7 +160,8 @@ local function RecordWin(info, encounterID, lootListKey)
     end
     local st = PlainNumber(winner.state) and STATE_INFO[winner.state] or nil
     run.drops[#run.drops + 1] = { item = item, player = p, kind = st and st.kind, tag = st and st.tag,
-        roll = PlainNumber(winner.roll) and winner.roll or nil }
+        roll = PlainNumber(winner.roll) and winner.roll or nil, boss = ns.RunLog.DropBoss(run, encounterID),
+        at = time and time() or nil }
     if dropKey then
         run.seen[dropKey] = true
     end
