@@ -227,4 +227,8 @@ ns.locales.ptBR = {
     auto_rolled = "%s automática: %s (%s).",
     auto_why_unusable = "sua classe não o usaria",
     auto_why_cheap = "vale menos de %s",
+    auto_junk = "Ganância automática em tralhas (materiais, gemas, nível de item bem menor)",
+    auto_junk_tip = "Desligado por padrão. Ganância sozinha em materiais, gemas, reagentes e consumíveis (muitas vezes sem valor conhecido) e em equipamentos com nível de item pelo menos 15 abaixo do que você usa em cada espaço onde ele cabe (um espaço vazio nunca conta como menor). Nunca Necessidade. Funciona com os botões da janela de rolagens: uma contagem regressiva no botão Ganância dá 10 segundos para você escolher. Itens da sua lista de desejos, melhorias do Pawn e itens vinculados ao coletar ficam sempre com você, assim como receitas, montarias e mascotes.",
+    auto_why_material = "material ou gema",
+    auto_why_lower = "nível de item %d, você usa %d",
 }

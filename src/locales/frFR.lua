@@ -227,4 +227,8 @@ ns.locales.frFR = {
     auto_rolled = "%s auto : %s (%s).",
     auto_why_unusable = "votre classe ne l'utilise pas",
     auto_why_cheap = "vaut moins de %s",
+    auto_junk = "Cupidité auto sur le bric-à-brac (matériaux, gemmes, niveau d'objet bien inférieur)",
+    auto_junk_tip = "Désactivé par défaut. Cupidité automatique sur les matériaux, gemmes, composants et consommables (souvent sans valeur connue) et sur l'équipement d'un niveau d'objet inférieur d'au moins 15 à celui que vous portez dans chaque emplacement possible (un emplacement vide ne compte jamais comme inférieur). Jamais Besoin. Fonctionne avec les boutons de la fenêtre de jets : un compte à rebours sur le bouton Cupidité vous laisse 10 secondes pour choisir vous-même. Les objets de votre liste de souhaits, les améliorations Pawn et les objets liés quand ramassés vous sont toujours laissés, tout comme les recettes, montures et mascottes.",
+    auto_why_material = "matériau ou gemme",
+    auto_why_lower = "niveau d'objet %d, vous portez %d",
 }

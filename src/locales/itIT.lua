@@ -227,4 +227,8 @@ ns.locales.itIT = {
     auto_rolled = "%s automatico: %s (%s).",
     auto_why_unusable = "la tua classe non lo userebbe",
     auto_why_cheap = "vale meno di %s",
+    auto_junk = "Avidità automatica sulla robaccia (materiali, gemme, livello oggetto molto inferiore)",
+    auto_junk_tip = "Disattivato di base. Avidità da sola su materiali, gemme, reagenti e consumabili (spesso senza valore noto) e sull'equipaggiamento con un livello oggetto inferiore di almeno 15 a quello che indossi in ogni slot adatto (uno slot vuoto non conta mai come inferiore). Mai Necessità. Funziona con i pulsanti della finestra dei tiri: un conto alla rovescia sul pulsante Avidità ti dà 10 secondi per scegliere tu. Gli oggetti nella tua lista dei desideri, i miglioramenti di Pawn e gli oggetti vincolati alla raccolta restano sempre a te, come ricette, cavalcature e mascotte.",
+    auto_why_material = "materiale o gemma",
+    auto_why_lower = "livello oggetto %d, indossi %d",
 }

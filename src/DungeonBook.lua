@@ -175,7 +175,9 @@ local function MessagePattern(format)
     if type(format) ~= "string" then
         return nil
     end
-    local escaped = format:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%%d%$s", "%%s")
+    -- positional "%1$s" (some locales) becomes "%s" first: escaping "$" before would hide it from this match
+    local plain = format:gsub("%%%d%$s", "%%s")
+    local escaped = plain:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
     return "^" .. escaped:gsub("%%s", "(.+)") .. "$"
 end
 

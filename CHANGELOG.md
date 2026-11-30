@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.16.5
+
+- New auto roll option: Greed on junk - materials, gems, reagents and consumables (also the ones with no known value), and gear at least 15 item levels below what you wear in every slot it fits (Settings > Who Won That > Roll buttons). Off by default, never Need; wishlist items, Pawn upgrades, bind on pickup items, recipes, mounts and pets are always left to you.
+- The end of a dungeon is now also found in game languages whose death messages use numbered fields.
+- Slightly less work per chat line and per frame while a roll is running.
+
 ## 4.16.4
 
 - New option: show Need and Greed as a colored N and G instead of the dice and the coin - on the roll buttons, in the roll window and in the loot summary (Settings > Who Won That > Roll buttons).
