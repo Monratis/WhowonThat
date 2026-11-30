@@ -200,6 +200,7 @@ local function BuildPage()
             row.Refresh()
         end
     end)
+    page:Hide()
     return page
 end
 

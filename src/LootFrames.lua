@@ -131,14 +131,16 @@ local function TimeLeft(id)
     return ok and PlainNumber(ms) and ms / 1000 or nil
 end
 
-local Layout, Remove, Chosen
+local Layout, Remove, Chosen, DemoAutoTick
 
 local function SlotEnter(self)
-    if not GameTooltip or not self.rollID then
+    if not GameTooltip or not (self.rollID or self.link) then
         return
     end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    if not (GameTooltip.SetLootRollItem and pcall(GameTooltip.SetLootRollItem, GameTooltip, self.rollID)) and self.link then
+    local shown = self.rollID and GameTooltip.SetLootRollItem
+        and pcall(GameTooltip.SetLootRollItem, GameTooltip, self.rollID)
+    if not shown and self.link then
         pcall(GameTooltip.SetHyperlink, GameTooltip, self.link)
     end
     GameTooltip:Show()
@@ -192,6 +194,14 @@ end
 
 local function ButtonClick(self)
     local e = self.entry
+    if e and e.demo and self.usable then
+        e.demoAuto = nil -- your own pick stops the demo's auto roll, as it does a real one
+        for _, b in ipairs(e.row.buttons) do
+            SetCount(b, nil)
+        end
+        Chosen(e, self.def.type)
+        return
+    end
     if not e or not self.usable or not RollOnLoot then
         return
     end
@@ -309,7 +319,7 @@ local function Fill(e)
     local row, info = e.row, e.info or RollInfo(e.id) or {}
     local look = RollFX.Look(e.link)
     e.bop = info[5] == true
-    row.slot.rollID, row.slot.link = e.id, e.link
+    row.slot.rollID, row.slot.link = not e.demo and e.id or nil, e.link -- a demo row's tooltip comes from its link
     TrySetFile(row.slot.icon, info[1] or ns.ItemTexture(e.link))
     StyleItemBorder(row.slot, e.link)
     local count = PlainNumber(info[3]) and info[3] > 1 and (" x" .. info[3]) or ""
@@ -565,11 +575,15 @@ local function PromptTick()
     local ar, ag, ab = Theme.Accent() -- once per frame, not per roll
     for i = #entries, 1, -1 do
         local e = entries[i]
-        local left = TimeLeft(e.id)
+        local left = e.demo and (e.endsAt - now) or TimeLeft(e.id)
         if (e.chosenAt and now - e.chosenAt >= CHOSEN_HOLD) or (left and left <= 0) then
             Remove(e.id)
         elseif left then
-            AutoTick(e, now)
+            if e.demo then
+                DemoAutoTick(e, now)
+            else
+                AutoTick(e, now)
+            end
             local frac = math.max(0, math.min(1, left / e.duration))
             local w = e.row.barBg:GetWidth() or 0
             e.row.bar:SetWidth(math.max(1, w * frac))
@@ -689,6 +703,58 @@ local function EntryOf(id)
         end
     end
     return nil
+end
+
+-- ===== the /wwt test demo =====
+-- Made-up rolls (negative ids, never a real roll's): the game knows nothing of them, so their time, item info and
+-- picks are the entry's own and nothing is ever sent to the game.
+local DEMO_TIME = 14
+local DEMO_ROWS = {
+    { id = -1, link = "|cff0070dd|Hitem:10399::::::::::::::|h[Blackened Defias Armor]|h|r", upgrade = true },
+    -- an auto roll rule greeds this one: its countdown runs on the Greed button, then the row says what was picked
+    { id = -2, link = "|cffffffff|Hitem:2589::::::::::::::|h[Linen Cloth]|h|r", autoType = 2, autoIn = 5 },
+}
+
+-- Shows the demo rows where the real ones would appear. False when our buttons are not used on this client.
+local function Demo()
+    if not (ButtonsOn() and EnsurePrompt()) then
+        return false
+    end
+    local now = GetTime()
+    for _, d in ipairs(DEMO_ROWS) do
+        Remove(d.id) -- a second /wwt test starts the demo afresh
+        local e = { id = d.id, link = d.link, demo = true, duration = DEMO_TIME, endsAt = now + DEMO_TIME, addedAt = now,
+            upgrade = d.upgrade and ns.UpgradeSample() or nil,
+            info = { nil, nil, 1, nil, false, true, true, false } } -- may Need / Greed, no Disenchant
+        if d.autoType then
+            e.demoAuto = { type = d.autoType, at = now + d.autoIn }
+        end
+        e.row = TakeRow()
+        entries[#entries + 1] = e
+        Fill(e)
+    end
+    Layout()
+    return true
+end
+
+-- the demo's auto roll: the countdown, then the pick (only shown, nothing is rolled)
+function DemoAutoTick(e, now)
+    local auto = e.demoAuto
+    if not auto or e.chosenAt then
+        return
+    end
+    local b = ButtonOf(e, auto.type)
+    local left = auto.at - now
+    if left <= 0 then
+        e.demoAuto = nil
+        if b then
+            SetCount(b, nil)
+        end
+        Chosen(e, auto.type, true)
+    elseif b and math.ceil(left) ~= auto.shown then
+        auto.shown = math.ceil(left)
+        SetCount(b, auto.shown)
+    end
 end
 
 -- ===== the loot toast =====
@@ -992,10 +1058,22 @@ local function Apply()
     end
 end
 
+local function RefreshEntry(e)
+    if not e.demo and not e.chosenAt then
+        Fill(e)
+        if e.auto and e.auto.shown then
+            local b = ButtonOf(e, e.auto.type)
+            if b then
+                SetCount(b, e.auto.shown)
+            end
+        end
+    end
+end
+
 local events = CreateFrame and CreateFrame("Frame")
 if events then
     for _, ev in ipairs({ "PLAYER_LOGIN", "START_LOOT_ROLL", "CANCEL_LOOT_ROLL", "CANCEL_ALL_LOOT_ROLLS",
-        "LOOT_ITEM_ROLL_WON" }) do
+        "LOOT_ITEM_ROLL_WON", "GET_ITEM_INFO_RECEIVED", "PLAYER_EQUIPMENT_CHANGED" }) do
         pcall(events.RegisterEvent, events, ev) -- events this client does not know are skipped
     end
     events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
@@ -1039,12 +1117,26 @@ if events then
             wipe(durations)
         elseif event == "LOOT_ITEM_ROLL_WON" then
             OnRollWon(a1, a3, a4) -- itemLink, quantity, rollType, roll
+        elseif event == "GET_ITEM_INFO_RECEIVED" then
+            if PlainNumber(a1) and #entries > 0 then
+                for _, e in ipairs(entries) do
+                    if tonumber(ns.ItemIDOf(e.link)) == a1 then
+                        RefreshEntry(e)
+                    end
+                end
+            end
+        elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+            if #entries > 0 then
+                for _, e in ipairs(entries) do
+                    RefreshEntry(e)
+                end
+            end
         end
     end)
 end
 
 -- ===== shared with the other files =====
-ns.LootFrames = { Toast = Toast, Apply = Apply, GameSounded = GameSounded, SampleRow = SampleRow }
+ns.LootFrames = { Toast = Toast, Apply = Apply, GameSounded = GameSounded, SampleRow = SampleRow, Demo = Demo }
 ns.EnsureRollButtons, ns.RollButtonsPreview, ns.PlaceRollButtons = EnsurePrompt, Preview, function()
     if prompt then
         Place()

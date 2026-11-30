@@ -102,8 +102,12 @@ end
 local function Highlight(b, alpha)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
-    hl:SetColorTexture(Accent())
-    hl:SetAlpha(alpha)
+    local function Paint()
+        hl:SetColorTexture(Accent())
+        hl:SetAlpha(alpha)
+    end
+    Paint()
+    ns.Theme.OnRestyle(Paint)
 end
 
 local function SetTab(tab, active)
@@ -1092,6 +1096,7 @@ local function ItemRow(d, y, i)
     row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
     row:SetWidth(INNER_WIDTH)
     row.link = d.item
+    row.wishable = nil -- pooled with TableRow: runs are read-only history, not wishlist tables
     row.icon:SetTexture(ItemTexture(d.item))
     StyleItemBorder(row, d.item)
     row.item:SetText(d.item)
@@ -1611,16 +1616,18 @@ local function CreateBook()
         if event == "PLAYER_EQUIPMENT_CHANGED" then
             wipe(pawnTried) -- Pawn forgot its answers: ask again
             RedrawSoon()
-        elseif asked[itemID] then
+        elseif type(itemID) == "number" and not (issecretvalue and issecretvalue(itemID)) and asked[itemID] then
             asked[itemID] = false
             if view.level == "home" and not (view.search and view.search ~= "") then
                 -- the front page shows no item, only upgrade counts: hundreds of items arrive after the first
                 -- open, and redrawing every card for each burst stuttered; Pawn is asked about the item instead
                 -- and redraws the book only when it is an upgrade
-                local link = ItemLink(itemID)
-                if link then
-                    pawnTried[link] = nil
-                    AskPawnLater(link)
+                if PawnOn() then
+                    local link = ItemLink(itemID)
+                    if link then
+                        pawnTried[link] = nil
+                        AskPawnLater(link)
+                    end
                 end
             else
                 wipe(pawnTried) -- an item Pawn could not answer without its data may now be answered

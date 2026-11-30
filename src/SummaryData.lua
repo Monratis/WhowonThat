@@ -39,14 +39,13 @@ local function AddRosterName(run, full, class)
     if not UsableName(full) or #full > 64 then
         return nil
     end
-    local key = ShortName(full)
+    local short = ShortName(full)
+    local key = short:match("^(%S+)") or short
     local p = run.roster[key]
     if not p then
-        -- The loot history adds a surname or realm after a space ("Monra Greytusk") that UnitName leaves out: the
-        -- same first word is the same player, whichever of the two names came first.
-        local first = key:match("^(%S+)")
+        -- Older saved runs may still hold a surname ("First Last") in their roster key: match by first word.
         for k, e in pairs(run.roster) do
-            if k:match("^(%S+)") == first then
+            if (k:match("^(%S+)") or k) == key then
                 p = e
                 break
             end

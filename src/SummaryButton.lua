@@ -180,6 +180,7 @@ local function BuildSummaryButton()
 
     b:SetScript("OnDragStart", function(self)
         if not self.moverOwned then
+            self:SetMovable(true) -- LibEditMode sets movable=false when unselected
             self:StartMoving()
         end
     end)
@@ -318,13 +319,14 @@ local function SetButtonInfo(b, run, count)
         hint = ns.Count("items", count) .. SUMMARY_DOT .. ns.Count("players", run.rosterCount)
     end
     b.hint:SetText(hint)
-    -- below: the item you won, else the loot bag; on top: the loot book's picture of the dungeon (its files are
-    -- checked to exist), else the dungeon's own icon, else nothing
+    -- below: the item you won, else the loot bag; on top: the dungeon's small group finder icon (its files are
+    -- checked to exist), else the dungeon's own icon, else nothing. Not the loot book's big picture: cut down to
+    -- this tile it was a dark blur that hid the icon below.
     if not (icon and TrySetFile(b.iconUnder, icon)) then
         TrySetFile(b.iconUnder, BAG_ICON)
     end
     b.iconUnder:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    if ns.BookArt.SetDungeonArt(b.icon, run.name, ns.LootTable.KeyOfRun(run), 1) then
+    if ns.BookArt.SetDungeonIcon(b.icon, run.name, run.artKey or ns.LootTable.KeyOfRun(run)) then
         return
     end
     if dungeon and ns.BookArt.Exists(dungeon.file) and TrySetFile(b.icon, dungeon.file) then

@@ -7,7 +7,10 @@ local Parse, ProcessDrop, ROLL_STATE, STALE_SECONDS = ns.Parse, ns.ProcessDrop, 
 local SummaryCall, items, pendingDrops, printedDrops = ns.SummaryCall, ns.items, ns.pendingDrops, ns.printedDrops
 
 -- Items that drop so often they would only spam the chat (matched by item ID, or by name as a fallback).
-local IGNORED_ITEM_IDS = { [11754] = true, [7909] = true } -- Black Diamond, Aquamarine
+local IGNORED_ITEM_IDS = {
+    [774] = true, [818] = true, [1206] = true, [1210] = true, [1529] = true,
+    [1705] = true, [3864] = true, [7909] = true, [7910] = true, [11754] = true,
+}
 local IGNORED_ITEM_NAMES = {
     ["Black Diamond"] = true, ["Aquamarine"] = true, ["Star Ruby"] = true, ["Citrine"] = true,
     ["Jade"] = true, ["Lesser Moonstone"] = true, ["Moss Agate"] = true, ["Shadowgem"] = true,

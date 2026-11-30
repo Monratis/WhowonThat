@@ -142,6 +142,16 @@ local function NewFrameClass(client)
         return g
     end
     function Frame:SetAllPoints() end
+
+    -- texture files: a texture remembers its file; only file IDs and the files the scenario lists
+    -- (opts.textures, any case) count as present in the game files
+    function Frame:SetTexture(file) self._file = file return true end
+    function Frame:GetTexture() return self._file end
+    function Frame:GetTextureFileID()
+        local f = self._file
+        if type(f) == "number" then return f end
+        return type(f) == "string" and client.textures[f:lower()] and 1 or nil
+    end
     function Frame:SetScrollChild(c) self._scrollChild = c end
     function Frame:SetVerticalScroll(v) self._vscroll = v end
     function Frame:GetVerticalScroll() return self._vscroll or 0 end
@@ -172,8 +182,9 @@ function Wow.new(opts)
         name = opts.name or "Player", realm = opts.realm or "Testrealm", class = opts.class or "MAGE",
         now = 0, timers = {}, frames = {}, missing = {}, errors = {}, comm = {}, sent = {}, guildNotice = {},
         filters = {}, group = nil, instance = nil, addonMessages = {}, db = nil, peers = {}, seq = 0,
-        knownEvents = {},
+        knownEvents = {}, textures = {},
     }
+    for _, f in ipairs(opts.textures or {}) do client.textures[f:lower()] = true end
     for ev in ([[ADDON_LOADED PLAYER_LOGIN PLAYER_ENTERING_WORLD ZONE_CHANGED_NEW_AREA ENCOUNTER_END BOSS_KILL CHAT_MSG_COMBAT_HOSTILE_DEATH
         LFG_COMPLETION_REWARD CHALLENGE_MODE_COMPLETED SCENARIO_COMPLETED GROUP_ROSTER_UPDATE
         LOOT_HISTORY_UPDATE_DROP CHAT_MSG_LOOT CHAT_MSG_ADDON START_LOOT_ROLL GET_ITEM_INFO_RECEIVED

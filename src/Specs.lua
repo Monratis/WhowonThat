@@ -148,7 +148,8 @@ local function OnAddonMessage(prefix, text, channel, sender)
     if not spec then
         return
     end
-    local name = ShortName(sender)
+    local short = ShortName(sender)
+    local name = short:match("^(%S+)") or short
     if ns.specs[name] == nil then
         SendSpecSoon() -- someone new: they have not heard ours yet
     end
@@ -157,7 +158,11 @@ end
 
 -- Spec number 1-3 of a member (short name), or nil when unknown.
 local function SpecOf(name)
-    return type(name) == "string" and ns.specs[ShortName(name)] or nil
+    if type(name) ~= "string" then
+        return nil
+    end
+    local short = ShortName(name)
+    return ns.specs[short:match("^(%S+)") or short] or nil
 end
 
 -- True for a Need roll the class can use but the player's current spec would not, like strength gloves for a

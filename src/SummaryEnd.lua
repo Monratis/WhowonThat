@@ -206,13 +206,16 @@ local function SummaryOnDeathMessage(text)
         return
     end
     C_Timer.After(1, function()
-        if ns.summaryRun ~= run or run.left or run.ended or DungeonBook.WasKilled(run, boss) then
+        if ns.summaryRun ~= run or run.left or run.ended or DungeonBook.WasKilled(run, boss)
+            or RunLog.HasKill(run, nil, boss.name) then
             return
         end
         if run.lastKillAt and GetTime() - run.lastKillAt < 10 then
             return -- the fight's own event just counted a kill
         end
+        local lastKillAt = run.lastKillAt
         SummaryOnEncounterEnd(nil, 1, boss.name)
+        run.lastKillAt = lastKillAt -- only fight events block nearby death messages
     end)
 end
 
@@ -299,6 +302,7 @@ local function SampleRun()
     end
     local run = NewRun("sample", ns.L("sample_dungeon"), "party")
     run.endTime = run.startTime + 38 * 60 + 12
+    run.artKey = "blackrock depths" -- the dungeon its items come from: the pop-up shows its icon like after a real run
     local function Player(name, class, isSelf)
         local p = AddRosterName(run, name, class)
         if p and isSelf then p.isSelf = true end
@@ -328,15 +332,9 @@ local function SampleRun()
     return run
 end
 
--- /wwt test: like a real dungeon end, the button first, the window on click.
-local function SummarySample()
-    ns.ShowSummaryButton(SampleRun())
-end
-
 ns.Summary = {
     RecordWin = RecordWin,
     Command = SummaryCommand,
-    Sample = SummarySample,
     SampleRun = SampleRun,
     Refresh = function() RefreshSummaryWindow(ns.summaryShowing) end,
     OnZone = SummaryOnZone,

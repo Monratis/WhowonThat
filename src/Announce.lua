@@ -58,6 +58,7 @@ local MAX_CLAIM_SENDERS = 8
 local pendingDrops = {}      -- ["enc:key"] = state of our own drop still waiting (random delay or grace period)
 ns.pendingCount = 0
 local MAX_PENDING = 100
+local WipeOutbox
 
 local function AnnounceActive()
     return ns.db and ns.db.announce == "all"
@@ -115,14 +116,27 @@ local function SendComm(text, channel)
     if not ns.commReady or not channel or ChatLocked() then
         return false
     end
-    local ok = pcall(C_ChatInfo.SendAddonMessage, COMM_PREFIX, text, channel)
-    return ok
+    local ok, res = pcall(C_ChatInfo.SendAddonMessage, COMM_PREFIX, text, channel)
+    if not ok or res == false then
+        return false
+    end
+    if type(res) == "number" then
+        local success = Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success or 0
+        return res == success
+    end
+    return true
 end
 
 -- True if the sender is this character (own addon messages and chat lines come back to us).
 local function IsSelfSender(sender)
     local me = UnitName("player")
-    if type(me) ~= "string" or ShortName(sender) ~= me then
+    if type(sender) ~= "string" or type(me) ~= "string" then
+        return false
+    end
+    local short = ShortName(sender)
+    local first = short:match("^(%S+)") or short
+    local meFirst = me:match("^(%S+)") or me
+    if first ~= meFirst then
         return false
     end
     local realm = sender:match("^[^%-]+%-(.+)$")
@@ -291,6 +305,7 @@ local function OnGroupRosterUpdate()
         announcedOnce = false
         ns.lastAnnouncedBoss = nil
         WipeCoordination()
+        WipeOutbox()
     elseif inGroup and not ns.wasInGroup then
         SendVersionSoon()
     end
@@ -582,6 +597,11 @@ end
 -- Lines go out one at a time with a pause between them, from one queue shared by all drops.
 local sendQueue, sending = {}, false
 local function PumpQueue()
+    if not GroupChannel() then
+        wipe(sendQueue)
+        sending = false
+        return
+    end
     local entry = table.remove(sendQueue, 1)
     if not entry then
         sending = false
@@ -606,6 +626,16 @@ local function PumpQueue()
     else
         sending = false
     end
+end
+
+WipeOutbox = function()
+    for _, state in pairs(pendingDrops) do
+        state.done = true
+    end
+    wipe(pendingDrops)
+    ns.pendingCount = 0
+    wipe(sendQueue)
+    sending = false
 end
 
 local function Enqueue(lines, channel, send, onSent)
@@ -663,7 +693,7 @@ local function IsCheapItem(link)
     if limit <= 0 or not ns.ItemPrice then
         return false
     end
-    local best, _, auction = ns.ItemPrice(link)
+    local best, _, auction = ns.ItemPrice(link, true)
     return auction ~= nil and best ~= nil and best < limit * 100
 end
 

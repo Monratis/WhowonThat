@@ -343,6 +343,9 @@ end
 
 local function SaveSummaryPos(self)
     self:StopMovingOrSizing()
+    if self.setupSample then
+        return -- the setup guide pins its sample next to itself: dragging it must not move the real summary
+    end
     local point, _, relPoint, x, y = self:GetPoint(1)
     if ns.db and type(point) == "string" and type(x) == "number" and type(y) == "number" then
         ns.db.summaryPos = { point = point, relPoint = type(relPoint) == "string" and relPoint or point, x = x, y = y }

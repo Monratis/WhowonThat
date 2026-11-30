@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.19.2
+
+- Updated `/wwt test` to play a staged live showcase of the roll buttons, roll window and loot toast, end-of-dungeon pop-up, and summary window; the end-of-dungeon pop-up now displays each dungeon's group finder icon.
+- Fixed dragging the roll window and end-of-dungeon pop-up button after using Edit Mode, and fixed the roll window reopening during its close fade-out when "Fade after" is off.
+- Fixed false tie-breaks when two simultaneous drops share an item ID, and cleared pooled row animations before reuse.
+- Fixed WoW Forever character surnames in group roster merging, self-highlighting, and spec lookups, plus missing classic gem IDs in the ignored-items filter.
+- Fixed open roll buttons not refreshing their item price/Pawn upgrade when late item data or equipment changes arrive.
+- Fixed "Minimum value" and auto-Greed thresholds stopping when "Show item values" is turned off, cancelled queued group announcements cleanly when leaving a group, and checked addon-message send failures for guild version retries.
+- Fixed archived run durations across logouts/reloads, multiple boss death chat messages within 10 seconds when fight events are absent, Read-only Run rows in the loot book inheriting wishlist Alt-click, Setup restyle/accent updates without leaking hooks, and Setup's sample summary drag overwriting the real window position.
+
 ## 4.19.1
 
 - Smoother during loot rolls: the roll window no longer rebuilds the item header and re-reads item stats on every roll, each loot line in chat is read once instead of twice, and other addons' messages (boss mods in raids) are skipped at once.

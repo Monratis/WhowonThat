@@ -50,6 +50,4 @@ After the last boss a small button shows up with what you and the others got. Cl
 - English, German, French, Spanish, Italian, Portuguese, Russian, Korean and Chinese.
 - `/wwt` opens the settings.
 
-It only changes how rolls are shown, it never rolls for you.
-
 Source and bug reports: https://github.com/Monratis/WhowonThat (MIT)

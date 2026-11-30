@@ -545,6 +545,7 @@ local function ShowWindow()
     if not win then
         return
     end
+    win.hiding = false
     hideToken = hideToken + 1 -- cancels a fade-out that is still running
     if win.fadeOut then
         win.fadeOut:Stop()
@@ -558,18 +559,24 @@ end
 
 local function HideWindow(fade)
     if not win or not win:IsShown() then
+        if win then
+            win.hiding = false
+        end
         return
     end
     hideToken = hideToken + 1
     local token = hideToken
     if fade and win.fadeOut then
+        win.hiding = true
         Play(win.fadeOut)
         After(0.3, function()
             if token == hideToken then
+                win.hiding = false
                 win:Hide()
             end
         end)
     else
+        win.hiding = false
         win:Hide()
     end
 end
@@ -795,6 +802,7 @@ local function BuildWindow()
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(self)
         if not self.moverOwned then
+            self:SetMovable(true) -- LibEditMode sets movable=false when unselected
             self:StartMoving()
         end
     end)
@@ -861,7 +869,7 @@ local buildFailed = false
 -- Right after login the client has not loaded most items yet: once their data arrives, draw the window again so
 -- the item type, slot and level show up. Several items often arrive together, so one redraw covers them all.
 local function OnItemInfo(_, _, itemID)
-    if not itemWait.ids[itemID] then
+    if not PlainNumber(itemID) or not itemWait.ids[itemID] then
         return -- any item the client loads (bags, tooltips, other addons) fires this: only ours matter
     end
     itemWait.ids[itemID] = nil
@@ -1420,6 +1428,13 @@ function RenderRoll()
         if not row then
             row = Take(rollRows)
             row.shownSt, row.y, row.fxStart, row.dx = nil, nil, nil, 0
+            row.sweepStart, row.nextSpin, row.nextTieSpin = nil, nil, nil
+            row.sweep:Hide()
+            for _, anim in ipairs({ row.flashAnim, row.crownPop, row.choicePop, row.letterPop, row.numPop }) do
+                if anim and anim.Stop then
+                    anim:Stop()
+                end
+            end
             p.row = row
         end
         row.ty = ROLL_HEAD + (math.min(i, fit) - 1) * ROW_H
@@ -2264,7 +2279,7 @@ function Idle()
         end
     end
     -- with fading turned off the window stays where it is once a roll opened it (the X still closes it)
-    if win.placing or ShouldShowBoard() or (FadeAfter() == 0 and win:IsShown()) then
+    if win.placing or ShouldShowBoard() or (FadeAfter() == 0 and win:IsShown() and not win.hiding) then
         SetMode("board")
         RenderBoard()
         ShowWindow()
@@ -2359,7 +2374,6 @@ local function Merge(d, info, finished)
                 d.list[#d.list + 1] = p
             end
             if p then
-                Tie.Join(d, p)
                 p.guess = nil
                 if not p.class and UsableName(r.playerClass) then
                     p.class = r.playerClass
@@ -2403,6 +2417,7 @@ local function Merge(d, info, finished)
     for _, p in ipairs(d.list) do
         p.out = anyNeed and p.st ~= nil and p.st.kind == "greed" and p ~= d.winner
     end
+    Tie.Join(d)
 end
 
 -- A drop opened from START_LOOT_ROLL (before the loot history knew it) waiting for its loot history drop.
@@ -2587,16 +2602,57 @@ function Tie.Keep(id, short, n)
     e[#e + 1] = n
 end
 
-function Tie.Join(d, p)
-    local key = tostring(d.itemID) .. ":" .. p.short
-    local e = Tie.early[key]
-    if not e then
-        return
+-- True if this player already has a number that ties for the best place on `d` (so a second roll is a tie-break).
+function Tie.CanTie(d, p)
+    if p.tieRoll then
+        return false
     end
-    Tie.early[key] = nil
-    if GetTime() - e.at <= 60 then
-        for _, n in ipairs(e) do
-            Tie.FromChat(d, p, n)
+    local myRoll = p.chatRoll or p.roll
+    if not (myRoll and p.st and p.st.kind ~= "pass" and not p.out) then
+        return false
+    end
+    local same = false
+    for _, q in ipairs(d.list) do
+        if q ~= p and q.st and q.st.kind ~= "pass" and not q.out then
+            local qRoll = q.chatRoll or q.roll
+            if q.st.rank < p.st.rank or (q.st.rank == p.st.rank and qRoll and qRoll > myRoll) then
+                return false
+            end
+            if q.st.rank == p.st.rank and qRoll == myRoll then
+                same = true
+            end
+        end
+    end
+    return same
+end
+
+function Tie.Join(d)
+    local now = GetTime()
+    for _, p in ipairs(d.list) do
+        if not p.chatRoll then
+            local key = tostring(d.itemID) .. ":" .. p.short
+            local e = Tie.early[key]
+            if e and #e > 0 then
+                if now - e.at <= 60 then
+                    Tie.FromChat(d, p, table.remove(e, 1))
+                else
+                    Tie.early[key] = nil
+                    Tie.earlyCount = math.max(0, Tie.earlyCount - 1)
+                end
+            end
+        end
+    end
+    for _, p in ipairs(d.list) do
+        local key = tostring(d.itemID) .. ":" .. p.short
+        local e = Tie.early[key]
+        if e then
+            if now - e.at <= 60 and #e > 0 and Tie.CanTie(d, p) then
+                Tie.FromChat(d, p, table.remove(e, 1))
+            end
+            if #e == 0 or now - e.at > 60 then
+                Tie.early[key] = nil
+                Tie.earlyCount = math.max(0, Tie.earlyCount - 1)
+            end
         end
     end
 end
@@ -2613,14 +2669,28 @@ function Tie.OnChatLoot(msg)
     if not id then
         return
     end
+    local best, tieTarget
     for _, d in ipairs(queue) do
         local p = d.players[short]
-        if p and d.itemID == id and not d.retired then
-            if not d.celebrated and Tie.FromChat(d, p, r.roll) and current == d then
-                Present(d)
+        if p and d.itemID == id and not d.retired and not d.celebrated then
+            if not p.chatRoll then
+                best = best or d
+                if d.item == r.item then
+                    best = d
+                    break
+                end
+            elseif not tieTarget and Tie.CanTie(d, p) then
+                tieTarget = d
             end
-            return
         end
+    end
+    local target = tieTarget or best
+    if target then
+        local p = target.players[short]
+        if Tie.FromChat(target, p, r.roll) and current == target then
+            Present(target)
+        end
+        return
     end
     Tie.Keep(id, short, r.roll)
 end
