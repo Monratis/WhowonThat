@@ -45,7 +45,7 @@ local MAX_QUEUE, MAX_ROLLERS, MAX_RESULTS, MAX_KNOWN = 12, 40, 120, 300
 local MAX_HISTORY = 50      -- finished drops kept so a click on their chat line can replay them
 local CHAT_GAP_ABOVE, CHAT_GAP_BELOW = 36, -40 -- clear of the chat tabs above and the edit box below
 
-local KIND_RGB = { need = { 1, 0.62, 0.30 }, greed = { 0.44, 0.72, 1 }, pass = { 0.6, 0.6, 0.6 } }
+local KIND_RGB = { need = ns.COLORS.need, greed = ns.COLORS.greed, pass = ns.COLORS.pass }
 local KIND_TEXTURE = {
     need = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
     greed = "Interface\\Buttons\\UI-GroupLoot-Coin-Up",
@@ -54,7 +54,7 @@ local KIND_TEXTURE = {
 local CROWN = "Interface\\GroupFrame\\UI-Group-LeaderIcon"
 local SPARK = "Interface\\Cooldown\\star4"
 local DOTS = { ".", "..", "..." }
-local MUTED = "|cff9d9d9d"
+local MUTED = ns.CODES.muted
 local LUCKY_ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"   -- star
 local UNLUCKY_ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" -- skull
 
@@ -303,7 +303,7 @@ local function MakeRollRow()
     row.letter = Text(row, 15, true)
     row.letter:SetPoint("CENTER", row.choice, "CENTER", 0, 0)
     row.letterPop = MakePop(row.letter, 1.8, 0.3)
-    row.tag = Text(row, 9, true)
+    row.tag = Text(row, 10, true)
     row.tag:SetPoint("RIGHT", row.choice, "LEFT", -1, 0)
     row.box = CreateFrame("Frame", nil, row)
     row.box:SetSize(40, ROW_H)
@@ -348,8 +348,8 @@ local function MakeBoardRow()
     row.badge:SetScript("OnLeave", ns.ItemButtonLeave)
     row.none = Text(row, 12)
     row.none:SetText(MUTED .. "-|r")
-    row.more = Text(row, 10)
-    row.value = Text(row, 10)
+    row.more = Text(row, 11)
+    row.value = Text(row, 11)
     row.value:SetPoint("RIGHT", -6, 0)
     row.value:SetJustifyH("RIGHT")
     return row
@@ -622,17 +622,17 @@ local function BuildRollPane(rp)
     rp.name = Text(rp, 13)
     rp.name:SetPoint("TOPLEFT", rp.item, "TOPRIGHT", 8, -1)
     rp.name:SetJustifyH("LEFT")
-    rp.details = Text(rp, 10)
+    rp.details = Text(rp, 11)
     rp.details:SetPoint("TOPLEFT", rp.name, "BOTTOMLEFT", 0, -3)
     rp.details:SetJustifyH("LEFT")
     rp.status = Text(rp, 11)
     rp.status:SetPoint("TOPLEFT", rp.details, "BOTTOMLEFT", 0, -4)
     rp.status:SetJustifyH("LEFT")
-    rp.queue = Text(rp, 10)
+    rp.queue = Text(rp, 11)
     rp.queue:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -28, -11)
-    rp.more = Text(rp, 10) -- "+N" under the last row when a big raid has more players than fit on the screen
+    rp.more = Text(rp, 11) -- "+N" under the last row when a big raid has more players than fit on the screen
     rp.more:SetPoint("BOTTOMLEFT", rp, "BOTTOMLEFT", PAD + 2, 4)
-    rp.value = Text(rp, 10) -- the auction house value, when a price addon knows the item
+    rp.value = Text(rp, 11) -- the auction house value, when a price addon knows the item
     rp.value:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -10, -26)
     rp.value:SetJustifyH("RIGHT")
     rp.timerBg = rp:CreateTexture(nil, "ARTWORK")
@@ -725,7 +725,7 @@ local function BuildBoardPane(bp)
     bp.title = Text(bp, 13)
     bp.title:SetPoint("TOPLEFT", PAD + 2, -9)
     bp.title:SetText("Who Won That")
-    bp.sub = Text(bp, 10)
+    bp.sub = Text(bp, 11)
     bp.sub:SetPoint("LEFT", bp.title, "RIGHT", 8, -1)
     bp.sub:SetPoint("RIGHT", bp, "RIGHT", -28, 0)
     bp.sub:SetJustifyH("LEFT")
@@ -1111,7 +1111,7 @@ local function MissedBy(d)
     if diff > MISSED_BY then
         return ""
     end
-    return "  |cffff5a4a" .. L("rw_missed", diff) .. "|r"
+    return "  " .. ns.CODES.bad .. L("rw_missed", diff) .. "|r"
 end
 
 local function StatusText(d)
@@ -1129,7 +1129,7 @@ local function StatusText(d)
             return text .. missed
         end
         if d.photoFinish then
-            text = text .. "  |cffff7b5c" .. L("rw_close") .. "|r"
+            text = text .. "  " .. ns.CODES.near .. L("rw_close") .. "|r"
         end
         return text
     end
@@ -1142,7 +1142,7 @@ local function StatusText(d)
     if not d.done and chosen < #d.list then
         return MUTED .. L("rw_choosing", chosen, #d.list) .. "|r"
     end
-    return "|cffffffff" .. L("rw_rolling") .. "|r " .. MyPosition(d)
+    return ns.CODES.text .. L("rw_rolling") .. "|r " .. MyPosition(d)
 end
 
 -- A player who chose Need or Greed but whose number the game has not given yet: the reel already spins (dimmed),
@@ -1158,7 +1158,7 @@ function Rarity.SetValue(rp, look, frac)
         rp.value:SetText("")
         return
     end
-    local color = look.band >= 1 and "|cffd9b56a" or MUTED
+    local color = look.band >= 1 and ns.CODES.value or MUTED
     local room = INNER - ICON - 8 - (rp.details:GetStringWidth() or 0) - 12
     ns.FitMoney(rp.value, math.floor(look.price * frac / 100) * 100, room, function(text)
         return color .. text .. "|r"
@@ -1225,32 +1225,32 @@ local function PaintRollRow(row, p, d, leader, index)
     end
     if passed then
         row.num:SetText(p.out and "-" or "")
-        row.num:SetTextColor(0.55, 0.55, 0.55)
+        row.num:SetTextColor(ns.RGB("dim"))
     elseif p.shown and Rolls(p) then
         row.num:SetText(p.roll)
         if isWinner then
-            row.num:SetTextColor(0.3, 1, 0.35)
+            row.num:SetTextColor(ns.RGB("good"))
         elseif leader == p then
             row.num:SetTextColor(ar, ag, ab)
         else
-            row.num:SetTextColor(1, 1, 1)
+            row.num:SetTextColor(ns.RGB("text"))
         end
         if not row.fxStart then
             PaintFill(row, p, FillWidth(p.roll), isWinner)
         end
     elseif p.revealAt then
         row.num:SetText("?") -- the spin itself is drawn by the OnUpdate animation
-        row.num:SetTextColor(0.85, 0.85, 0.85)
+        row.num:SetTextColor(ns.RGB("muted"))
         row.fill:SetWidth(1)
     elseif Early.IdleSpin(p, d) then
         row.num:SetText(math.random(1, 100)) -- the OnUpdate animation keeps it turning
-        row.num:SetTextColor(0.5, 0.5, 0.5)
+        row.num:SetTextColor(ns.RGB("dim"))
     elseif st then
         row.num:SetText(d.done and "-" or "?")
-        row.num:SetTextColor(0.55, 0.55, 0.55)
+        row.num:SetTextColor(ns.RGB("dim"))
     else
         row.num:SetText(DOTS[3])
-        row.num:SetTextColor(0.55, 0.55, 0.55)
+        row.num:SetTextColor(ns.RGB("dim"))
     end
     local mr, mg, mb = ar, ag, ab
     if isWinner and d.look and d.look.tier.mark then
@@ -1847,7 +1847,7 @@ local function ChatLine(d)
             text = text .. " " .. MUTED .. "(" .. kind .. " " .. w.roll .. ")|r"
         end
     end
-    ns.Emit(DEFAULT_CHAT_FRAME, "|cff58c6faWWT|r " .. text, "SYSTEM")
+    ns.Emit(DEFAULT_CHAT_FRAME, ns.CODES.brand .. "WWT|r " .. text, "SYSTEM")
     if #history >= MAX_HISTORY then
         table.remove(history, 1)
     end

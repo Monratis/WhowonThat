@@ -7,7 +7,7 @@ local L = ns.L
 
 local CURSE = "https://www.curseforge.com/wow/addons/"
 local ROW_H, HEADER_H = 26, 24
-local GREEN, YELLOW, GREY = "|cff40ff40", "|cffffd100", "|cff808080"
+local GREEN, YELLOW, GREY = ns.CODES.good, ns.CODES.caution, ns.CODES.dim
 
 local function Global(name)
     return function()

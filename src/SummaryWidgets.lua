@@ -10,12 +10,11 @@ local SUMMARY_WIDTH, SUMMARY_DETAILS_WIDTH = 336, 480
 local SUMMARY_MAX_BODY = 384      -- tallest the list gets before it scrolls (mouse wheel)
 local SUMMARY_NAME_COL, SUMMARY_TILE, SUMMARY_TILE_GAP, SUMMARY_ROW_PAD = 96, 30, 4, 5 -- name col incl. class icon
 local SUMMARY_SIDE = 8 -- inner left / right padding of a board row
-local SUMMARY_HEADER = 26      -- height of the title band (flat fallback look)
-local SUMMARY_PAD, SUMMARY_TOP, SUMMARY_FOOT, SUMMARY_SUB_Y = 12, 56, 44, -36
+local SUMMARY_PAD, SUMMARY_TOP, SUMMARY_FOOT, SUMMARY_SUB_Y = 12, 90, 44, -70 -- under the loot book header (58)
 local DETAIL_ROW, DETAIL_HEAD = 24, 20 -- details view: row height, column header strip height
 local SUMMARY_DOT = " \194\183 "  -- " · "
-local GOLD_R, GOLD_G, GOLD_B = 0.89, 0.72, 0.29
-local MUTED_R, MUTED_G, MUTED_B = 0.62, 0.60, 0.55
+local GOLD_R, GOLD_G, GOLD_B = ns.RGB("gold")
+local MUTED_R, MUTED_G, MUTED_B = ns.RGB("muted")
 ns.summaryDetails = false -- window in "details" (list) view
 -- ----- the window -----
 -- Look: a Blizzard dialog (dialog border, dark background, title plate on the top edge), a sunken list panel,
@@ -185,7 +184,7 @@ end
 
 -- Red warning on a slot: a Need win of an item the winner's class cannot use. A soft pulsing glow behind the
 -- icon and a red frame; the glow is created on first use. Call it after StyleItemBorder, which sets the frame.
-local WARN_R, WARN_G, WARN_B = 1, 0.25, 0.2
+local WARN_R, WARN_G, WARN_B = ns.RGB("bad")
 local function MarkCantUse(w, on)
     w.cantUse = on
     if not w.warn and on then
@@ -295,7 +294,7 @@ local function ItemButtonEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     pcall(GameTooltip.SetHyperlink, GameTooltip, self.link)
     if self.cantUse then
-        GameTooltip:AddLine(ns.L("ninja_tip"), WARN_R, 0.35, 0.3, true)
+        GameTooltip:AddLine(ns.L("ninja_tip"), WARN_R, WARN_G, WARN_B, true)
     end
     local price, source = ns.ItemPrice(self.link)
     if price then
@@ -531,7 +530,7 @@ ns.Gradient, ns.ItemTexture, ns.MUTED_B, ns.MUTED_G = Gradient, ItemTexture, MUT
 ns.MUTED_R, ns.MakeDetailRow, ns.MakeName, ns.MakeStar = MUTED_R, MakeDetailRow, MakeName, MakeStar
 ns.MakeText, ns.MakeTile, ns.PlaceBand, ns.ReleaseAll = MakeText, MakeTile, PlaceBand, ReleaseAll
 ns.SUMMARY_DETAILS_WIDTH, ns.SUMMARY_DOT, ns.SUMMARY_FOOT, ns.SUMMARY_FRAME_NAME = SUMMARY_DETAILS_WIDTH, SUMMARY_DOT, SUMMARY_FOOT, SUMMARY_FRAME_NAME
-ns.SUMMARY_HEADER, ns.SUMMARY_MAX_BODY, ns.SUMMARY_NAME_COL, ns.SUMMARY_PAD = SUMMARY_HEADER, SUMMARY_MAX_BODY, SUMMARY_NAME_COL, SUMMARY_PAD
+ns.SUMMARY_MAX_BODY, ns.SUMMARY_NAME_COL, ns.SUMMARY_PAD = SUMMARY_MAX_BODY, SUMMARY_NAME_COL, SUMMARY_PAD
 ns.SUMMARY_ROW_PAD, ns.SUMMARY_SIDE, ns.SUMMARY_SUB_Y, ns.SUMMARY_TILE = SUMMARY_ROW_PAD, SUMMARY_SIDE, SUMMARY_SUB_Y, SUMMARY_TILE
 ns.SUMMARY_TILE_GAP, ns.SUMMARY_TOP, ns.SUMMARY_WIDTH, ns.SetClassColor = SUMMARY_TILE_GAP, SUMMARY_TOP, SUMMARY_WIDTH, SetClassColor
 ns.SetClassIcon, ns.StyleItemBorder, ns.TrySetFile = SetClassIcon, StyleItemBorder, TrySetFile

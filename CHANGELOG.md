@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.18.0
+
+- Choose the accent color of the addon's windows: gold, blue, green, purple, red, silver, your own color from the color picker, or "Match my UI" to take EllesmereUI's / ElvUI's accent (Settings > Who Won That, under Look; also in the setup guide). The default is now a clean gold, no longer the UI's accent.
+- The loot summary window now has the same header as the loot book: the emblem, the title in the journal font and the addon's name under it.
+- Easier to read: small text in every window is a little bigger, grey secondary text is brighter, and the text on the loot book's dungeon pictures has a shadow and a darker band behind it.
+- One shared set of colors across all windows, so the same thing (a win, ninja loot, an upgrade, Need / Greed) always has the same color.
+
 ## 4.17.0
 
 - New setup guide: the first time you use Who Won That, a small window walks you through the main choices one step at a time - language, the roll window, the roll buttons and auto rolls, group chat, the dungeon summary and other addons. Every step shows what you are setting: a sample roll plays in the roll window (with the chat line and the toast), the roll buttons appear as they will look (N / G letters, Pawn's arrow, the auto Greed countdown), you see the exact line your group would read, and a sample loot summary opens next to the guide. The Addons step lists what Who Won That found and recommends Pawn and GearQuest Forever when they are missing. It shows once (players updating from an older version are not interrupted); open it again any time with /wwt setup or the Setup guide button in the settings.

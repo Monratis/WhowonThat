@@ -73,8 +73,8 @@ local function ColorOf(c)
     return nil
 end
 
--- The UI's highlight color: EllesmereUI's accent, ElvUI's value color, else the addon's gold.
-local function Accent()
+-- The UI's own highlight color (EllesmereUI's accent, ElvUI's value color), or nil under the other looks.
+local function UIAccent()
     local kind = Kind()
     if kind == "eui" and type(euiSkin.GetAccentColor) == "function" then
         local ok, r, g, b = pcall(euiSkin.GetAccentColor)
@@ -86,6 +86,30 @@ local function Accent()
         local r, g, b = ColorOf(type(E.media) == "table" and E.media.rgbvaluecolor)
         if r then
             return r, g, b
+        end
+    end
+    return nil
+end
+
+-- The highlight color of the addon's windows, as the player chose it (the "accent" setting): a preset, their own
+-- color, or the UI's accent; the addon's gold whenever the choice cannot be met (no such UI, a broken color).
+local function Accent()
+    local choice = ns.db and ns.db.accent
+    if choice == "ui" then
+        local r, g, b = UIAccent()
+        if r then
+            return r, g, b
+        end
+    elseif choice == "custom" then
+        local r, g, b = ns.ParseHex(ns.db.accentCustom)
+        if r then
+            return r, g, b
+        end
+    else
+        for _, a in ipairs(ns.ACCENTS) do
+            if a.id == choice and a.rgb then
+                return a.rgb[1], a.rgb[2], a.rgb[3]
+            end
         end
     end
     return GOLD_R, GOLD_G, GOLD_B
@@ -142,13 +166,21 @@ end
 
 -- Under a flat UI a font string made from one of the game's font objects takes the UI's font at its own size;
 -- under Blizzard's look the game's font objects are already right (they also pick the font for the client's
--- language).
+-- language), only the small ones are raised to MIN_TEXT_SIZE. The game's "small" fonts (10) are hard to read on
+-- the addon's dark panels and over the loot book pictures.
+local MIN_TEXT_SIZE = 11
+
 local function MatchFont(fs)
-    if Kind() == "blizzard" or not fs then
+    if not fs then
         return fs
     end
-    local _, size = fs:GetFont()
-    SetFont(fs, type(size) == "number" and size > 0 and math.floor(size + 0.5) or 12)
+    local path, size, flags = fs:GetFont()
+    size = type(size) == "number" and size > 0 and math.floor(size + 0.5) or 12
+    if Kind() ~= "blizzard" then
+        SetFont(fs, math.max(size, MIN_TEXT_SIZE))
+    elseif size < MIN_TEXT_SIZE and type(path) == "string" then
+        pcall(fs.SetFont, fs, path, MIN_TEXT_SIZE, flags or "")
+    end
     return fs
 end
 
@@ -252,6 +284,6 @@ end
 
 -- ===== shared with the other files =====
 ns.Theme = {
-    Kind = Kind, Accent = Accent, SetFont = SetFont, MatchFont = MatchFont, Panel = Panel, CloseButton = CloseButton,
-    SkinButton = SkinButton, IsFlat = IsFlat, OnRestyle = OnRestyle,
+    Kind = Kind, Accent = Accent, UIAccent = UIAccent, SetFont = SetFont, MatchFont = MatchFont, Panel = Panel, CloseButton = CloseButton,
+    SkinButton = SkinButton, IsFlat = IsFlat, OnRestyle = OnRestyle, Restyle = RunRestyleHooks,
 }

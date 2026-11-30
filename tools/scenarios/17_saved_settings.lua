@@ -3,7 +3,7 @@ local World = require("world")
 
 -- a valid choice for every panel setting, each different from the default
 local CHOSEN = {
-    language = "deDE", minimapButton = false,
+    language = "deDE", minimapButton = false, accent = "blue", accentCustom = "40c0ff",
     rollWindow = false, rollWinFade = 0, chatLine = false, wonToast = false,
     rollButtons = false, letterIcons = true, showUpgrades = false, autoUnusable = "pass", autoGreedBelow = 50,
     autoJunk = true,

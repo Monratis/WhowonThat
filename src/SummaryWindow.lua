@@ -7,11 +7,11 @@ local Gradient, ItemTexture, KindIcon, LABEL_COLOR = ns.Gradient, ns.ItemTexture
 local MUTED_B, MUTED_G, MUTED_R, MakeDetailRow = ns.MUTED_B, ns.MUTED_G, ns.MUTED_R, ns.MakeDetailRow
 local MakeName, MakeStar, MakeText, MakeTile = ns.MakeName, ns.MakeStar, ns.MakeText, ns.MakeTile
 local PlaceBand, ReleaseAll, SUMMARY_DETAILS_WIDTH, SUMMARY_DOT = ns.PlaceBand, ns.ReleaseAll, ns.SUMMARY_DETAILS_WIDTH, ns.SUMMARY_DOT
-local SUMMARY_FOOT, SUMMARY_FRAME_NAME, SUMMARY_HEADER, SUMMARY_MAX_BODY = ns.SUMMARY_FOOT, ns.SUMMARY_FRAME_NAME, ns.SUMMARY_HEADER, ns.SUMMARY_MAX_BODY
+local SUMMARY_FOOT, SUMMARY_FRAME_NAME, SUMMARY_MAX_BODY = ns.SUMMARY_FOOT, ns.SUMMARY_FRAME_NAME, ns.SUMMARY_MAX_BODY
 local SUMMARY_NAME_COL, SUMMARY_PAD, SUMMARY_ROW_PAD, SUMMARY_SIDE = ns.SUMMARY_NAME_COL, ns.SUMMARY_PAD, ns.SUMMARY_ROW_PAD, ns.SUMMARY_SIDE
 local SUMMARY_SUB_Y, SUMMARY_TILE, SUMMARY_TILE_GAP, SUMMARY_TOP = ns.SUMMARY_SUB_Y, ns.SUMMARY_TILE, ns.SUMMARY_TILE_GAP, ns.SUMMARY_TOP
 local SUMMARY_WIDTH, SetClassColor, SetClassIcon, StyleItemBorder = ns.SUMMARY_WIDTH, ns.SetClassColor, ns.SetClassIcon, ns.StyleItemBorder
-local TrySetFile, VisibleCount = ns.TrySetFile, ns.VisibleCount
+local VisibleCount = ns.VisibleCount
 local CanClassUse, MarkCantUse = ns.CanClassUse, ns.MarkCantUse
 local Accent, MatchFont = ns.SummaryAccent, ns.MatchFont
 
@@ -124,7 +124,7 @@ local function RenderBoard(run, mineOnly, width)
             local none = Acquire("text", MakeText)
             none:SetPoint("LEFT", ns.summaryContent, "TOPLEFT", tilesX, top - SUMMARY_TILE / 2)
             none:SetText("-")
-            none:SetTextColor(0.42, 0.41, 0.37)
+            none:SetTextColor(ns.RGB("dim"))
         else
             for i, d in ipairs(e.drops) do
                 local tile = Acquire("tile", MakeTile)
@@ -218,11 +218,11 @@ local function RenderDetails(run, mineOnly, width)
                 .. (d.tag and (" |cff" .. (LABEL_COLOR[d.kind] or "aaaaaa") .. d.tag .. "|r") or "")
                 .. (d.roll and (" " .. d.roll) or "")
             if bad then
-                roll = ns.ICON_NINJA .. " |cffff5040" .. ns.L("ninja_row") .. "|r " .. roll
+                roll = ns.ICON_NINJA .. " " .. ns.CODES.bad .. ns.L("ninja_row") .. "|r " .. roll
             elseif d.kind == "need" and ns.db.flagUnusable and ns.Specs.OffSpec(d.player.short, d.player.class, d.item) then
-                roll = ns.ICON_OFFSPEC .. " |cffffd040" .. ns.L("offspec_row") .. "|r " .. roll
+                roll = ns.ICON_OFFSPEC .. " " .. ns.CODES.caution .. ns.L("offspec_row") .. "|r " .. roll
             end
-            row.roll:SetText(roll ~= "" and roll or "|cff6c695f-|r")
+            row.roll:SetText(roll ~= "" and roll or ns.CODES.dim .. "-|r")
             y = y + DETAIL_ROW
         end
     end
@@ -263,7 +263,7 @@ function ns.RenderSummary()
         end
     end
     fr.count:SetText(ns.Count("items", count) .. (mineOnly and (" " .. ns.L("yours")) or "")
-        .. (unusable > 0 and (SUMMARY_DOT .. "|cffff5040" .. ns.L("ninja_footer", unusable) .. "|r") or ""))
+        .. (unusable > 0 and (SUMMARY_DOT .. ns.CODES.bad .. ns.L("ninja_footer", unusable) .. "|r") or ""))
     fr.detailsBtn:SetText(ns.summaryDetails and ns.L("board") or ns.L("details"))
     FitButton(fr.detailsBtn, fr.detailsBtn.minWidth)
     local total, priced = ns.RunValue(run, mineOnly)
@@ -290,14 +290,21 @@ local function MakeButton(parent, text, width)
     b:SetFontString(fs)
     b:SetText(text)
     if not (ns.Theme and ns.Theme.SkinButton(b)) then
-        local r, g, bl = Accent()
         local bg = b:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints()
-        bg:SetColorTexture(r * 0.15, g * 0.15, bl * 0.15, 1)
-        AddEdges(b, "BORDER", r, g, bl, 0.55)
+        local edges = AddEdges(b, "BORDER", 1, 1, 1, 0.55)
         local hl = b:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
-        hl:SetColorTexture(r, g, bl, 0.16)
+        local function Paint()
+            local r, g, bl = Accent()
+            bg:SetColorTexture(r * 0.15, g * 0.15, bl * 0.15, 1)
+            for _, e in ipairs(edges) do
+                e:SetColorTexture(r, g, bl, 0.55)
+            end
+            hl:SetColorTexture(r, g, bl, 0.16)
+        end
+        Paint()
+        ns.Theme.OnRestyle(Paint) -- a new accent color in the settings
     end
     b.minWidth = width
     FitButton(b, width)
@@ -325,10 +332,9 @@ local function PlaceSummaryFrame(fr)
     fr:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
 end
 
--- Dialog look: dialog border + dark background, a warm sheen under the title and a shade at the bottom,
--- and the title plate (3 slices of the dialog header art) over the top edge. Returns the title font string.
--- `bare` leaves out the title plate (the loot book draws its own header); then it returns true.
-local function DecorateDialog(fr, bare)
+-- Dialog look: dialog border + dark background, a warm sheen under the header and a shade at the bottom.
+-- Returns true, or nil when the backdrop could not be set. The header itself is the loot book's (ns.BookHeader).
+local function DecorateDialog(fr)
     local ok = pcall(fr.SetBackdrop, fr, {
         bgFile = ART.dialogBg,
         edgeFile = ART.dialogEdge,
@@ -350,39 +356,12 @@ local function DecorateDialog(fr, bare)
     shade:SetPoint("BOTTOMRIGHT", -7, 7)
     shade:SetHeight(56)
     Gradient(shade, "VERTICAL", 0, 0, 0, 0.4, 0, 0, 0, 0)
-    if bare then
-        return true
-    end
-
-    local title = fr:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetText("WHO WON THAT")
-    local plate = fr:CreateTexture(nil, "ARTWORK")
-    if TrySetFile(plate, ART.header) then
-        plate:SetTexCoord(0.31, 0.67, 0, 0.63)
-        plate:SetPoint("TOP", 0, 12)
-        plate:SetSize(math.max((title:GetStringWidth() or 0) + 24, 110), 40)
-        local left = fr:CreateTexture(nil, "ARTWORK")
-        TrySetFile(left, ART.header)
-        left:SetTexCoord(0.21, 0.31, 0, 0.63)
-        left:SetSize(30, 40)
-        left:SetPoint("RIGHT", plate, "LEFT")
-        local right = fr:CreateTexture(nil, "ARTWORK")
-        TrySetFile(right, ART.header)
-        right:SetTexCoord(0.67, 0.77, 0, 0.63)
-        right:SetSize(30, 40)
-        right:SetPoint("LEFT", plate, "RIGHT")
-        title:SetPoint("TOP", plate, "TOP", 0, -14)
-    else
-        plate:Hide()
-        title:SetPoint("TOP", 0, -16)
-    end
-    return title
+    return true
 end
 
--- Flat look: a header band with the centered title in the accent color. Under a flat UI (EllesmereUI, ElvUI,
--- TukUI) the window gets that UI's own panel; otherwise a dark rectangle with a thin gold edge. `bare` leaves out
--- the header band and title (the loot book draws its own header).
-local function DecorateFlat(fr, themed, bare)
+-- Flat look: under a flat UI (EllesmereUI, ElvUI, TukUI) the window gets that UI's own panel; otherwise a dark
+-- rectangle with a thin gold edge. The header is the loot book's (ns.BookHeader).
+local function DecorateFlat(fr, themed)
     if themed then
         ns.Theme.Panel(fr)
     else
@@ -391,25 +370,6 @@ local function DecorateFlat(fr, themed, bare)
         bg:SetColorTexture(0.06, 0.07, 0.09, 0.95)
         AddEdges(fr, "BORDER", GOLD_R, GOLD_G, GOLD_B, 0.8)
     end
-    if bare then
-        return
-    end
-    local r, g, b = Accent()
-    local headBg = fr:CreateTexture(nil, "BORDER")
-    headBg:SetColorTexture(r, g, b, themed and 0.12 or 0.17)
-    headBg:SetPoint("TOPLEFT", 1, -1)
-    headBg:SetPoint("TOPRIGHT", -1, -1)
-    headBg:SetHeight(SUMMARY_HEADER)
-    local headLine = fr:CreateTexture(nil, "BORDER")
-    headLine:SetColorTexture(r, g, b, 0.6)
-    headLine:SetPoint("TOPLEFT", 1, -(SUMMARY_HEADER + 1))
-    headLine:SetPoint("TOPRIGHT", -1, -(SUMMARY_HEADER + 1))
-    pixelLines[headLine] = "h"
-    SnapLine(headLine, "h")
-    local title = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
-    title:SetPoint("CENTER", fr, "TOP", 0, -(SUMMARY_HEADER / 2) - 1)
-    title:SetText("WHO WON THAT")
-    title:SetTextColor(r, g, b)
 end
 
 -- Sunken list panel: darker fill, an inner shadow under the top edge, dark top / sides and a faint light
@@ -529,6 +489,7 @@ local function CreateSummaryFrame()
     if not ns.summaryStyled then
         DecorateFlat(fr, themed)
     end
+    ns.BookHeader(fr, ns.L("loot_summary")) -- the loot book's header: emblem, title, the addon's name, a rule
 
     fr.dur = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     fr.dur:SetPoint("TOPRIGHT", -(SUMMARY_PAD + 4), SUMMARY_SUB_Y)
@@ -573,15 +534,15 @@ local function CreateSummaryFrame()
         ns.summaryDetails = not ns.summaryDetails
         ns.RenderSummary()
     end)
+    local x
     if ns.summaryStyled then
-        local ok, x = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
-        if ok and x then
-            x:SetPoint("TOPRIGHT", -2, -2)
-            x:SetScript("OnClick", Close)
-        end
-    elseif ns.Theme then
-        local x = ns.Theme.CloseButton(fr)
-        x:SetPoint("RIGHT", fr, "TOPRIGHT", -4, -(SUMMARY_HEADER / 2) - 1) -- centered in the header band
+        local ok, b = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
+        x = ok and b or nil
+    else
+        x = ns.Theme.CloseButton(fr)
+    end
+    if x then
+        x:SetPoint("RIGHT", fr, "TOPRIGHT", -(SUMMARY_PAD - 2), -(ns.BOOK_HEADER / 2) - 1) -- as in the loot book
         x:SetScript("OnClick", Close)
     end
 

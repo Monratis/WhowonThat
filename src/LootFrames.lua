@@ -28,7 +28,7 @@ local PREVIEW_H = 2 * ROW_H + ROW_GAP -- the stand-in shown in a layout editor: 
 local CHOSEN_HOLD = 0.9         -- seconds a row stays after you chose, showing your choice
 local TOAST_W, TOAST_H, TOAST_ICON = 290, 60, 40
 local TOAST_TIME = 5            -- seconds a toast stays (plus the item's extra hold)
-local MUTED = "|cff9d9d9d"
+local MUTED = ns.CODES.muted
 local TEMPLATE = BackdropTemplateMixin and "BackdropTemplate" or nil
 
 -- right to left: Pass on the far right, Need nearest the item (the order of the game's own frame, mirrored).
@@ -151,11 +151,6 @@ local function SetCount(b, seconds)
     end
 end
 
--- "ff9d4d" -> 1, 0.62, 0.3
-local function HexRGB(hex)
-    return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
-end
-
 -- Need / Greed as a colored N / G instead of the dice and the coin (the "letters" setting); the textures stay on
 -- the button, only hidden, so turning the setting off brings them back at the next roll.
 local function StyleButton(b)
@@ -169,7 +164,7 @@ local function StyleButton(b)
     b.letter:SetText(letter or "")
     b.letter:SetShown(letter ~= nil)
     if letter then
-        b.letter:SetTextColor(HexRGB(ns.LABEL_COLOR[b.def.kind]))
+        b.letter:SetTextColor(ns.RGB(b.def.kind))
     end
 end
 
@@ -271,7 +266,7 @@ local function MakeRow(parent)
         b.count = b:CreateFontString(nil, "OVERLAY")
         Theme.SetFont(b.count, 18, true)
         b.count:SetPoint("CENTER", 0, 0)
-        b.count:SetTextColor(1, 0.82, 0)
+        b.count:SetTextColor(ns.RGB("title"))
         b.count:Hide()
         b.letter = b:CreateFontString(nil, "ARTWORK")
         Theme.SetFont(b.letter, 26, true)
@@ -314,7 +309,7 @@ local function Fill(e)
     local count = PlainNumber(info[3]) and info[3] > 1 and (" x" .. info[3]) or ""
     local wish = ns.Wishlist.Marker(e.link)
     row.name:SetText((wish and (wish .. " ") or "") .. ItemLabel(e.link) .. count)
-    local worth = look.band >= 1 and "|cffd9b56a" or MUTED -- gold from 20 gold up, as in the roll window
+    local worth = look.band >= 1 and ns.CODES.value or MUTED -- gold from 20 gold up, as in the roll window
     local upgrade = e.upgrade or UpgradeMarker(e.link)
     if look.price then
         -- the value shares the line with the item's name: past a third of the row it drops copper, then silver
@@ -776,7 +771,7 @@ local function BuildToast()
     f.rays = RollFX.NewRays(f, f.slot, TOAST_ICON * 1.6)
     f.motes = RollFX.NewEmitter(f, 24)
     f.title = f:CreateFontString(nil, "OVERLAY")
-    Theme.SetFont(f.title, 10)
+    Theme.SetFont(f.title, 11)
     f.title:SetPoint("TOPLEFT", f.slot, "TOPRIGHT", 10, 0)
     f.name = f:CreateFontString(nil, "OVERLAY")
     Theme.SetFont(f.name, 13)
@@ -785,7 +780,7 @@ local function BuildToast()
     f.name:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -3)
     f.name:SetPoint("RIGHT", f, "RIGHT", -10, 0)
     f.sub = f:CreateFontString(nil, "OVERLAY")
-    Theme.SetFont(f.sub, 10)
+    Theme.SetFont(f.sub, 11)
     f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -3)
     f.pop = Anim.MakePop(f, 0.94, 0.3)
     f:SetScript("OnUpdate", ToastTick)

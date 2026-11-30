@@ -24,6 +24,8 @@ local DEFAULTS = {
     rollWinFade = 10,   -- seconds a result stays in the roll window before it fades (0 = it never fades on its own)
     chatLine = true,    -- one short line in your own chat per result; clicking its item replays the roll
     rollButtons = true, -- Need / Greed / Pass at the roll window instead of the game's roll frames
+    accent = "gold",    -- highlight color of the windows: a preset from ns.ACCENTS, "ui" (the UI's accent) or "custom"
+    accentCustom = "ffcc40", -- the player's own accent color ("rrggbb"), used while accent is "custom"
     letterIcons = false, -- Need / Greed shown as the letters N / G instead of the dice and coin icons
     wonToast = true,    -- the addon's own toast when you win a roll, instead of the game's alert
     showUpgrades = true, -- with Pawn: its upgrade arrow and gain on the roll buttons and in the roll window
@@ -58,7 +60,7 @@ local function Emit(frame, text, chatType)
 end
 
 local function Print(msg)
-    Emit(DEFAULT_CHAT_FRAME, "|cff58c6faWho Won That:|r " .. msg, "SYSTEM")
+    Emit(DEFAULT_CHAT_FRAME, ns.CODES.brand .. "Who Won That:|r " .. msg, "SYSTEM")
 end
 
 -- Turns a Blizzard format string (e.g. "%s won: %s") into a language-independent Lua pattern
