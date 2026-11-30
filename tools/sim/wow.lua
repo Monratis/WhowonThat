@@ -471,6 +471,12 @@ function Wow.new(opts)
         GetItemQualityColor = function() return 1, 1, 1, "ffffffff" end,
     }
     env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
+    -- what the character wears: client.equipped[slot] = item link (set by tests; default: nothing)
+    client.equipped = opts.equipped or {}
+    env.GetInventoryItemLink = function(unit, slot)
+        if unit ~= "player" then return nil end
+        return client.equipped[slot]
+    end
     env.GetItemInfo, env.GetItemStats, env.GetItemQualityColor = nil, nil, nil
     env.GetItemInfo = env.C_Item.GetItemInfo
     -- spells this character knows (tests set client.spells[spellID] = true, e.g. 13262 Disenchant)

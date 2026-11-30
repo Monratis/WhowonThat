@@ -32,6 +32,7 @@ local DEFAULTS = {
     minimapAngle = 215, -- where around the minimap the button sits, in degrees
     autoUnusable = "off", -- auto roll on items your class would not use (ninja loot): "off", "greed" or "pass"
     autoGreedBelow = 0, -- auto Greed on items worth less than this many silver (0 = off); never auto Need
+    autoJunk = false,   -- auto Greed on materials, gems, consumables and gear below the item level you wear
 }
 
 local TYPE_LABEL = { need = "Need", greed = "Greed", de = "Disenchant", pass = "Pass" }
@@ -170,10 +171,12 @@ local function Parse(msg)
     end
     for i = 1, #entries do
         local e = entries[i]
-        local c1 = msg:match(e.pattern)
+        -- one match per pattern and no table for a miss: every loot line goes through this loop
+        -- (the game's roll strings have at most four fields)
+        local c1, c2, c3, c4, c5 = msg:match(e.pattern)
         if c1 then
-            local caps = { msg:match(e.pattern) }
-            local r ={ kind = e.kind, wonType = e.wonType, allPassed = e.allPassed }
+            local caps = { c1, c2, c3, c4, c5 }
+            local r = { kind = e.kind, wonType = e.wonType, allPassed = e.allPassed }
             for j = 1, #e.kinds do
                 local c = caps[j]
                 if c then

@@ -90,6 +90,20 @@ return {
         t.has(World.screen(me), "Lionheart Helm")
     end },
 
+    { "a death message with a positional field (%1$s, some locales) still ends the dungeon", function(w, t)
+        local me = w:addClient({ name = "Monra", class = "MAGE",
+            savedVariables = { summary = "everyone", rollWindow = false },
+            globals = { UNITDIESOTHER = "%1$s dies.", SELFKILLOTHER = "You have slain %1$s!" } })
+        local b = w:addClient({ name = "Brakk", class = "WARRIOR" })
+        w:formGroup({ me, b }, "instance")
+        w:enterInstance({ me, b }, DUNGEON)
+        w:encounter(2, "Cookie")
+        w:drop(2, item(12640, "Lionheart Helm")):roll("Monra", "need", 90):finish("Monra")
+        me.fire("CHAT_MSG_COMBAT_HOSTILE_DEATH", "Edwin VanCleef dies.")
+        w:advance(30)
+        t.has(World.screen(me), "Lionheart Helm")
+    end },
+
     { "/wwt test opens the sample summary without errors", function(w, t)
         local me = w:addClient({ name = "Monra", class = "MAGE" })
         me.slash("/wwt test")

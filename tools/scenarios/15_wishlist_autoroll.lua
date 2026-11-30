@@ -3,6 +3,8 @@
 local World = require("world")
 
 local CHEAP, PRICEY, PLATE, WISHED = 2001, 2002, 2003, 2004
+local GEM, OLD_GLOVES, WORN_GLOVES, RING, WORN_RING, RECIPE = 2005, 2006, 2007, 2008, 2009, 2010
+local CLOSE_GLOVES = 2011
 
 local function link(id, name)
     return "|cff1eff00|Hitem:" .. id .. "::::::::60:::::|h[" .. (name or "Item") .. "]|h|r"
@@ -17,6 +19,14 @@ local ITEMS = {
         stats = { ITEM_MOD_STRENGTH_SHORT = 8 } },
     [WISHED] = { classID = 4, subClassID = 1, equipLoc = "INVTYPE_HAND", sellPrice = 500,
         stats = { ITEM_MOD_INTELLECT_SHORT = 3 } },
+    [GEM] = { classID = 3, subClassID = 0, ilvl = 60 },
+    [OLD_GLOVES] = { classID = 4, subClassID = 1, equipLoc = "INVTYPE_HAND", ilvl = 40, sellPrice = 90000,
+        stats = { ITEM_MOD_INTELLECT_SHORT = 3 } },
+    [WORN_GLOVES] = { classID = 4, subClassID = 1, equipLoc = "INVTYPE_HAND", ilvl = 55 },
+    [RING] = { classID = 4, subClassID = 0, equipLoc = "INVTYPE_FINGER", ilvl = 50, sellPrice = 90000 },
+    [WORN_RING] = { classID = 4, subClassID = 0, equipLoc = "INVTYPE_FINGER", ilvl = 58 },
+    [RECIPE] = { classID = 9, subClassID = 0, ilvl = 60 },
+    [CLOSE_GLOVES] = { classID = 4, subClassID = 1, equipLoc = "INVTYPE_HAND", ilvl = 41, sellPrice = 90000 },
 }
 
 local function group(w, saved)
@@ -85,6 +95,39 @@ return {
         for _, kind in ipairs(rolled(me)) do
             t.ok(kind ~= 1, "never Need")
         end
+    end },
+
+    { "junk: a gem and gear below what you wear get Greed, a recipe and an empty slot are left to you", function(w, t)
+        local me = group(w, { autoJunk = true })
+        me.equipped[10] = link(WORN_GLOVES)
+        me.equipped[11] = link(WORN_RING) -- the second ring slot is empty: any ring fills it
+        me.startRoll(1, link(GEM, "Shiny Gem"), 60)
+        me.startRoll(2, link(OLD_GLOVES, "Old Gloves"), 60)
+        me.startRoll(3, link(RING, "Low Ring"), 60)
+        me.startRoll(4, link(RECIPE, "Recipe"), 60)
+        me.startRoll(5, link(CLOSE_GLOVES, "Close Gloves"), 60)
+        wait(w, 15)
+        local ids = {}
+        for _, r in ipairs(me.rolledOn) do
+            ids[r.id] = r.kind
+        end
+        t.eq(ids[1], 2, "the gem: Greed")
+        t.eq(ids[2], 2, "the lower gloves: Greed")
+        t.eq(ids[3], nil, "a ring slot is empty")
+        t.eq(ids[4], nil, "a recipe is left to the player")
+        t.eq(ids[5], nil, "only 14 item levels lower: not junk")
+        t.has(World.chatText(me, 1), "item level 40, you wear 55")
+        t.eq(#me.errors, 0)
+    end },
+
+    { "junk is off by default", function(w, t)
+        local me = group(w)
+        t.eq(me.ns.db.autoJunk, false)
+        me.equipped[10] = link(WORN_GLOVES)
+        me.startRoll(1, link(GEM), 60)
+        me.startRoll(2, link(OLD_GLOVES), 60)
+        wait(w, 15)
+        t.eq(#me.rolledOn, 0)
     end },
 
     { "a bind on pickup item never gets an auto Greed", function(w, t)

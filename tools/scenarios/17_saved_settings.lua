@@ -6,6 +6,7 @@ local CHOSEN = {
     language = "deDE", minimapButton = false,
     rollWindow = false, rollWinFade = 0, chatLine = false, wonToast = false,
     rollButtons = false, letterIcons = true, showUpgrades = false, autoUnusable = "pass", autoGreedBelow = 50,
+    autoJunk = true,
     announce = "all", detail = "rolls",
     summary = "mine", showValues = false, minValueSilver = 0,
 }

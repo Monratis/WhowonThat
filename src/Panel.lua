@@ -231,6 +231,7 @@ local function RegisterPanel()
         { "greed", L("auto_greed"), "" },
         { "pass", L("auto_pass"), "" },
     })
+    AddBool(buttons, "autoJunk", L("auto_junk"), L("auto_junk_tip"))
     if hasSlider then
         AddSlider(buttons, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip"), 0, 500, 5, Money)
     end

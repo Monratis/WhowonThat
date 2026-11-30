@@ -232,4 +232,8 @@ ns.locales.enUS = {
     auto_rolled = "Auto %s: %s (%s).",
     auto_why_unusable = "your class would not use it",
     auto_why_cheap = "worth less than %s",
+    auto_junk = "Auto Greed on junk (materials, gems, much lower item level)",
+    auto_junk_tip = "Off by default. Greed on its own on materials, gems, reagents and consumables (often items with no known value), and on gear with an item level at least 15 below what you wear in every slot it fits (an empty slot never counts as lower). Never Need. Works with the roll window's buttons: a countdown on the Greed button gives you 10 seconds to pick yourself. Items on your wishlist, Pawn upgrades and bind on pickup items are always left to you; recipes, mounts and pets too.",
+    auto_why_material = "material or gem",
+    auto_why_lower = "item level %d, you wear %d",
 }

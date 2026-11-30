@@ -1582,7 +1582,7 @@ local function Tick(self, elapsed)
             local t = rollTimers[d.itemID]
             if t and t.endsAt > now then
                 local frac = math.min(1, (t.endsAt - now) / t.duration)
-                rp.timer:ClearAllPoints()
+                -- the bar only ever has its LEFT point: setting it again replaces it, no ClearAllPoints per frame
                 rp.timer:SetPoint("LEFT", rp.timerBg, "LEFT")
                 rp.timer:SetWidth(math.max(1, INNER * frac))
                 if frac < 0.25 then
@@ -1592,7 +1592,6 @@ local function Tick(self, elapsed)
                 -- no countdown known: a short light sweeps back and forth while the group decides
                 local seg = 46
                 rp.timer:SetWidth(seg)
-                rp.timer:ClearAllPoints()
                 rp.timer:SetPoint("LEFT", rp.timerBg, "LEFT", (math.sin(now * 2.4) + 1) / 2 * (INNER - seg), 0)
             end
         end

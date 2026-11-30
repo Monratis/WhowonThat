@@ -18,6 +18,8 @@ ignore = {
 -- WoW Engine and Addon globals
 globals = {
     -- WoW Engine & UI
+    "GetInventoryItemLink",
+    "GetDetailedItemLevelInfo",
     "CreateFrame",
     "PixelUtil",
     "DEFAULT_CHAT_FRAME",

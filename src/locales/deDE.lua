@@ -227,4 +227,8 @@ ns.locales.deDE = {
     auto_rolled = "Automatisch %s: %s (%s).",
     auto_why_unusable = "deine Klasse nutzt es nicht",
     auto_why_cheap = "weniger wert als %s",
+    auto_junk = "Automatisch Gier auf Kram (Materialien, Edelsteine, viel niedrigere Gegenstandsstufe)",
+    auto_junk_tip = "Standardmäßig aus. Gier von selbst bei Materialien, Edelsteinen, Reagenzien und Verbrauchsgütern (oft ohne bekannten Wert) und bei Ausrüstung mit einer Gegenstandsstufe mindestens 15 unter dem, was du in jedem passenden Platz trägst (ein leerer Platz zählt nie als niedriger). Nie Bedarf. Funktioniert mit den Würfelknöpfen des Würfelfensters: ein Countdown auf dem Gier-Knopf gibt dir 10 Sekunden, selbst zu wählen. Gegenstände auf deiner Wunschliste, Pawn-Verbesserungen und beim Aufheben gebundene Gegenstände bleiben immer dir überlassen, ebenso Rezepte, Reittiere und Haustiere.",
+    auto_why_material = "Material oder Edelstein",
+    auto_why_lower = "Gegenstandsstufe %d, du trägst %d",
 }
