@@ -5,6 +5,8 @@ local World = require("world")
 local CHEAP, PRICEY, PLATE, WISHED = 2001, 2002, 2003, 2004
 local GEM, OLD_GLOVES, WORN_GLOVES, RING, WORN_RING, RECIPE = 2005, 2006, 2007, 2008, 2009, 2010
 local CLOSE_GLOVES = 2011
+local MAIL = 2012
+local CRATE = 2013
 
 local function link(id, name)
     return "|cff1eff00|Hitem:" .. id .. "::::::::60:::::|h[" .. (name or "Item") .. "]|h|r"
@@ -26,6 +28,9 @@ local ITEMS = {
     [RING] = { classID = 4, subClassID = 0, equipLoc = "INVTYPE_FINGER", ilvl = 50, sellPrice = 90000 },
     [WORN_RING] = { classID = 4, subClassID = 0, equipLoc = "INVTYPE_FINGER", ilvl = 58 },
     [RECIPE] = { classID = 9, subClassID = 0, ilvl = 60 },
+    [MAIL] = { classID = 4, subClassID = 3, equipLoc = "INVTYPE_CHEST", sellPrice = 90000,
+        stats = { ITEM_MOD_INTELLECT_SHORT = 8 } },
+    [CRATE] = { classID = 15, subClassID = 0 }, -- (the crate's real item class does not matter: found by name)
     [CLOSE_GLOVES] = { classID = 4, subClassID = 1, equipLoc = "INVTYPE_HAND", ilvl = 41, sellPrice = 90000 },
 }
 
@@ -80,6 +85,22 @@ return {
         t.eq(#me.errors, 0)
     end },
 
+    { "the countdown on the Greed button counts down second by second", function(w, t)
+        local me = group(w, { autoGreedBelow = 20 })
+        me.startRoll(1, link(CHEAP, "Cheap Gloves"), 60)
+        local function shown()
+            return tonumber((World.screen(me) .. "\n"):match("%[Button%] (%d+)\n"))
+        end
+        wait(w, 1)
+        w:advance(0.5) -- read mid-second, away from the moment a number changes
+        local first = shown()
+        t.ok(first and first >= 8 and first <= 10, "a number on the button: " .. tostring(first))
+        wait(w, 3)
+        t.eq(shown(), first - 3, "three seconds later")
+        wait(w, 3)
+        t.eq(shown(), first - 6)
+        t.eq(#me.rolledOn, 0, "not rolled while counting")
+    end },
     { "an item the class would not use: Pass when chosen", function(w, t)
         local me = group(w, { autoUnusable = "pass" })
         me.startRoll(1, link(PLATE, "Plate Chest"), 60)
@@ -87,6 +108,27 @@ return {
         t.eq(rolled(me)[1], 0, "Pass")
     end },
 
+    { "mail for a mage gets Greed, even with intellect on it", function(w, t)
+        local me = group(w, { autoUnusable = "greed" })
+        me.startRoll(1, link(MAIL, "Mail Chest"), 60)
+        wait(w, 12)
+        t.eq(rolled(me)[1], 2, "Greed")
+        t.has(World.chatText(me, 1), "your class would not use it")
+    end },
+    { "junk: a Waylaid Supplies crate gets Greed", function(w, t)
+        local me = group(w, { autoJunk = true })
+        me.startRoll(1, link(CRATE, "Waylaid Supplies: Copper Bars"), 60)
+        wait(w, 12)
+        t.eq(rolled(me)[1], 2, "Greed")
+        t.has(World.chatText(me, 1), "supply crate")
+    end },
+
+    { "a Waylaid Supplies crate is left to you while junk is off", function(w, t)
+        local me = group(w, { autoGreedBelow = 0 })
+        me.startRoll(1, link(CRATE, "Waylaid Supplies: Copper Bars"), 60)
+        wait(w, 12)
+        t.eq(#me.rolledOn, 0)
+    end },
     { "an item the class would not use: Greed when chosen, never Need", function(w, t)
         local me = group(w, { autoUnusable = "greed" })
         me.startRoll(1, link(PLATE, "Plate Chest"), 60)

@@ -290,8 +290,8 @@ local function SummaryOnRosterUpdate()
     end
 end
 
--- /wwt test: opens the window with made-up data (never stored as the "last" run, so /wwt summary stays honest).
-local function SummarySample()
+-- A made-up run (never stored as the "last" run, so /wwt summary stays honest): for /wwt test and the setup guide.
+local function SampleRun()
     local me = ns.L("sample_you")
     if UnitName then
         local ok, n = pcall(UnitName, "player")
@@ -325,13 +325,19 @@ local function SummarySample()
     Drop(pA, Link(14551, "a335ee", "Edgemaster's Handguards"), "need", 88)
     Drop(pC, Link(18832, "0070dd", "Brutality Blade"), "need", 63, "OS")
     Drop(pD, Link(14551, "1eff00", "Edgemaster's Handguards"), "greed", 22)
-    ns.ShowSummaryButton(run) -- like a real dungeon end: the button first, the window on click
+    return run
+end
+
+-- /wwt test: like a real dungeon end, the button first, the window on click.
+local function SummarySample()
+    ns.ShowSummaryButton(SampleRun())
 end
 
 ns.Summary = {
     RecordWin = RecordWin,
     Command = SummaryCommand,
     Sample = SummarySample,
+    SampleRun = SampleRun,
     Refresh = function() RefreshSummaryWindow(ns.summaryShowing) end,
     OnZone = SummaryOnZone,
     OnEncounterEnd = SummaryOnEncounterEnd,

@@ -1,8 +1,8 @@
 -- Who Won That: optional auto roll rules for the roll buttons. Every rule is off until the player turns it on.
 --  * Cheap items: Greed on items worth less than a set value (needs an item value: a price addon or a vendor price).
 --  * Items your class would not use (the ones a Need would flag as ninja loot): Greed or Pass.
---  * Junk: materials, gems and consumables (often with no known value), and gear at least JUNK_ILVL_GAP item levels
---    below what you wear in every slot it fits: Greed.
+--  * Junk: materials, gems and consumables (often with no known value), Forever's supply crates (Waylaid Supplies),
+--    and gear at least JUNK_ILVL_GAP item levels below what you wear in every slot it fits: Greed.
 -- The addon never rolls Need for you. An auto roll waits AUTO_DELAY seconds with a countdown on its button, so the
 -- player can still pick by hand; the countdown is drawn and fired by LootFrames. Items on the wishlist, Pawn
 -- upgrades and a Greed on a bind on pickup item (it would ask to bind) are always left to the player.
@@ -17,6 +17,25 @@ local AUTO_DELAY = 10 -- seconds the player has to choose before the auto roll
 -- Item classes that are never worn: consumables, gems, reagents, trade goods, item enhancements. Recipes and
 -- miscellaneous (mounts, pets) are not here: a player may well want to Need those.
 local MATERIAL_CLASS = { [0] = true, [3] = true, [5] = true, [7] = true, [8] = true }
+
+-- WoW Forever's supply crates (filled with materials for Merchant's Favor and supply reputation), by the words in
+-- their names as an English client shows them (the way Mastercraft finds them). Not "Supply Crate": that matches
+-- unrelated quest items.
+local CRATE_WORDS = { "waylaid supplies", "supply shipment" }
+
+local function IsCrate(link)
+    local name = link:match("|h%[(.-)%]|h")
+    if not name then
+        return false
+    end
+    name = name:lower()
+    for _, word in ipairs(CRATE_WORDS) do
+        if name:find(word, 1, true) then
+            return true
+        end
+    end
+    return false
+end
 
 -- How many item levels below your gear an item has to be to count as junk: a few levels mean little next to its
 -- stats, so only a clear gap does.
@@ -92,6 +111,9 @@ end
 
 -- Why the item is junk for you (a reason for the chat line), or nil when it is not or the client cannot tell yet.
 local function JunkReason(link)
+    if IsCrate(link) then
+        return L("auto_why_crate")
+    end
     local classID, equipLoc = ItemKind(link)
     if not classID then
         return nil

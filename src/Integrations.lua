@@ -214,3 +214,5 @@ end
 
 -- ===== shared with the other files =====
 ns.RegisterIntegrations = RegisterIntegrations
+-- the setup guide shows the same list: what was found, what it adds, and links to the recommended ones
+ns.Integrations = { GROUPS = GROUPS, Status = Status, STATUS_TEXT = STATUS_TEXT, IconOf = IconOf, ShowLink = ShowLink }

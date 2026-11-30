@@ -137,6 +137,14 @@ local function UpgradeMarker(link, withScale)
     return GREEN .. table.concat(parts, " ") .. "|r"
 end
 
+-- What the marker looks like on an upgrade (the setup guide's picture of the option): nil while it would not show.
+local function SampleMarker()
+    if not (PawnReady() and ns.db and ns.db.showUpgrades) then
+        return nil
+    end
+    return GREEN .. ARROW .. " " .. GainText({ pct = 0.12 }) .. "|r"
+end
+
 local events = CreateFrame("Frame")
 pcall(events.RegisterEvent, events, "PLAYER_EQUIPMENT_CHANGED") -- skipped quietly by a client without the event
 events:SetScript("OnEvent", function()
@@ -146,4 +154,4 @@ end)
 -- ===== shared with the other files =====
 ns.PawnReady, ns.UpgradeMarker, ns.UpgradeGain, ns.UpgradeAnswered = PawnReady, UpgradeMarker, UpgradeGain,
     UpgradeAnswered
-ns.MaybeUpgrade = MaybeUpgrade
+ns.MaybeUpgrade, ns.UpgradeSample = MaybeUpgrade, SampleMarker

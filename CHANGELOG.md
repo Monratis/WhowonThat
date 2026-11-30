@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.17.0
+
+- New setup guide: the first time you use Who Won That, a small window walks you through the main choices one step at a time - language, the roll window, the roll buttons and auto rolls, group chat, the dungeon summary and other addons. Every step shows what you are setting: a sample roll plays in the roll window (with the chat line and the toast), the roll buttons appear as they will look (N / G letters, Pawn's arrow, the auto Greed countdown), you see the exact line your group would read, and a sample loot summary opens next to the guide. The Addons step lists what Who Won That found and recommends Pawn and GearQuest Forever when they are missing. It shows once (players updating from an older version are not interrupted); open it again any time with /wwt setup or the Setup guide button in the settings.
+- The auto roll option for gear your class would not use is now easier to find: it is called "Auto roll on gear not for my class (e.g. mail for a mage)" (Settings > Who Won That > Roll buttons, under Auto rolls).
+- Auto Greed on junk now also takes Waylaid Supplies crates (recognized by their English names).
+- The auto roll countdown now sits in the middle of the coin (and the dice) on the roll buttons, instead of under it.
+
 ## 4.16.6
 
 - Fixed a Lua error (BookArt.lua:68) shortly after login, while the loot book's dungeon pictures were read in the background.

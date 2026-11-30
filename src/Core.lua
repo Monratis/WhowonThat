@@ -16,7 +16,6 @@ local DEFAULTS = {
     flagUnusable = true, -- always on: red X on Need rolls for armor the class cannot wear
     announce = "off",   -- send results to group chat: "off" or "all" (an old "mine" is migrated to "all" on load)
     detail = "all",     -- how much an announcement says: "winner", "rolls" (winner + Need/Greed) or "all" (also passes)
-    hintSeen = false,   -- the first-run introduction was shown
     showValues = true,  -- show item values: the best of auction price (with a price addon), vendor and disenchant value
     minValueSilver = 20, -- with a price addon: items worth less than this many silver are not shown or announced (0 = off)
     language = "auto",  -- language of settings and messages: "auto" (the game's language) or a locale such as "deDE"

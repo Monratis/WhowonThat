@@ -40,11 +40,16 @@ end
 -- spec: name, class, realm, savedVariables, noLootHistory, globals, toc (overrides of .toc fields), ...
 function World:addClient(spec)
     spec.root = self.root
-    -- the one-time welcome sample would mix into every transcript; scenarios opt in with hintSeen = false
-    spec.savedVariables = spec.savedVariables or {}
-    if spec.savedVariables.hintSeen == nil then spec.savedVariables.hintSeen = true end
-    if spec.savedVariables.windowHintSeen == nil then spec.savedVariables.windowHintSeen = true end
-    spec.savedVariables.frame = spec.savedVariables.frame or 3
+    -- the first-use setup guide and the roll window intro would mix into every transcript; scenarios opt in with
+    -- setupDone = false, or play a brand new install (nothing saved yet) with savedVariables = false
+    if spec.savedVariables == false then
+        spec.savedVariables = nil
+    else
+        spec.savedVariables = spec.savedVariables or {}
+        if spec.savedVariables.setupDone == nil then spec.savedVariables.setupDone = true end
+        if spec.savedVariables.windowHintSeen == nil then spec.savedVariables.windowHintSeen = true end
+        spec.savedVariables.frame = spec.savedVariables.frame or 3
+    end
     local c = Wow.new(spec)
     c.world = self
     c.surname = spec.surname
