@@ -48,7 +48,6 @@ local ON_CHANGE = {
         SummaryCall(ns.RollWindow.SetEnabled, ns.db.rollWindow)
         SummaryCall(ns.LootFrames.Apply) -- the roll buttons and the toast need the roll window
     end,
-    wonToast = function() SummaryCall(ns.LootFrames.Apply) end,
     rollButtons = function() SummaryCall(ns.LootFrames.Apply) end,
     announce = UpdateGroupEvents,
     detail = ApplyDetail,
@@ -287,17 +286,11 @@ local function RegisterPanel()
         end)
     end
     AddBool(window, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
-    AddBool(window, "wonToast", L("toast_opt"), L("toast_opt_tip"), ON_CHANGE.wonToast)
 
     -- ===== Roll buttons, and the auto rolls they make (every rule off until turned on; never Need) =====
     local buttons = Page(L("hdr_buttons"))
     AddBool(buttons, "rollButtons", L("rb_opt"), L("rb_opt_tip"), ON_CHANGE.rollButtons)
     AddBool(buttons, "letterIcons", L("letters_opt"), L("letters_opt_tip"))
-    local upgradeTip = L("upgrade_opt_tip")
-    if not ns.PawnReady() then
-        upgradeTip = upgradeTip .. "\n\n" .. ns.CODES.bad .. L("upgrade_missing") .. "|r"
-    end
-    AddBool(buttons, "showUpgrades", L("upgrade_opt"), upgradeTip)
     Header(buttons, L("hdr_auto"))
     AddChoice(buttons, "autoUnusable", L("auto_unusable"), L("auto_unusable_tip"), {
         { "off", L("off"), "" },

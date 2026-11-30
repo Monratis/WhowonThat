@@ -202,8 +202,8 @@ return {
         t.eq(#me.errors, 0)
     end },
 
-    { "a Pawn upgrade is never auto rolled, even with Pawn's arrows hidden", function(w, t)
-        local me = group(w, { autoGreedBelow = 20, showUpgrades = false })
+    { "a Pawn upgrade is never auto rolled, even with Pawn's own arrows hidden", function(w, t)
+        local me = group(w, { autoGreedBelow = 20 })
         me.env.PawnIsReady = function() return true end
         me.env.PawnGetItemData = function(l) return { Link = l } end
         me.env.PawnIsItemAnUpgrade = function(it)

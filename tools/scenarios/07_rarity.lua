@@ -93,12 +93,12 @@ return {
         t.eq(#me.errors, 0)
     end },
 
-    { "the toast can be turned off", function(w, t)
+    { "the toast is always on, even for a player who once turned it off", function(w, t)
         local me = group(w, { wonToast = false })
         me.slash("/wwt demo epic win")
         frames(w, me, 160)
         t.has(World.screen(me), "You won it!")
-        t.ok(not shown(me, "WhoWonThatLootToast"))
+        t.ok(shown(me, "WhoWonThatLootToast"))
     end },
 
     { "the window opens when the roll starts, with the group waiting, and joins the loot history's drop", function(w, t)
@@ -280,10 +280,10 @@ return {
         frames(w, me, 2)
         t.ok(shown(me, "WhoWonThatLootToast"), "an item the window skips gets our toast right away")
         t.ok(has(played, "UI_EPICLOOT_TOAST"), "with the win sound")
-        me.env.WhoWonThatDB.wonToast = false
+        me.env.WhoWonThatDB.rollWindow = false
         me.fire("PLAYER_LOGIN")
         w:advance(0.1)
-        t.ok(registered.LOOT_ITEM_ROLL_WON, "turned off: the game's alert hears roll wins again")
+        t.ok(registered.LOOT_ITEM_ROLL_WON, "roll window off: the game's alert hears roll wins again")
     end },
 
     { "the game's toast came anyway: our window keeps its win sound quiet", function(w, t)

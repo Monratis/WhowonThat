@@ -69,10 +69,10 @@ return {
         t.lacks(World.screen(me), "+12%")
     end },
 
-    { "the option off hides the arrow", function(w, t)
+    { "with Pawn the arrow is always on, even for a player who once turned it off", function(w, t)
         local me = roll(w, { showUpgrades = false }, FakePawn)
         t.has(World.screen(me), "Lionheart Helm")
-        t.lacks(World.screen(me), "+12%")
+        t.has(World.screen(me), "+12%")
     end },
 
     { "the Integrations page lists the addons, their state and a link", function(w, t)
