@@ -208,7 +208,9 @@ function Wow.new(opts)
     env._G = env
     env.string = setmetatable({}, { __index = string })
     env.table = setmetatable({}, { __index = table })
-    env.coroutine = setmetatable({}, { __index = coroutine })
+    -- only what the game's Lua offers (no isyieldable, close)
+    env.coroutine = { create = coroutine.create, resume = coroutine.resume, running = coroutine.running,
+        status = coroutine.status, wrap = coroutine.wrap, yield = coroutine.yield }
     env.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
     env.table.wipe = env.wipe
     env.strsplit = function(sep, s) local out = {}; for p in (s .. sep):gmatch("(.-)" .. sep:gsub("%p", "%%%0")) do out[#out + 1] = p end return unpack(out) end

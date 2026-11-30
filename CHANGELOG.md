@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.16.6
+
+- Fixed a Lua error (BookArt.lua:68) shortly after login, while the loot book's dungeon pictures were read in the background.
+
 ## 4.16.5
 
 - New auto roll option: Greed on junk - materials, gems, reagents and consumables (also the ones with no known value), and gear at least 15 item levels below what you wear in every slot it fits (Settings > Who Won That > Roll buttons). Off by default, never Need; wishlist items, Pawn upgrades, bind on pickup items, recipes, mounts and pets are always left to you.

@@ -64,8 +64,11 @@ local function Key(name)
 end
 
 -- In the background warm-up (a coroutine) a long scan pauses now and then, so it never holds up a frame for long.
+-- WoW Forever's Lua has no coroutine.isyieldable: running() tells a coroutine from the main thread instead
+-- (nil there on 5.1-style Lua, or true as its second result on 5.4).
 local function Pause()
-    if coroutine.isyieldable() then
+    local co, isMain = coroutine.running()
+    if co and not isMain then
         coroutine.yield()
     end
 end
