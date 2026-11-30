@@ -201,7 +201,8 @@ local function ItemID(link)
 end
 
 local function SameBoss(a, b)
-    return type(a) == "string" and type(b) == "string" and Simple(a) == Simple(b)
+    local sa = Simple(a)
+    return sa ~= nil and sa == Simple(b)
 end
 
 -- ----- data -----
@@ -348,10 +349,23 @@ end
 
 -- What the runs saw of one boss: kills = runs it died in; per item ID: runs it dropped in, my wins, the last winner.
 -- Items of this boss that dropped but are not in `items` go to `extra`.
-local function BossStats(runs, boss, items)
+-- `bosses` is the dungeon's boss list: an item two bosses can drop (Scarlet Leggings in Scarlet Monastery) only
+-- counts here when the drop was not noted for the other boss.
+local function BossStats(runs, boss, items, bosses)
     local listed = {}
     for _, id in ipairs(items) do
         listed[id] = true
+    end
+    local function OtherBoss(name)
+        if not name or SameBoss(name, boss) then
+            return false
+        end
+        for _, b in ipairs(bosses) do
+            if SameBoss(b.name, name) then
+                return true
+            end
+        end
+        return false
     end
     local stats = { kills = 0, items = {}, extra = {} }
     for _, run in ipairs(runs) do
@@ -361,7 +375,7 @@ local function BossStats(runs, boss, items)
         local inRun = {}
         for _, d in ipairs(run.drops) do
             local id = ItemID(d.item)
-            if id and (listed[id] or SameBoss(d.boss, boss)) then
+            if id and ((listed[id] and not OtherBoss(d.boss)) or SameBoss(d.boss, boss)) then
                 local s = stats.items[id]
                 if not s then
                     s = { dropped = 0, mine = 0, link = d.item }
@@ -703,16 +717,10 @@ local function MakeCard()
 end
 
 -- The name of an item: from the game when it has it loaded, else from a link seen in a run.
+-- Through ItemLink: an item still loading is asked for, so the search runs again when its name arrives.
 local function ItemName(id, link)
-    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-    local ok, name = false, nil
-    if getInfo then
-        ok, name = pcall(getInfo, id)
-    end
-    if ok and type(name) == "string" then
-        return name
-    end
-    return type(link) == "string" and link:match("%[(.-)%]") or nil
+    local known = ItemLink(id, link)
+    return type(known) == "string" and known:match("%[(.-)%]") or nil
 end
 
 -- What of the dungeon matches the search text (lowercase): true for its name, else "Boss" or "Boss: Item"; nil if
@@ -909,7 +917,7 @@ local function RenderBosses(e)
         row:SetSize(INNER_WIDTH, BOSS_ROW)
         row:EnableMouse(true)
         row.face:SetShown(BookArt.SetBossFace(row.face, e.name, e.key, boss.name, boss.npc, boss.look))
-        local stats = BossStats(e.runs, boss.name, boss.items)
+        local stats = BossStats(e.runs, boss.name, boss.items, bosses)
         local all = {}
         for _, id in ipairs(boss.items) do all[#all + 1] = id end
         for _, id in ipairs(stats.extra) do all[#all + 1] = id end
@@ -1014,7 +1022,7 @@ local function RenderBoss(e)
             items, npc, look = boss.items, boss.npc, boss.look
         end
     end
-    local stats = BossStats(e.runs, view.boss, items)
+    local stats = BossStats(e.runs, view.boss, items, BossList(e))
     local r, g, b = Accent()
     Band(0, BOSS_ROW, r, g, b, 0.1)
     local head = Take("boss", MakeBossRow) -- the boss's row of the list as the page's heading

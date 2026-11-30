@@ -114,7 +114,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         -- extra roll the game makes after a tie
         f:RegisterEvent("CHAT_MSG_LOOT")
         UpdateGroupEvents() -- to see announcements made by other players (only when announcing)
-        ns.wasInGroup = IsInGroup and IsInGroup() or false
+        ns.wasInGroup = InAnyGroup()
         f:RegisterEvent("GROUP_ROSTER_UPDATE") -- leaving a group resets the announcement state
         if ns.commReady then
             f:RegisterEvent("CHAT_MSG_ADDON") -- claims and version messages of other members' addons

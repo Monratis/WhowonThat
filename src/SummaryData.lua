@@ -154,7 +154,8 @@ local function RecordWin(info, encounterID, lootListKey)
             p.class = class
         end
     end
-    if IsSelfSender(winner.playerName) then
+    local flaggedSelf = not (issecretvalue and issecretvalue(winner.isSelf)) and winner.isSelf == true
+    if flaggedSelf or IsSelfSender(winner.playerName) then
         p.isSelf = true
     end
     local st = PlainNumber(winner.state) and STATE_INFO[winner.state] or nil

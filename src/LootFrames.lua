@@ -964,7 +964,8 @@ end
 -- The game shows a roll win as LootAlertSystem:ShowAlert(link, quantity, rollType, roll, ...). Our toast shows that
 -- win, so the game's toast for the same item is put away as it appears (the way EllesmereUI hides toasts).
 local function OnGameToast(system, link, _, rollType)
-    if rollType == nil or type(link) ~= "string" or not (claimed[link] or OursToShow(link)) then
+    if rollType == nil or type(link) ~= "string" or (issecretvalue and issecretvalue(link))
+        or not (claimed[link] or OursToShow(link)) then
         return
     end
     claimed[link] = nil
@@ -1122,6 +1123,7 @@ if events then
                 for _, e in ipairs(entries) do
                     if tonumber(ns.ItemIDOf(e.link)) == a1 then
                         RefreshEntry(e)
+                        TryAuto(e, GetTime()) -- the rules may only now see the item (after the retry window)
                     end
                 end
             end

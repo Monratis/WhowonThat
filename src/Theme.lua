@@ -157,7 +157,9 @@ local function SetFont(fs, size, outline)
         flags = (flags == "" and "OUTLINE") or (flags .. ", OUTLINE")
     end
     if not pcall(fs.SetFont, fs, path, size, flags) or not fs:GetFont() then
-        pcall(fs.SetFont, fs, DEFAULT_FONT, size, outline and "OUTLINE" or "")
+        -- the game's own font fits the client's language (Cyrillic, Korean, Chinese); FRIZQT only as the last resort
+        local fallback = (type(STANDARD_TEXT_FONT) == "string" and STANDARD_TEXT_FONT) or DEFAULT_FONT
+        pcall(fs.SetFont, fs, fallback, size, outline and "OUTLINE" or "")
     end
     if fs.SetShadowOffset then
         fs:SetShadowOffset(1, -1)

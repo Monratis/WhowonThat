@@ -83,6 +83,14 @@ local function DropKey(encounterID, lootListKey)
     return tostring(tonumber(a)) .. ":" .. tostring(tonumber(b))
 end
 
+-- Home party/raid or an instance group (Dungeon Finder): a client may answer IsInGroup() for the home group only.
+local function InAnyGroup()
+    if not IsInGroup then
+        return false
+    end
+    return IsInGroup() or (LE_PARTY_CATEGORY_INSTANCE ~= nil and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)) or false
+end
+
 -- The group channel announcements and addon messages go to, or nil when not in a group.
 local function GroupChannel()
     if IsInRaid and IsInRaid() then
@@ -300,7 +308,7 @@ end
 -- old group's chat no longer matters. Called when you leave a group (the next one is always a new party).
 ns.wasInGroup = false
 local function OnGroupRosterUpdate()
-    local inGroup = IsInGroup and IsInGroup() or false
+    local inGroup = InAnyGroup()
     if ns.wasInGroup and not inGroup then
         announcedOnce = false
         ns.lastAnnouncedBoss = nil
@@ -595,9 +603,15 @@ local function AnnounceLines(info, encounterID)
 end
 
 -- Lines go out one at a time with a pause between them, from one queue shared by all drops.
-local sendQueue, sending = {}, false
-local function PumpQueue()
-    if not GroupChannel() then
+-- sendGen grows each time the queue is wiped: a timer of the old queue then stops instead of running a second
+-- pump next to the new one (two pumps would break the pause between lines).
+local sendQueue, sending, sendGen = {}, false, 0
+local function PumpQueue(gen)
+    if gen ~= sendGen then
+        return
+    end
+    local channel = GroupChannel() -- now, not when queued: the party may have become a raid meanwhile
+    if not channel then
         wipe(sendQueue)
         sending = false
         return
@@ -611,7 +625,7 @@ local function PumpQueue()
     if not locked then
         -- protected: an error here (the group gone since the line was queued) would leave `sending` set for good
         -- and nothing would ever be announced again this session
-        local ok, err = pcall(entry.send, entry.text, entry.channel)
+        local ok, err = pcall(entry.send, entry.text, channel)
         if ok and entry.onSent then
             ok, err = pcall(entry.onSent)
         end
@@ -620,9 +634,11 @@ local function PumpQueue()
         end
     end
     if #sendQueue > 0 and C_Timer and C_Timer.After then
-        C_Timer.After(SEND_INTERVAL, PumpQueue)
+        C_Timer.After(SEND_INTERVAL, function()
+            PumpQueue(gen)
+        end)
     elseif #sendQueue > 0 then
-        PumpQueue()
+        PumpQueue(gen)
     else
         sending = false
     end
@@ -636,15 +652,16 @@ WipeOutbox = function()
     ns.pendingCount = 0
     wipe(sendQueue)
     sending = false
+    sendGen = sendGen + 1
 end
 
-local function Enqueue(lines, channel, send, onSent)
+local function Enqueue(lines, send, onSent)
     for _, text in ipairs(lines) do
-        sendQueue[#sendQueue + 1] = { text = text, channel = channel, send = send, onSent = onSent }
+        sendQueue[#sendQueue + 1] = { text = text, send = send, onSent = onSent }
     end
     if not sending then
         sending = true
-        PumpQueue()
+        PumpQueue(sendGen)
     end
 end
 
@@ -679,7 +696,7 @@ local function Announce(info, encounterID, key)
         SendComm("A:" .. key .. ":" .. ItemIDOf(item), channel) -- best effort; failure changes nothing else
     end
     local lines, commit = AnnounceLines(info, encounterID)
-    Enqueue(lines, channel, send, commit)
+    Enqueue(lines, send, commit)
     return true
 end
 
@@ -695,13 +712,6 @@ local function IsCheapItem(link)
     end
     local best, _, auction = ns.ItemPrice(link, true)
     return auction ~= nil and best ~= nil and best < limit * 100
-end
-
-local function InAnyGroup()
-    if not IsInGroup then
-        return false
-    end
-    return IsInGroup() or (LE_PARTY_CATEGORY_INSTANCE ~= nil and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)) or false
 end
 
 -- A finished roll: announced to the group when announcing is on and no other member's addon claimed or posted it

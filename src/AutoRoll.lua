@@ -91,6 +91,24 @@ local function ItemKind(link)
     return classID, equipLoc
 end
 
+local MAIN_HAND, OFF_HAND = 16, 17
+
+-- The item in a slot. An empty off hand next to a two-hander counts as that two-hander: a one-handed item would
+-- replace it, so the off hand is not really free.
+local function WornLink(slot)
+    local ok, worn = pcall(GetInventoryItemLink, "player", slot)
+    if ok and type(worn) == "string" then
+        return worn
+    end
+    if slot == OFF_HAND then
+        local okMain, main = pcall(GetInventoryItemLink, "player", MAIN_HAND)
+        if okMain and type(main) == "string" and select(2, ItemKind(main)) == "INVTYPE_2HWEAPON" then
+            return main
+        end
+    end
+    return nil
+end
+
 -- The lowest item level you wear among the slots the item fits, or nil when one of them is empty (anything
 -- fills an empty slot) or its level is not known yet.
 local function WornLevel(slots)
@@ -99,8 +117,8 @@ local function WornLevel(slots)
     end
     local lowest
     for _, slot in ipairs(slots) do
-        local ok, worn = pcall(GetInventoryItemLink, "player", slot)
-        local level = ok and type(worn) == "string" and ItemLevel(worn) or nil
+        local worn = WornLink(slot)
+        local level = worn and ItemLevel(worn) or nil
         if not level then
             return nil
         end

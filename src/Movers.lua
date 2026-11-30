@@ -185,14 +185,15 @@ local function RegisterSpartanUI(m)
 end
 
 -- Called once after login, when every UI addon has loaded. Only one addon may own a frame's position, so the
--- first full UI suite that takes it wins; the position-free editors (Edit Mode, EllesmereUI) always join.
+-- first full UI suite that takes it wins; EllesmereUI always joins. Edit Mode joins only when no suite owns the
+-- frame: its library drags the frame itself, which would fight the suite's mover.
 local function RegisterMovers()
     for _, m in ipairs(MOVABLES) do
-        if not (RegisterElvUI(m) or RegisterTukUI(m)) then
-            RegisterSpartanUI(m)
-        end
+        local owned = RegisterElvUI(m) or RegisterTukUI(m) or RegisterSpartanUI(m)
         RegisterEllesmereUI(m)
-        RegisterEditMode(m)
+        if not owned then
+            RegisterEditMode(m)
+        end
     end
 end
 

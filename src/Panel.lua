@@ -78,6 +78,8 @@ local function AccentChoices()
     return list
 end
 
+local accentSetting -- the panel's accent setting, once the panel is built: the color picker goes through it
+
 -- Opens the game's color picker on the custom accent color; every change shows at once and picks "custom".
 -- Cancel puts back the color and the choice from before. Handles both the current picker API and the older one.
 local function PickAccentColor()
@@ -91,7 +93,13 @@ local function PickAccentColor()
         r, g, b = ns.RGB("gold")
     end
     local function Apply(hex, choice)
-        ns.db.accentCustom, ns.db.accent = hex, choice
+        ns.db.accentCustom = hex
+        -- a new choice goes through the setting, so the panel's dropdown shows it (its callback applies the color)
+        if accentSetting and ns.db.accent ~= choice and pcall(accentSetting.SetValue, accentSetting, choice)
+            and ns.db.accent == choice then
+            return
+        end
+        ns.db.accent = choice
         SettingChanged("accent")
     end
     local function Changed()
@@ -259,7 +267,7 @@ local function RegisterPanel()
             end
             return container:GetData()
         end
-        return Settings.CreateDropdown(category, setting, Options, tooltip)
+        return Settings.CreateDropdown(category, setting, Options, tooltip), setting
     end
 
     -- ===== Main page: general =====
@@ -273,7 +281,7 @@ local function RegisterPanel()
     end)
     AddBool(main, "minimapButton", L("minimap_opt"), L("minimap_opt_tip"), ON_CHANGE.minimapButton)
     Header(main, L("hdr_look"))
-    AddChoice(main, "accent", L("accent"), L("accent_tip"), AccentChoices(), ON_CHANGE.accent)
+    _, accentSetting = AddChoice(main, "accent", L("accent"), L("accent_tip"), AccentChoices(), ON_CHANGE.accent)
     AddButton(main, L("accent_custom"), L("accent_pick"), PickAccentColor, L("accent_pick_tip"))
     AddButton(main, L("rw_demo_name"), L("rw_demo"), function() SummaryCall(ns.RollWindow.Demo) end, L("rw_demo_tip"))
     -- (Setup.lua loads after this file; the panel is registered once every file has loaded)

@@ -188,7 +188,7 @@ local function Exists(file)
     local ok = pcall(probe.SetTexture, probe, file)
     local okID, id = pcall(probe.GetTextureFileID, probe)
     probe:SetTexture(nil)
-    existing[file] = ok and okID and id ~= nil
+    existing[file] = ok and okID and type(id) == "number" and id > 0 -- some clients answer 0 for a missing file
     return existing[file]
 end
 

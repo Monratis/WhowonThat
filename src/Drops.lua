@@ -36,10 +36,12 @@ local function ScheduleDrop(info, encounterID, lootListKey)
         return
     end
     SummaryCall(ns.Summary.RecordWin, info, encounterID, lootListKey) -- remembered for the dungeon summary window
-    if ns.IsCheapItem(info.itemHyperlink) then
-        return -- not in the roll window and not announced; the summary window still lists it
-    end
+    -- The roll window skips cheap items itself, but it must still hear the end of one it already shows: the price
+    -- can become known only while the roll runs, and an unfinished drop would hold up its queue.
     SummaryCall(ns.RollWindow.OnFinished, info, encounterID, lootListKey)
+    if ns.IsCheapItem(info.itemHyperlink) then
+        return -- not announced; the summary window still lists it
+    end
     if AnnounceActive() and C_Timer and C_Timer.After then
         local state
         local key = DropKey(encounterID, lootListKey)
@@ -195,7 +197,6 @@ end
 local function Summarize(p)
     local rec = items[p.item]
     items[p.item] = nil
-    local me = UnitName("player")
     local winnerKey = p.short or p.player
     local info = { itemHyperlink = p.item, allPassed = p.allPassed or false, rollInfos = {} }
     local winnerEntry
@@ -204,7 +205,7 @@ local function Summarize(p)
             local state = KIND_TO_STATE[e.type]
             if state then
                 local r = { playerName = e.full or key, state = state, roll = e.roll,
-                    isWinner = (key == winnerKey), isSelf = (key == me) }
+                    isWinner = (key == winnerKey), isSelf = ns.IsSelfSender(e.full or key) }
                 info.rollInfos[#info.rollInfos + 1] = r
                 if r.isWinner then
                     winnerEntry = r
@@ -214,7 +215,8 @@ local function Summarize(p)
     end
     if not p.allPassed and p.player then
         if not winnerEntry then
-            winnerEntry = { playerName = p.player, state = ROLL_STATE.NoRoll, isWinner = true, isSelf = (winnerKey == me) }
+            winnerEntry = { playerName = p.player, state = ROLL_STATE.NoRoll, isWinner = true,
+                isSelf = ns.IsSelfSender(p.player) }
             info.rollInfos[#info.rollInfos + 1] = winnerEntry
         end
         if p.wonType and KIND_TO_STATE[p.wonType] then

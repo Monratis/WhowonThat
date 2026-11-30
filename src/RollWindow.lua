@@ -113,6 +113,10 @@ local function CheckRun()
         run.luck = type(run.luck) == "table" and run.luck or {}
         results, luck = run.board, run.luck
         userClosed = nil
+    elseif not run and resultsRun then
+        -- the run ended with the group: later rolls (open world) must not land on its saved board
+        resultsRun = nil
+        results, luck = {}, {}
     end
 end
 
@@ -2574,9 +2578,9 @@ function Tie.FromChat(d, p, n)
     if p.tieRoll then
         return false
     end
-    if not p.revealAt then
-        p.roll = p.chatRoll -- the history may already hold the extra roll as the player's number
-    end
+    -- the history may already hold the extra roll as the player's number (even one already on screen): the first
+    -- chat number is the real first roll, or the row would read "87 » 87"
+    p.roll = p.chatRoll
     p.tieRoll = n
     return true
 end
@@ -2684,7 +2688,12 @@ function Tie.OnChatLoot(msg)
             end
         end
     end
-    local target = tieTarget or best
+    -- Two copies of one item: a number for the second copy must not pass for the tie-break of the first. The game
+    -- rolls the tie only after everyone rolled, so the tie wins only when its drop is complete.
+    local target = best
+    if tieTarget and (not best or Follow.AllIn(tieTarget)) then
+        target = tieTarget
+    end
     if target then
         local p = target.players[short]
         if Tie.FromChat(target, p, r.roll) and current == target then
@@ -2766,8 +2775,14 @@ local function SetEnabled(on)
     if on then
         OnZone()
     else
+        -- the drop on screen goes last: retiring it moves on to the next one, which should be gone by then
         for i = #queue, 1, -1 do
-            Retire(queue[i])
+            if queue[i] ~= current then
+                Retire(queue[i])
+            end
+        end
+        if current then
+            Retire(current)
         end
         HideWindow(false)
     end

@@ -238,8 +238,11 @@ local function SummaryOnZone()
     local run = ns.summaryRun
     RunLog.EnsureIcon(run)
     if id then
-        -- same instance: back from the graveyard / a repair trip, or a zone change inside it
-        if run and run.id == id and not (run.ended and run.left) then
+        -- same instance: back from the graveyard / a repair trip, or a zone change inside it. The wings of Dire Maul
+        -- (and Stratholme) share one instance ID: another wing is a new run even when the old one never ended.
+        local here = run and run.wing and RunLog.WingHere()
+        local otherWing = here ~= nil and here ~= run.wing
+        if run and run.id == id and not (run.ended and run.left) and not otherWing then
             RunLog.NoteWing(run)
             run.left, run.leftAt = nil, nil
             SnapshotRoster(run)
