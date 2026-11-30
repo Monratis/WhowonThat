@@ -81,6 +81,10 @@ local Advance, Idle, RenderRoll, RenderBoard, Retire, StartAnimating
 local Rarity = {} -- rarity effects of the drop on screen (src/RollFX.lua decides which ones an item gets)
 local Early = {}  -- a roll shown from its very start: the window opens at START_LOOT_ROLL, reels spin at once
 local Follow = {} -- several rolls at once: the window shows the drops the game has already decided first
+local Tie = {}    -- two best numbers alike: the game rolls again for those players, the window shows that extra roll
+Tie.PAUSE = 0.4          -- seconds the tie is on screen before the game's extra roll starts spinning
+Tie.SPIN = SPIN          -- the extra roll spins like any other number
+Tie.ARROW = " \194\187"  -- " »" between the tied number and the extra roll (in every game font)
 
 local function Enabled()
     return ns.db ~= nil and ns.db.rollWindow ~= false
@@ -312,6 +316,10 @@ local function MakeRollRow()
     row.num:SetPoint("RIGHT")
     row.num:SetJustifyH("RIGHT")
     row.numPop = MakePop(row.box, 1.9, 0.35)
+    row.from = Text(row, 11, true) -- the tied number, left of the extra roll ("55 »")
+    row.from:SetPoint("RIGHT", row.num, "LEFT", -3, 0)
+    row.tie = Text(row, 9, true)   -- the TIE badge after the name
+    row.tie:SetTextColor(ns.RGB("near"))
     return row
 end
 
@@ -909,7 +917,44 @@ local function Better(a, b)
     if a.roll ~= b.roll then
         return a.roll > b.roll
     end
+    -- the same number: the game's extra roll decides, once both have landed on screen
+    if a.tieShown and b.tieShown and a.tieRoll ~= b.tieRoll then
+        return a.tieRoll > b.tieRoll
+    end
     return a.order < b.order
+end
+
+-- A player whose landed number shares the best place with someone else's (the game then rolls again for them),
+-- or who already got that extra roll.
+function Tie.Tied(d, p)
+    if not (p.shown and Rolls(p)) then
+        return false
+    end
+    if p.tieRoll then
+        return true
+    end
+    local same = false
+    for _, q in ipairs(d.list) do
+        if q ~= p and q.shown and Rolls(q) then
+            if q.st.rank < p.st.rank or (q.st.rank == p.st.rank and q.roll > p.roll) then
+                return false -- someone is ahead: this tie decides nothing
+            end
+            if q.st.rank == p.st.rank and q.roll == p.roll then
+                same = true
+            end
+        end
+    end
+    return same
+end
+
+-- The extra roll is still to land (or still spinning).
+function Tie.Pending(d)
+    for _, p in ipairs(d.list) do
+        if p.tieRevealAt and not p.tieShown then
+            return true
+        end
+    end
+    return false
 end
 
 local function Leader(d)
@@ -1107,6 +1152,9 @@ local function MissedBy(d)
     if not (me and w and me ~= w and Rolls(me) and Rolls(w) and me.st.rank == w.st.rank) then
         return ""
     end
+    if me.tieRoll and w.tieRoll and me.roll == w.roll then
+        return "  " .. ns.CODES.bad .. L("rw_tie_lost") .. "|r"
+    end
     local diff = w.roll - me.roll
     if diff > MISSED_BY then
         return ""
@@ -1141,6 +1189,9 @@ local function StatusText(d)
     end
     if not d.done and chosen < #d.list then
         return MUTED .. L("rw_choosing", chosen, #d.list) .. "|r"
+    end
+    if Tie.Pending(d) then
+        return ns.CODES.near .. L("rw_tie_roll") .. "|r"
     end
     return ns.CODES.text .. L("rw_rolling") .. "|r " .. MyPosition(d)
 end
@@ -1198,6 +1249,26 @@ local function PaintRollRow(row, p, d, leader, index)
         row.ninja:ClearAllPoints()
         row.ninja:SetPoint("LEFT", row.name, "LEFT", math.min(row.name:GetStringWidth() or 0, nameW) + 4, 0)
     end
+    local tied = Tie.Tied(d, p)
+    row.tie:SetShown(tied)
+    if tied then
+        row.tie:SetText(L("rw_tie"))
+        row.tie:SetTextColor(ns.RGB("near"))
+        row.tie:ClearAllPoints()
+        row.tie:SetPoint("LEFT", row.name, "LEFT",
+            math.min(row.name:GetStringWidth() or 0, nameW) + 4 + ((ninja or offSpec) and 16 or 0), 0)
+    end
+    -- the extra roll under way or landed: the tied number moves left of it ("55 » 87"), the choice icon makes room
+    local extra = p.shown and Rolls(p) and p.tieRevealAt ~= nil
+    row.from:SetShown(extra)
+    row.choice:ClearAllPoints()
+    if extra then
+        row.from:SetText(p.roll .. Tie.ARROW)
+        row.from:SetTextColor(ns.RGB("muted"))
+        row.choice:SetPoint("RIGHT", row.from, "LEFT", -4, 0)
+    else
+        row.choice:SetPoint("RIGHT", -48, 0)
+    end
     local letter = st and ns.KindLetter(st.kind)
     if letter then
         local c = KIND_RGB[st.kind]
@@ -1227,8 +1298,10 @@ local function PaintRollRow(row, p, d, leader, index)
         row.num:SetText(p.out and "-" or "")
         row.num:SetTextColor(ns.RGB("dim"))
     elseif p.shown and Rolls(p) then
-        row.num:SetText(p.roll)
-        if isWinner then
+        row.num:SetText(extra and (p.tieShown and p.tieRoll or "?") or p.roll) -- the spin is drawn by OnUpdate
+        if extra and not p.tieShown then
+            row.num:SetTextColor(ns.RGB("muted"))
+        elseif isWinner then
             row.num:SetTextColor(ns.RGB("good"))
         elseif leader == p then
             row.num:SetTextColor(ar, ag, ab)
@@ -1640,6 +1713,16 @@ local function Tick(self, elapsed)
                     busy = true
                     row.num:SetText(DOTS[math.floor(now * 3) % 3 + 1])
                 end
+                if p.shown and p.tieRevealAt and not p.tieShown then
+                    busy = true
+                    if now >= p.tieRevealAt and now >= (row.nextTieSpin or 0) then
+                        local prog = math.min(1, (now - p.tieRevealAt) / Tie.SPIN)
+                        local flicker = math.random()
+                        row.num:SetText(math.random(1, 100))
+                        row.num:SetTextColor(1, 0.8 + 0.2 * flicker, 0.45 + 0.55 * flicker)
+                        row.nextTieSpin = now + 0.03 + 0.25 * prog * prog
+                    end
+                end
             end
         end
         busy = Rarity.Effects(d, now, elapsed) or busy
@@ -1785,7 +1868,8 @@ function Rarity.ResultSound(d)
     end
     local me = Me(d)
     if me and me.st and me.st.kind ~= "pass" then
-        RollFX.SoundAny("IG_QUEST_LOG_ABANDON_QUEST", "IG_MAINMENU_CLOSE")
+        RollFX.SoundAny("UI_GARRISON_MISSION_COMPLETE_MISSION_FAIL_STINGER", "IG_QUEST_LOG_ABANDON_QUEST",
+            "IG_MAINMENU_CLOSE")
     else
         Sound("LOOT_WINDOW_COIN_SOUND")
     end
@@ -1844,7 +1928,8 @@ local function ChatLine(d)
         text = w.isSelf and L("chat_you_won", d.item) or L("chat_won", d.item, ClassText(w.short, w.class))
         if w.st and w.roll then
             local kind = w.st.kind == "greed" and L("chat_greed") or (w.st.tag and L("chat_need_os") or L("chat_need"))
-            text = text .. " " .. MUTED .. "(" .. kind .. " " .. w.roll .. ")|r"
+            local roll = w.tieRoll and (w.roll .. Tie.ARROW .. " " .. w.tieRoll) or w.roll
+            text = text .. " " .. MUTED .. "(" .. kind .. " " .. roll .. ")|r"
         end
     end
     ns.Emit(DEFAULT_CHAT_FRAME, ns.CODES.brand .. "WWT|r " .. text, "SYSTEM")
@@ -1856,6 +1941,13 @@ end
 
 local function Celebrate(d)
     if d.retired then
+        return
+    end
+    local wait = (d.lastLanding or 0) - GetTime()
+    if wait > 0.05 then
+        After(wait + CELEBRATE_DELAY, function() -- an extra roll came in late: the winner waits until it lands
+            Celebrate(d)
+        end)
         return
     end
     d.celebrated = true
@@ -2059,8 +2151,49 @@ local function ScheduleReveals(d)
     d.nextReveal = t
 end
 
+-- An extra roll lands: the tie is settled on screen.
+function Tie.Settle(d, p)
+    if d.retired then
+        return
+    end
+    p.tieShown = true
+    d.leader = Leader(d)
+    if d == current and win then
+        RenderRoll()
+        if p.row then
+            Play(p.row.numPop)
+            if d.leader == p then
+                FlashRow(p.row, 1, 1, 1)
+            end
+        end
+        Sound("IG_MAINMENU_OPTION_CHECKBOX_ON")
+    end
+end
+
+-- Extra rolls that arrived since the last call: once every number of the drop has landed and the tie has been
+-- on screen a moment, they spin one after another.
+function Tie.Schedule(d)
+    local now = GetTime()
+    local start = math.max(now, d.lastLanding or 0) + Tie.PAUSE
+    for _, p in ipairs(d.list) do
+        if p.tieRoll and p.revealAt and not p.tieRevealAt then
+            local t = math.max(start, d.nextTie or 0)
+            p.tieRevealAt = t
+            d.nextTie = t + REVEAL_GAP
+            d.lastLanding = math.max(d.lastLanding or 0, t + Tie.SPIN)
+            After(t + Tie.SPIN - now, function()
+                Tie.Settle(d, p)
+            end)
+            if d == current then
+                StartAnimating()
+            end
+        end
+    end
+end
+
 local function Present(d)
     ScheduleReveals(d)
+    Tie.Schedule(d)
     if d.done and not d.celebrateAt then
         local now = GetTime()
         d.celebrateAt = math.max(now, d.lastLanding or 0) + CELEBRATE_DELAY
@@ -2201,6 +2334,7 @@ local function Merge(d, info, finished)
                 d.list[#d.list + 1] = p
             end
             if p then
+                Tie.Join(d, p)
                 p.guess = nil
                 if not p.class and UsableName(r.playerClass) then
                     p.class = r.playerClass
@@ -2212,8 +2346,12 @@ local function Merge(d, info, finished)
                 if st then
                     p.st = st
                 end
-                if PlainNumber(r.roll) and not p.roll then
-                    p.roll = r.roll
+                if PlainNumber(r.roll) then
+                    if not p.roll then
+                        p.roll = r.roll
+                    elseif r.roll ~= p.roll and not p.tieRoll then
+                        p.tieRoll = r.roll -- a new number after a tie: the game's extra roll
+                    end
                 end
                 if r.isWinner == true then
                     d.winner = p
@@ -2327,7 +2465,7 @@ local function Replay(old)
     d.replay = true
     for _, o in ipairs(old.list) do
         local p = { full = o.full, short = o.short, order = o.order, class = o.class, isSelf = o.isSelf,
-            st = o.st, roll = o.roll, out = o.out }
+            st = o.st, roll = o.roll, tieRoll = o.tieRoll, out = o.out }
         d.players[p.short] = p
         d.list[#d.list + 1] = p
         if o == old.winner then
@@ -2383,6 +2521,83 @@ local function OnFinished(info, encounterID, lootListKey)
         key = "chat:" .. chatSeq -- the chat fallback has no drop key
     end
     Update(key, info, true)
+end
+
+-- The game's own "Need Roll - 55 for [item] by X" lines (hidden in chat while the window is on). A second such
+-- line for the same player and item is the extra roll after a tie; it is caught here too, in case the loot
+-- history keeps only one number per player.
+function Tie.FromChat(d, p, n)
+    if not p.chatRoll then
+        p.chatRoll = n
+        return false
+    end
+    if p.tieRoll then
+        return false
+    end
+    if not p.revealAt then
+        p.roll = p.chatRoll -- the history may already hold the extra roll as the player's number
+    end
+    p.tieRoll = n
+    return true
+end
+
+-- Chat lines can come before the loot history (handled a moment later) has put the player in the drop: their
+-- numbers wait here, for a minute at most, and join the player when the drop names them (see Merge).
+Tie.early = {} -- ["itemID:name"] = { at = time, numbers }
+Tie.earlyCount = 0
+
+function Tie.Keep(id, short, n)
+    local now = GetTime()
+    if Tie.earlyCount >= 100 then
+        wipe(Tie.early)
+        Tie.earlyCount = 0
+    end
+    local key = id .. ":" .. short
+    local e = Tie.early[key]
+    if not e or now - e.at > 60 then
+        e = { at = now }
+        Tie.early[key] = e
+        Tie.earlyCount = Tie.earlyCount + 1
+    end
+    e[#e + 1] = n
+end
+
+function Tie.Join(d, p)
+    local key = tostring(d.itemID) .. ":" .. p.short
+    local e = Tie.early[key]
+    if not e then
+        return
+    end
+    Tie.early[key] = nil
+    if GetTime() - e.at <= 60 then
+        for _, n in ipairs(e) do
+            Tie.FromChat(d, p, n)
+        end
+    end
+end
+
+function Tie.OnChatLoot(msg)
+    if not Enabled() or type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then
+        return
+    end
+    local r = ns.Parse(msg)
+    if not (r and r.item and r.short and PlainNumber(r.roll) and (r.kind == "need" or r.kind == "greed")) then
+        return
+    end
+    local id, short = ns.ItemIDOf(r.item), ShortName(r.short)
+    if not id then
+        return
+    end
+    for _, d in ipairs(queue) do
+        local p = d.players[short]
+        if p and d.itemID == id and not d.retired then
+            if not d.celebrated and Tie.FromChat(d, p, r.roll) and current == d then
+                Present(d)
+            end
+            return
+        end
+    end
+    Tie.Keep(id, short, r.roll)
 end
 
 -- A roll we may roll on opens the window at once, before anyone has chosen: the drop is shown from the roll's own
@@ -2523,17 +2738,17 @@ end
 
 -- /wwt demo [quality] [win]: a made-up roll with you and four others, so the window can be seen (and placed) any
 -- time. The quality (poor .. legendary, or 0 .. 5) picks the sample item; "win" lets you win it.
-local DEMO_ITEMS = { -- [quality] = sample item
-    [0] = "|cff9d9d9d|Hitem:4865::::::::::::::|h[Ruined Pelt]|h|r",
-    [1] = "|cffffffff|Hitem:2589::::::::::::::|h[Linen Cloth]|h|r",
-    [2] = "|cff1eff00|Hitem:10400::::::::::::::|h[Blackened Defias Leggings]|h|r",
-    [3] = "|cff0070dd|Hitem:10399::::::::::::::|h[Blackened Defias Armor]|h|r",
-    [4] = "|cffa335ee|Hitem:12640::::::::::::::|h[Lionheart Helm]|h|r",
-    [5] = "|cffff8000|Hitem:19019::::::::::::::|h[Thunderfury, Blessed Blade of the Windseeker]|h|r",
-}
-DEMO_ITEMS.words = { poor = 0, grey = 0, gray = 0, common = 1, white = 1, uncommon = 2, green = 2, rare = 3,
-    blue = 3, epic = 4, purple = 4, legendary = 5, orange = 5 }
 local function Demo(args)
+    local DEMO_ITEMS = { -- [quality] = sample item
+        [0] = "|cff9d9d9d|Hitem:4865::::::::::::::|h[Ruined Pelt]|h|r",
+        [1] = "|cffffffff|Hitem:2589::::::::::::::|h[Linen Cloth]|h|r",
+        [2] = "|cff1eff00|Hitem:10400::::::::::::::|h[Blackened Defias Leggings]|h|r",
+        [3] = "|cff0070dd|Hitem:10399::::::::::::::|h[Blackened Defias Armor]|h|r",
+        [4] = "|cffa335ee|Hitem:12640::::::::::::::|h[Lionheart Helm]|h|r",
+        [5] = "|cffff8000|Hitem:19019::::::::::::::|h[Thunderfury, Blessed Blade of the Windseeker]|h|r",
+    }
+    DEMO_ITEMS.words = { poor = 0, grey = 0, gray = 0, common = 1, white = 1, uncommon = 2, green = 2, rare = 3,
+        blue = 3, epic = 4, purple = 4, legendary = 5, orange = 5 }
     local quality, youWin = 4, false
     for word in tostring(args or ""):lower():gmatch("%S+") do
         if word == "win" then
@@ -2615,6 +2830,7 @@ end
 -- ===== shared with the other files =====
 ns.RollWindow = {
     OnProgress = OnProgress, OnFinished = OnFinished, OnStartRoll = OnStartRoll, OnRollGone = OnRollGone, OnZone = OnZone,
+    OnChatLoot = Tie.OnChatLoot,
     SetEnabled = SetEnabled, Open = Open, Toggle = Toggle, ResetPos = ResetPos, Demo = Demo,
 }
 -- used by Movers.lua

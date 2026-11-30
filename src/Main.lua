@@ -106,9 +106,10 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
                 C_Timer.After(3, MarkExistingDrops) -- the history is sometimes ready only a moment after login
             end
             f:RegisterEvent("LOOT_HISTORY_UPDATE_DROP")
-        else
-            f:RegisterEvent("CHAT_MSG_LOOT") -- fallback: assemble rolls from chat messages
         end
+        -- without the loot history: rolls are assembled from chat; with it: the roll window watches for the
+        -- extra roll the game makes after a tie
+        f:RegisterEvent("CHAT_MSG_LOOT")
         UpdateGroupEvents() -- to see announcements made by other players (only when announcing)
         ns.wasInGroup = IsInGroup and IsInGroup() or false
         f:RegisterEvent("GROUP_ROSTER_UPDATE") -- leaving a group resets the announcement state
@@ -166,7 +167,11 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
     elseif event == "LOOT_HISTORY_UPDATE_DROP" then
         OnDropUpdate(arg1, arg2)
     elseif event == "CHAT_MSG_LOOT" then
-        OnLoot(arg1)
+        if HAS_HISTORY then
+            SummaryCall(ns.RollWindow.OnChatLoot, arg1)
+        else
+            OnLoot(arg1)
+        end
     end
 end)
 

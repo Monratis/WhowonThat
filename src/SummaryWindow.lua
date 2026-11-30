@@ -67,6 +67,32 @@ local function FitButton(b, minWidth)
     b:SetWidth(math.max(minWidth, math.ceil(textW) + 24))
 end
 
+-- The item count and the gold total share the footer with the Details and Close buttons: both get only the room
+-- left of the buttons. A long total drops its copper, then its silver, then the "Total value:" label; whatever is
+-- still too wide is cut with "...", so no button ever covers the gold.
+local function FitFooter(fr, width, total, priced)
+    local buttons = (fr.closeBtn:GetWidth() or 0) + 6 + (fr.detailsBtn:GetWidth() or 0)
+    local room = math.max(40, width - (SUMMARY_PAD + 2) - buttons - (SUMMARY_PAD + 4) - 8)
+    for _, fs in ipairs({ fr.count, fr.value }) do
+        fs:SetWidth(0) -- measure the whole text first
+    end
+    if priced > 0 then
+        ns.FitMoney(fr.value, total, room, function(money)
+            return ns.L("total_value", money)
+        end)
+        if (fr.value:GetStringWidth() or 0) > room then
+            ns.FitMoney(fr.value, total, room)
+        end
+    else
+        fr.value:SetText("")
+    end
+    for _, fs in ipairs({ fr.count, fr.value }) do
+        if (fs:GetStringWidth() or 0) > room then
+            fs:SetWidth(room)
+        end
+    end
+end
+
 -- A Need win of an item that is not for the winner's class (cannot wear it, wrong primary stat): ninja loot, red.
 local function CantUse(d)
     return ns.db and ns.db.flagUnusable and d.kind == "need" and not CanClassUse(d.player.class, d.item) or false
@@ -266,8 +292,7 @@ function ns.RenderSummary()
         .. (unusable > 0 and (SUMMARY_DOT .. ns.CODES.bad .. ns.L("ninja_footer", unusable) .. "|r") or ""))
     fr.detailsBtn:SetText(ns.summaryDetails and ns.L("board") or ns.L("details"))
     FitButton(fr.detailsBtn, fr.detailsBtn.minWidth)
-    local total, priced = ns.RunValue(run, mineOnly)
-    fr.value:SetText(priced > 0 and ns.L("total_value", ns.FormatMoney(total)) or "")
+    FitFooter(fr, width, ns.RunValue(run, mineOnly))
 end
 
 -- The game's red panel button with the dialog look; otherwise a dark button with an accent edge, skinned by
@@ -517,16 +542,21 @@ local function CreateSummaryFrame()
     fr.count = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     fr.count:SetPoint("BOTTOMLEFT", SUMMARY_PAD + 4, 19)
     fr.count:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    fr.count:SetJustifyH("LEFT")
+    fr.count:SetWordWrap(false)
 
     fr.value = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     fr.value:SetPoint("BOTTOMLEFT", SUMMARY_PAD + 4, 6)
     fr.value:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    fr.value:SetJustifyH("LEFT")
+    fr.value:SetWordWrap(false)
 
     local function Close()
         fr:Hide()
     end
     local close = MakeButton(fr, ns.L("close"), 80)
     close:SetPoint("BOTTOMRIGHT", -(SUMMARY_PAD + 2), 13)
+    fr.closeBtn = close
     close:SetScript("OnClick", Close)
     fr.detailsBtn = MakeButton(fr, ns.L("details"), 80)
     fr.detailsBtn:SetPoint("RIGHT", close, "LEFT", -6, 0)

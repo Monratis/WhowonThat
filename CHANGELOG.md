@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.19.0
+
+- Ties are shown in the roll window: when the best numbers are the same, the tied players get a TIE badge, the game's extra roll spins and lands next to the first number (e.g. 55 » 87), and the winner is decided by it. The chat result line shows both numbers too.
+- The roll window reacts to the game's rolls at once (it used to wait a quarter of a second before looking at each update).
+- A new sound when you roll and lose.
+- The loot summary: the gold total and the item count never run under the Details and Close buttons any more; a long total leaves out the copper, then the silver.
+
 ## 4.18.1
 
 - The own loot toast is no longer an option: it is always on while the roll window is.

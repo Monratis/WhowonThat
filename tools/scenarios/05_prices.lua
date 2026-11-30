@@ -33,7 +33,7 @@ end
 return {
     { "Auctionator installed: the window shows the total of the scanned items", function(w, t)
         local me = run(w, nil, price)
-        t.has(World.screen(me), "1g 23s 45c")
+        t.has(World.screen(me), "1g 23s") -- the copper may be left out when the footer is short of room
     end },
 
     { "the Auctionator API is called with the addon's own caller ID", function(w, t)
@@ -114,5 +114,22 @@ return {
                 LastPrice = function(_, id) return id == 12640 and { 1, 70000 } or nil end }
         end)
         t.has(World.screen(me), "7g")
+    end },
+
+    { "a huge total never runs under the Details and Close buttons", function(w, t)
+        local me = run(w, nil, function() return 987654321 end) -- 98765g 43s 21c
+        for _, details in ipairs({ false, true }) do
+            if details then
+                me.env.WhoWonThatSummaryFrame.detailsBtn:GetScript("OnClick")()
+            end
+            local fr = me.env.WhoWonThatSummaryFrame
+            local room = fr:GetWidth() - 14 - fr.closeBtn:GetWidth() - 6 - fr.detailsBtn:GetWidth() - 16
+            for _, fs in ipairs({ fr.value, fr.count }) do
+                local shown = math.min(fs:GetStringWidth(), (fs:GetWidth() or 0) > 0 and fs:GetWidth() or math.huge)
+                t.ok(shown <= room, "the footer text fits left of the buttons")
+            end
+            t.has(World.screen(me), "98765g")
+        end
+        t.eq(#me.errors, 0)
     end },
 }
