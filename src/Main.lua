@@ -1,7 +1,7 @@
 -- Who Won That: event frame, slash command registration and event routing.
 local ADDON, ns = ...
 
-local ADDON, ApplyDetail, DEFAULTS, Filter = ns.ADDON, ns.ApplyDetail, ns.DEFAULTS, ns.Filter
+local ApplyDetail, DEFAULTS, Filter = ns.ApplyDetail, ns.DEFAULTS, ns.Filter
 local HAS_HISTORY, HandleSlash, InAnyGroup, MarkExistingDrops = ns.HAS_HISTORY, ns.HandleSlash, ns.InAnyGroup, ns.MarkExistingDrops
 local OnAddonMessage, OnDropUpdate, OnGroupChat = ns.OnAddonMessage, ns.OnDropUpdate, ns.OnGroupChat
 local OnGroupRosterUpdate, OnLoot, RegisterComm, RegisterPanel = ns.OnGroupRosterUpdate, ns.OnLoot, ns.RegisterComm, ns.RegisterPanel
@@ -114,11 +114,11 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         ns.wasInGroup = IsInGroup and IsInGroup() or false
         f:RegisterEvent("GROUP_ROSTER_UPDATE") -- leaving a group resets the announcement state
         if ns.commReady then
-            f:RegisterEvent("CHAT_MSG_ADDON")        -- claims and version messages of other members' addons
-            f:RegisterEvent("PLAYER_ENTERING_WORLD") -- version message when already grouped (login, /reload)
+            f:RegisterEvent("CHAT_MSG_ADDON") -- claims and version messages of other members' addons
         end
-        -- dungeon summary window: instance runs and the end of a dungeon. Events this client does not know are
-        -- skipped (RegisterEvent raises an error for an unknown event).
+        -- dungeon summary window: instance runs and the end of a dungeon (PLAYER_ENTERING_WORLD also sends the
+        -- version message when already grouped: login, /reload). Events this client does not know are skipped
+        -- (RegisterEvent raises an error for an unknown event).
         for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ENCOUNTER_END",
             "BOSS_KILL", "CHAT_MSG_COMBAT_HOSTILE_DEATH", "LFG_COMPLETION_REWARD", "CHALLENGE_MODE_COMPLETED", "SCENARIO_COMPLETED",
             "START_LOOT_ROLL", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "PLAYER_LOGOUT" }) do

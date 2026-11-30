@@ -212,7 +212,8 @@ end
 
 -- The stats that make an item worth having, as { str = true, ... }: from the game's own item stats, or from
 -- GearQuest's data when the client has none yet; nil when neither can tell, which never flags anything.
-local function MainStats(item)
+-- The second result is true when the answer came from the game itself (final: it will not change).
+local function ReadMainStats(item)
     local getStats = (C_Item and C_Item.GetItemStats) or GetItemStats
     if getStats then
         local ok, t = pcall(getStats, item)
@@ -224,7 +225,7 @@ local function MainStats(item)
                     found[short] = true
                 end
             end
-            return found
+            return found, true
         end
     end
     local known = GearQuestStats(item)
@@ -238,6 +239,26 @@ local function MainStats(item)
         return found
     end
     return nil
+end
+
+-- An item's stats never change, and the roll window and the summary ask about the same items on every redraw
+-- (several times per row): the game's answers are kept. GearQuest's stand-in and nil (the item is not loaded
+-- yet) are asked again next time, so the game's own stats win once they arrive.
+local STATS_MAX = 500
+local statsMemory, statsCount = {}, 0
+local function MainStats(item)
+    local stats = statsMemory[item]
+    if stats == nil then
+        local final
+        stats, final = ReadMainStats(item)
+        if final then
+            if statsCount >= STATS_MAX then
+                statsMemory, statsCount = {}, 0
+            end
+            statsMemory[item], statsCount = stats, statsCount + 1
+        end
+    end
+    return stats
 end
 
 -- True when the item has stats that matter and none of them is in `wanted`. Unknown stats, or an item with

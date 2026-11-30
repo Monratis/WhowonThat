@@ -288,10 +288,11 @@ end
 
 -- Texture of an item for the icon tile; nil when the client does not know it yet.
 local function ItemIcon(link)
-    if not GetItemInfoInstant then
+    local getInfo = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    if not getInfo then
         return nil
     end
-    local ok, _, _, _, _, icon = pcall(GetItemInfoInstant, link)
+    local ok, _, _, _, _, icon = pcall(getInfo, link)
     return ok and icon or nil
 end
 

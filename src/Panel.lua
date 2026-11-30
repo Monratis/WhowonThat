@@ -52,7 +52,10 @@ local ON_CHANGE = {
     announce = UpdateGroupEvents,
     detail = ApplyDetail,
     summary = function() SummaryCall(ns.Summary.Refresh) end,
-    showValues = function() SummaryCall(ns.Summary.Refresh) end,
+    showValues = function()
+        SummaryCall(ns.Theme.Restyle) -- the roll window keeps its header: the value in it is drawn again
+        SummaryCall(ns.Summary.Refresh)
+    end,
     accent = function()
         SummaryCall(ns.Theme.Restyle)
         SummaryCall(ns.Summary.Refresh)

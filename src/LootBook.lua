@@ -295,15 +295,29 @@ end
 
 -- The dungeon's bosses in kill order: { name, items = { itemID, ... } }: the loot table's, then (English client,
 -- where the names match) bosses killed in your runs that the table does not list.
-local function BossList(e)
-    local list, have = {}, {}
-    for _, boss in ipairs(e.key and LootTable.Dungeon(e.key) or {}) do
-        local b = { name = boss[1], npc = boss.npc, look = boss.look, items = {} }
-        for i = 2, #boss do
-            b.items[#b.items + 1] = boss[i]
+-- The loot table's bosses of a dungeon never change: built once per key. Callers only read the entries.
+local tableBosses = {} -- [loot table key] = { { name, npc, look, items, simple }, ... }
+local function TableBosses(key)
+    local list = tableBosses[key]
+    if not list then
+        list = {}
+        for _, boss in ipairs(LootTable.Dungeon(key) or {}) do
+            local b = { name = boss[1], npc = boss.npc, look = boss.look, items = {}, simple = Simple(boss[1]) or "" }
+            for i = 2, #boss do
+                b.items[#b.items + 1] = boss[i]
+            end
+            list[#list + 1] = b
         end
+        tableBosses[key] = list
+    end
+    return list
+end
+
+local function BuildBossList(e)
+    local list, have = {}, {}
+    for _, b in ipairs(e.key and TableBosses(e.key) or {}) do
         list[#list + 1] = b
-        have[Simple(boss[1]) or ""] = true
+        have[b.simple] = true
     end
     local english = not GetLocale or (GetLocale() or ""):sub(1, 2) == "en"
     if #list > 0 and not english then
@@ -319,6 +333,13 @@ local function BossList(e)
         end
     end
     return list
+end
+
+-- One draw of the front page asks for every dungeon's bosses up to three times (upgrade count, search, card):
+-- kept on the entry, which Dungeons() builds anew for each draw, so new runs are always seen.
+local function BossList(e)
+    e.bossList = e.bossList or BuildBossList(e)
+    return e.bossList
 end
 
 -- What the runs saw of one boss: kills = runs it died in; per item ID: runs it dropped in, my wins, the last winner.
@@ -396,7 +417,8 @@ end
 
 -- Pawn is slow to answer (it reads each item's tooltip) and the front page counts upgrades over every dungeon's
 -- loot, over a thousand items: asking all of them at once froze the game. Items Pawn has not answered yet are
--- asked a few per frame in the background; the book redraws once they are done if any of them is an upgrade.
+-- asked a few per frame in the background; the book redraws once they are all done (also with no upgrade among
+-- them: a dungeon is faded only once every item of it has an answer).
 local PAWN_PER_FRAME = 6
 local pawnQueue, pawnTried = {}, {} -- links waiting; [link] = true once asked (until new item data or gear)
 local pawnWorker

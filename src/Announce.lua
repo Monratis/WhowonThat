@@ -1,7 +1,7 @@
 -- Who Won That: group announcements, addon-to-addon coordination, version notice.
 local ADDON, ns = ...
 
-local ADDON, CanClassUse, EncounterName, Print = ns.ADDON, ns.CanClassUse, ns.EncounterName, ns.Print
+local CanClassUse, EncounterName, Print = ns.CanClassUse, ns.EncounterName, ns.Print
 local RollOrder, STATE_INFO, ShortName = ns.RollOrder, ns.STATE_INFO, ns.ShortName
 local UsableName = ns.UsableName
 

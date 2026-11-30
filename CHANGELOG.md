@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.19.1
+
+- Smoother during loot rolls: the roll window no longer rebuilds the item header and re-reads item stats on every roll, each loot line in chat is read once instead of twice, and other addons' messages (boss mods in raids) are skipped at once.
+- The loot summary window keeps its scroll position when someone wins an item while it is open.
+- Turning "Show item values" off now takes the value out of the roll window at once.
+- The loot book redraws faster (boss lists and dungeon names are worked out once).
+- The auto roll countdown and the roll buttons' timer bars do less work every frame.
+
 ## 4.19.0
 
 - Ties are shown in the roll window: when the best numbers are the same, the tied players get a TIE badge, the game's extra roll spins and lands next to the first number (e.g. 55 » 87), and the winner is decided by it. The chat result line shows both numbers too.
