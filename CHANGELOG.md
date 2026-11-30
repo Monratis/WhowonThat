@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.18.1
+
+- The own loot toast is no longer an option: it is always on while the roll window is.
+- The Pawn upgrade arrow is no longer an option: it always shows when Pawn is installed.
+
 ## 4.18.0
 
 - Choose the accent color of the addon's windows: gold, blue, green, purple, red, silver, your own color from the color picker, or "Match my UI" to take EllesmereUI's / ElvUI's accent (Settings > Who Won That, under Look; also in the setup guide). The default is now a clean gold, no longer the UI's accent.

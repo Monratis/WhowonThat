@@ -92,9 +92,6 @@ local function RawAnswer(link)
 end
 
 local function Answer(link)
-    if not (ns.db and ns.db.showUpgrades) then
-        return nil
-    end
     return RawAnswer(link) or nil
 end
 
@@ -139,7 +136,7 @@ end
 
 -- What the marker looks like on an upgrade (the setup guide's picture of the option): nil while it would not show.
 local function SampleMarker()
-    if not (PawnReady() and ns.db and ns.db.showUpgrades) then
+    if not PawnReady() then
         return nil
     end
     return GREEN .. ARROW .. " " .. GainText({ pct = 0.12 }) .. "|r"

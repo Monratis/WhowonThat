@@ -401,7 +401,7 @@ local function DemoSoon(delay)
     end
 end
 
-local REPLAY = { rollWindow = true, rollWinFade = true, chatLine = true, wonToast = true }
+local REPLAY = { rollWindow = true, rollWinFade = true, chatLine = true }
 
 function Pages.window(p)
     p.enter = function() DemoSoon() end
@@ -416,7 +416,6 @@ function Pages.window(p)
         { 30, L("rw_fade_seconds", 30) }, { 0, L("rw_fade_never") },
     }, WindowOn)
     Check(p, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
-    Check(p, "wonToast", L("toast_opt"), L("toast_opt_tip"), WindowOn)
     AccentSwatches(p)
     p.y = p.y - 6
     local demo = ns.SummaryChrome.MakeButton(p, L("rw_demo"), 160)
@@ -431,11 +430,6 @@ end
 function Pages.buttons(p)
     Check(p, "rollButtons", L("rb_opt"), L("rb_opt_tip"))
     Check(p, "letterIcons", L("letters_opt"), L("letters_opt_tip"))
-    local upgradeTip = L("upgrade_opt_tip")
-    if not ns.PawnReady() then
-        upgradeTip = upgradeTip .. "\n\n" .. ns.CODES.bad .. L("upgrade_missing") .. "|r"
-    end
-    Check(p, "showUpgrades", L("upgrade_opt"), upgradeTip)
     Heading(p, L("hdr_auto"))
     Choice(p, "autoUnusable", L("auto_unusable"), L("auto_unusable_tip"), {
         { "off", L("off") }, { "greed", L("auto_greed") }, { "pass", L("auto_pass") },

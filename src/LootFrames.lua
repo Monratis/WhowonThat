@@ -53,6 +53,12 @@ local function Enabled(key)
     return ns.db ~= nil and ns.db.rollWindow ~= false and ns.db[key] ~= false
 end
 
+-- The addon's own toast when you win a roll (in place of the game's alert): always on while the roll window is,
+-- since it follows the window's numbers landing.
+local function ToastOn()
+    return ns.db ~= nil and ns.db.rollWindow ~= false
+end
+
 -- EllesmereUI's or ElvUI's own roll list is on: two sets of buttons would only confuse.
 local function OtherRollFrames()
     local eui = type(_G.EllesmereUI) == "table" and _G.EllesmereUI._LootRolls
@@ -850,7 +856,7 @@ end
 
 -- Called by the roll window when you won a roll and its numbers have landed.
 local function Toast(item, look, st, roll, sound)
-    if not (Enabled("wonToast") and CreateFrame) or type(item) ~= "string" then
+    if not (ToastOn() and CreateFrame) or type(item) ~= "string" then
         return
     end
     if sound then
@@ -867,7 +873,7 @@ end
 
 -- A won item that gets our toast: shown by the roll window (not ignored, not below the minimum value).
 local function OursToShow(link)
-    return Enabled("wonToast") and UsableName(link)
+    return ToastOn() and UsableName(link)
         and not ((ns.IsIgnoredItem and ns.IsIgnoredItem(link)) or (ns.IsCheapItem and ns.IsCheapItem(link)))
 end
 
@@ -941,7 +947,7 @@ local function OnRollWon(link, rollType, roll)
     HookGameToast() -- in case the alert system was not there yet at login
     if OursToShow(link) then
         Claim(link)
-    elseif alertClaimed and Enabled("wonToast") and UsableName(link) then
+    elseif alertClaimed and ToastOn() and UsableName(link) then
         local st = (rollType == 1 and { kind = "need" }) or (rollType == 2 and { kind = "greed" }) or nil
         Toast(link, nil, st, PlainNumber(roll) and roll or nil, true)
     end
@@ -960,7 +966,7 @@ end
 -- ===== events =====
 local function Apply()
     HookGameToast()
-    ClaimAlert(Enabled("wonToast"))
+    ClaimAlert(ToastOn())
     if Enabled("rollButtons") then
         Suppress()
     elseif suppressed then

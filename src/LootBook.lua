@@ -391,7 +391,7 @@ local function BigUpgrade(link)
 end
 
 local function PawnOn()
-    return ns.db and ns.db.showUpgrades and ns.PawnReady() or false
+    return ns.PawnReady() or false
 end
 
 -- Pawn is slow to answer (it reads each item's tooltip) and the front page counts upgrades over every dungeon's
