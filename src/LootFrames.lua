@@ -31,15 +31,17 @@ local TOAST_TIME = 5            -- seconds a toast stays (plus the item's extra 
 local MUTED = "|cff9d9d9d"
 local TEMPLATE = BackdropTemplateMixin and "BackdropTemplate" or nil
 
--- right to left: Pass on the far right, Need nearest the item (the order of the game's own frame, mirrored)
+-- right to left: Pass on the far right, Need nearest the item (the order of the game's own frame, mirrored).
+-- artY: how far above the texture's middle its picture's middle is, in the texture's own 32 pixels (measured on
+-- the game's art: the coin fills only its top 24 rows), so the auto roll countdown sits on the coin, not under it.
 local BUTTONS = {
-    { type = 0, tex = "Interface\\Buttons\\UI-GroupLoot-Pass", label = "PASS", fallback = "Pass" },
+    { type = 0, tex = "Interface\\Buttons\\UI-GroupLoot-Pass", label = "PASS", fallback = "Pass", artY = -0.5 },
     { type = 3, tex = "Interface\\Buttons\\UI-GroupLoot-DE", label = "ROLL_DISENCHANT", fallback = "Disenchant",
-        can = 8, reason = 11 },
+        can = 8, reason = 11, artY = 1.5 },
     { type = 2, tex = "Interface\\Buttons\\UI-GroupLoot-Coin", label = "GREED", fallback = "Greed", can = 7, reason = 10,
-        kind = "greed" },
+        kind = "greed", artY = 3.5 },
     { type = 1, tex = "Interface\\Buttons\\UI-GroupLoot-Dice", label = "NEED", fallback = "Need", can = 6, reason = 9,
-        kind = "need" },
+        kind = "need", artY = 2 },
 }
 
 local function Label(b)
@@ -137,10 +139,16 @@ local function SlotEnter(self)
 end
 
 -- The auto roll countdown on a button (nil hides it). A letter under it is dimmed so the number stays readable.
+-- It sits on the middle of the picture: the letter's (the button's middle), else the game's art.
 local function SetCount(b, seconds)
     b.count:SetText(seconds or "")
     b.count:SetShown(seconds ~= nil)
     b.letter:SetAlpha(seconds and 0.25 or 1)
+    if seconds then
+        local y = b.letter:IsShown() and 0 or (b.def.artY or 0) * BTN / 32
+        b.count:ClearAllPoints()
+        b.count:SetPoint("CENTER", b, "CENTER", 0, y)
+    end
 end
 
 -- "ff9d4d" -> 1, 0.62, 0.3
@@ -236,8 +244,8 @@ local function SlotFor(parent, size)
     return s
 end
 
-local function MakeRow()
-    local row = CreateFrame("Frame", nil, prompt, TEMPLATE)
+local function MakeRow(parent)
+    local row = CreateFrame("Frame", nil, parent or prompt, TEMPLATE)
     row:SetHeight(ROW_H)
     Theme.Panel(row)
     row.wash = row:CreateTexture(nil, "BACKGROUND", nil, 2)
@@ -297,7 +305,7 @@ end
 
 -- the item, its rarity wash and which buttons this character may use (with the game's reason when not)
 local function Fill(e)
-    local row, info = e.row, RollInfo(e.id) or {}
+    local row, info = e.row, e.info or RollInfo(e.id) or {}
     local look = RollFX.Look(e.link)
     e.bop = info[5] == true
     row.slot.rollID, row.slot.link = e.id, e.link
@@ -307,7 +315,7 @@ local function Fill(e)
     local wish = ns.Wishlist.Marker(e.link)
     row.name:SetText((wish and (wish .. " ") or "") .. ItemLabel(e.link) .. count)
     local worth = look.band >= 1 and "|cffd9b56a" or MUTED -- gold from 20 gold up, as in the roll window
-    local upgrade = UpgradeMarker(e.link)
+    local upgrade = e.upgrade or UpgradeMarker(e.link)
     if look.price then
         -- the value shares the line with the item's name: past a third of the row it drops copper, then silver
         ns.FitMoney(row.value, look.price, math.floor(PROMPT_W / 3), function(text)
@@ -354,6 +362,31 @@ local function Fill(e)
     end
     row.barBg:SetPoint("RIGHT", row, "RIGHT", row.textRight, 0)
     row.chosen:SetShown(e.chosenAt ~= nil)
+end
+
+-- A row as the roll buttons show it, for the setup guide: a picture of what the settings change (letters, Pawn's
+-- arrow, an auto roll's countdown). Its buttons do nothing. row:Sample(link, autoKind, seconds, upgrade) fills it.
+local function SampleRow(parent)
+    local row = MakeRow(parent)
+    row:SetWidth(PROMPT_W)
+    row:SetHeight(ROW_H)
+    row.slot:EnableMouse(false)
+    for _, b in ipairs(row.buttons) do
+        b:EnableMouse(false)
+    end
+    function row:Sample(link, autoKind, seconds, upgrade)
+        -- [1] icon, [3] count, [5] bind on pickup, [6..8] may Need / Greed / Disenchant
+        Fill({ row = self, id = 0, link = link, upgrade = upgrade,
+            info = { nil, nil, 1, nil, false, true, true, false } })
+        self:SetCountdown(autoKind, seconds)
+    end
+    -- the auto roll countdown on the button of that kind (nil: none)
+    function row:SetCountdown(autoKind, seconds)
+        for _, b in ipairs(self.buttons) do
+            SetCount(b, autoKind and b.def.kind == autoKind and seconds or nil)
+        end
+    end
+    return row
 end
 
 local function TakeRow()
@@ -1002,7 +1035,7 @@ if events then
 end
 
 -- ===== shared with the other files =====
-ns.LootFrames = { Toast = Toast, Apply = Apply, GameSounded = GameSounded }
+ns.LootFrames = { Toast = Toast, Apply = Apply, GameSounded = GameSounded, SampleRow = SampleRow }
 ns.EnsureRollButtons, ns.RollButtonsPreview, ns.PlaceRollButtons = EnsurePrompt, Preview, function()
     if prompt then
         Place()

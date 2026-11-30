@@ -1341,8 +1341,9 @@ local function MakeBackButton(fr, anchor)
 end
 
 -- The book's header: its emblem (the Back arrow takes its place on a dungeon's page), the name in the game's
--- journal face, the addon's name under it, and a fine rule in the accent color across the window.
-local function MakeHeader(fr)
+-- journal face, the addon's name under it, and a fine rule in the accent color across the window. title: the name
+-- (default: the book's); the setup guide wears the same header.
+local function MakeHeader(fr, title)
     local r, g, b = Accent()
     local glow = fr:CreateTexture(nil, "BORDER")
     glow:SetPoint("TOPLEFT", 1, -1)
@@ -1363,11 +1364,13 @@ local function MakeHeader(fr)
     pcall(fr.emblem.SetTexture, fr.emblem, EMBLEM)
 
     local name = fr:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-    if GetLocale and LATIN[GetLocale()] then
+    -- the journal face only has Latin letters: both the game's language (names) and the chosen one must be Latin
+    local chosen = ns.db and ns.db.language ~= "auto" and ns.db.language or nil
+    if GetLocale and LATIN[GetLocale()] and (not chosen or LATIN[chosen]) then
         pcall(name.SetFont, name, TITLE_FONT, 22, "")
     end
     name:SetPoint("TOP", fr, "TOP", 0, -10) -- the name and the addon's name under it, centered over the book
-    name:SetText(ns.L("book_title"))
+    name:SetText(title or ns.L("book_title"))
     name:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
     name:SetShadowOffset(1, -1)
     name:SetShadowColor(0, 0, 0, 1)
@@ -1662,4 +1665,5 @@ local function Toggle()
 end
 
 -- ===== shared with the other files =====
+ns.BookHeader, ns.BOOK_HEADER = MakeHeader, HEADER -- the setup guide wears the book's header
 ns.LootBook = { Toggle = Toggle, Show = Show, ShowRun = ShowRun, Refresh = function() if book and book:IsShown() then Render(true) end end }

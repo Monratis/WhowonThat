@@ -1,4 +1,4 @@
--- Who Won That: welcome, test and the /wwt command.
+-- Who Won That: test and the /wwt command.
 local _, ns = ...
 
 local L = ns.L
@@ -11,7 +11,7 @@ local function Help()
     Print(L("help_options"))
     Print(L("help_help"))
     Print(L("help_test"))
-    Print(L("help_welcome"))
+    Print(L("help_setup"))
     Print(L("help_summary"))
     Print(L("help_book"))
     Print(L("help_window"))
@@ -19,7 +19,8 @@ local function Help()
     Print(L("help_minvalue"))
 end
 
--- Introduces the roll window once (first run, or the first login after the update that added it).
+-- Introduces the roll window once to a player who updated from a version without it (new players meet it in the
+-- setup guide).
 local function WindowIntro()
     ns.db.windowHintSeen = true
     if ns.db.rollWindow then
@@ -27,9 +28,6 @@ local function WindowIntro()
         SummaryCall(ns.RollWindow.Demo)
     end
 end
-
--- First-run welcome: the roll window plays a sample roll.
-local Welcome = WindowIntro
 
 -- /wwt test: builds sample messages from the game's REAL strings (LOOT_ROLL_*), checks that the addon recognizes
 -- them (needed to hide the game's roll lines and for the fallback without loot history), then opens the sample
@@ -111,8 +109,8 @@ local function HandleSlash(input)
         end
     elseif cmd == "test" then
         RunTest()
-    elseif cmd == "welcome" then
-        Welcome()
+    elseif cmd == "setup" or cmd == "welcome" then
+        ns.ShowSetup()
     elseif cmd == "summary" then
         SummaryCall(ns.Summary.Command)
     elseif cmd == "book" or cmd == "history" then
@@ -148,5 +146,5 @@ local function HandleSlash(input)
 end
 
 -- ===== shared with the other files =====
-ns.HandleSlash, ns.RunTest, ns.Welcome = HandleSlash, RunTest, Welcome
+ns.HandleSlash, ns.RunTest = HandleSlash, RunTest
 ns.WindowIntro, ns.OpenPanel = WindowIntro, OpenPanel

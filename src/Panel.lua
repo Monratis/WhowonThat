@@ -40,6 +40,28 @@ local function ApplyDetail()
     end
 end
 
+-- What has to happen when a setting changes, shared by the panel and the setup guide (src/Setup.lua), so the two
+-- never behave differently.
+local ON_CHANGE = {
+    minimapButton = function() SummaryCall(ns.MinimapButton.Apply) end,
+    rollWindow = function()
+        SummaryCall(ns.RollWindow.SetEnabled, ns.db.rollWindow)
+        SummaryCall(ns.LootFrames.Apply) -- the roll buttons and the toast need the roll window
+    end,
+    wonToast = function() SummaryCall(ns.LootFrames.Apply) end,
+    rollButtons = function() SummaryCall(ns.LootFrames.Apply) end,
+    announce = UpdateGroupEvents,
+    detail = ApplyDetail,
+    summary = function() SummaryCall(ns.Summary.Refresh) end,
+    showValues = function() SummaryCall(ns.Summary.Refresh) end,
+}
+
+local function SettingChanged(key)
+    if ON_CHANGE[key] then
+        ON_CHANGE[key]()
+    end
+end
+
 -- Panel in Esc > Options > AddOns > Who Won That (Settings API from Blizzard_Settings_Shared).
 -- Settings are saved straight into WhoWonThatDB; the /wwt commands keep working.
 -- Sets the "skip items below" limit (silver, 0 = off) from the popup or /wwt minvalue. Goes through the panel's
@@ -192,17 +214,14 @@ local function RegisterPanel()
     AddChoice(main, "language", L("language"), L("language_tip"), languages, function()
         ns.Print(L("lang_reload"))
     end)
-    AddBool(main, "minimapButton", L("minimap_opt"), L("minimap_opt_tip"), function()
-        SummaryCall(ns.MinimapButton.Apply)
-    end)
+    AddBool(main, "minimapButton", L("minimap_opt"), L("minimap_opt_tip"), ON_CHANGE.minimapButton)
     AddButton(main, L("rw_demo_name"), L("rw_demo"), function() SummaryCall(ns.RollWindow.Demo) end, L("rw_demo_tip"))
+    -- (Setup.lua loads after this file; the panel is registered once every file has loaded)
+    AddButton(main, L("setup_title"), L("setup_open_btn"), function() ns.ShowSetup() end, L("setup_open_tip"))
 
     -- ===== Roll window =====
     local window = Page(L("hdr_window"))
-    AddBool(window, "rollWindow", L("window_opt"), L("window_opt_tip"), function()
-        SummaryCall(ns.RollWindow.SetEnabled, ns.db.rollWindow)
-        SummaryCall(ns.LootFrames.Apply) -- the roll buttons and the toast need the roll window
-    end)
+    AddBool(window, "rollWindow", L("window_opt"), L("window_opt_tip"), ON_CHANGE.rollWindow)
     if hasSlider then
         -- how long a result stays before the window fades away (0 = never)
         AddSlider(window, "rollWinFade", L("rw_fade"), L("rw_fade_tip"), 0, 60, 5, function(v)
@@ -210,15 +229,11 @@ local function RegisterPanel()
         end)
     end
     AddBool(window, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
-    AddBool(window, "wonToast", L("toast_opt"), L("toast_opt_tip"), function()
-        SummaryCall(ns.LootFrames.Apply)
-    end)
+    AddBool(window, "wonToast", L("toast_opt"), L("toast_opt_tip"), ON_CHANGE.wonToast)
 
     -- ===== Roll buttons, and the auto rolls they make (every rule off until turned on; never Need) =====
     local buttons = Page(L("hdr_buttons"))
-    AddBool(buttons, "rollButtons", L("rb_opt"), L("rb_opt_tip"), function()
-        SummaryCall(ns.LootFrames.Apply)
-    end)
+    AddBool(buttons, "rollButtons", L("rb_opt"), L("rb_opt_tip"), ON_CHANGE.rollButtons)
     AddBool(buttons, "letterIcons", L("letters_opt"), L("letters_opt_tip"))
     local upgradeTip = L("upgrade_opt_tip")
     if not ns.PawnReady() then
@@ -231,7 +246,7 @@ local function RegisterPanel()
         { "greed", L("auto_greed"), "" },
         { "pass", L("auto_pass"), "" },
     })
-    AddBool(buttons, "autoJunk", L("auto_junk"), L("auto_junk_tip"))
+    AddBool(buttons, "autoJunk", L("auto_junk"), L("auto_junk_tip") .. "\n\n" .. L("auto_crate_note"))
     if hasSlider then
         AddSlider(buttons, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip"), 0, 500, 5, Money)
     end
@@ -241,12 +256,12 @@ local function RegisterPanel()
     local announceInit = AddChoice(group, "announce", L("announce"), L("announce_tip"), {
         { "off", L("off"), L("announce_off_tip") },
         { "all", L("announce_all"), L("announce_all_tip") },
-    }, UpdateGroupEvents)
+    }, ON_CHANGE.announce)
     local detailInit = AddChoice(group, "detail", L("detail"), L("detail_tip"), {
         { "all", L("detail_all"), L("detail_all_tip") },
         { "rolls", L("detail_rolls"), L("detail_rolls_tip") },
         { "winner", L("detail_winner"), L("detail_winner_tip") },
-    }, ApplyDetail)
+    }, ON_CHANGE.detail)
     if detailInit and detailInit.SetParentInitializer and announceInit then
         -- only meaningful while announcements are on
         detailInit:SetParentInitializer(announceInit, function()
@@ -260,10 +275,8 @@ local function RegisterPanel()
         { "everyone", L("summary_everyone"), L("summary_everyone_tip") },
         { "mine", L("summary_mine"), L("summary_mine_tip") },
         { "off", L("off"), L("summary_off_tip") },
-    }, function()
-        SummaryCall(ns.Summary.Refresh)
-    end)
-    AddBool(summary, "showValues", L("values_opt"), L("values_opt_tip"))
+    }, ON_CHANGE.summary)
+    AddBool(summary, "showValues", L("values_opt"), L("values_opt_tip"), ON_CHANGE.showValues)
     -- items below this value (silver) are hidden from chat and not announced; 0 turns it off
     local minTip = L("min_value_tip")
     if not ns.HasPriceSource() then
@@ -283,3 +296,4 @@ end
 -- ===== shared with the other files =====
 ns.eventFrame = f
 ns.ApplyDetail, ns.RegisterPanel, ns.SetMinValue, ns.UpdateGroupEvents = ApplyDetail, RegisterPanel, SetMinValue, UpdateGroupEvents
+ns.SettingChanged = SettingChanged

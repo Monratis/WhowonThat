@@ -5,7 +5,7 @@ local ADDON, ApplyDetail, DEFAULTS, Filter = ns.ADDON, ns.ApplyDetail, ns.DEFAUL
 local HAS_HISTORY, HandleSlash, InAnyGroup, MarkExistingDrops = ns.HAS_HISTORY, ns.HandleSlash, ns.InAnyGroup, ns.MarkExistingDrops
 local OnAddonMessage, OnDropUpdate, OnGroupChat = ns.OnAddonMessage, ns.OnDropUpdate, ns.OnGroupChat
 local OnGroupRosterUpdate, OnLoot, RegisterComm, RegisterPanel = ns.OnGroupRosterUpdate, ns.OnLoot, ns.RegisterComm, ns.RegisterPanel
-local SendVersionSoon, SummaryCall, UpdateGroupEvents, Welcome = ns.SendVersionSoon, ns.SummaryCall, ns.UpdateGroupEvents, ns.Welcome
+local SendVersionSoon, SummaryCall, UpdateGroupEvents = ns.SendVersionSoon, ns.SummaryCall, ns.UpdateGroupEvents
 local addFilter = ns.addFilter
 
 local f = ns.eventFrame
@@ -13,8 +13,18 @@ f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
 f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
     if event == "ADDON_LOADED" and arg1 == ADDON then
-        WhoWonThatDB = WhoWonThatDB or {}
+        -- First use = nothing saved yet. Read before the defaults below fill the table, or every player would
+        -- look like an old one. Saved per account, so an alt does not count as a new player.
+        local firstUse = type(WhoWonThatDB) ~= "table" or next(WhoWonThatDB) == nil
+        if type(WhoWonThatDB) ~= "table" then
+            WhoWonThatDB = {}
+        end
         ns.db = WhoWonThatDB
+        -- The setup guide is for new players; players updating from a version before it already set things up
+        -- (they can open it with /wwt setup). Stays false until the guide was really shown and closed.
+        if type(ns.db.setupDone) ~= "boolean" then
+            ns.db.setupDone = not firstUse
+        end
         -- Only a missing setting, or one of the wrong type (a hand-edited file, a very old version) that would break
         -- its control in the panel, gets the default: everything else the player chose is kept as it is.
         for k, v in pairs(DEFAULTS) do
@@ -25,7 +35,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         -- leftovers of old test versions: no longer used, so they do not stay in the saved file
         -- (and the settings of the chat block, which the roll window replaced in 4.10)
         for _, k in ipairs({ "boot", "mainLoaded", "debug", "schema", "transmog", "errors", "strings", "colors",
-            "frame", "format", "hideOthers", "classColors", "header", "hideWhenAnnounced", "layout", "chatBlock" }) do
+            "frame", "format", "hideOthers", "classColors", "header", "hideWhenAnnounced", "layout", "chatBlock", "hintSeen" }) do
             ns.db[k] = nil
         end
         -- the "Only my wins" announce mode was removed; saved "mine" becomes "all" (accepted by the author:
@@ -78,18 +88,8 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if ns.commReady then
             ns.StartVersionCheck() -- tells the guild which version we run, so an outdated copy can notice
         end
-        if not ns.db.hintSeen then
-            -- a moment after login, so it is not buried under the login chat spam and the chat tabs exist;
-            -- marked as seen only once it was really shown (a /reload within those seconds must not skip it)
-            if C_Timer and C_Timer.After then
-                C_Timer.After(4, function()
-                    ns.db.hintSeen = true
-                    Welcome()
-                end)
-            else
-                ns.db.hintSeen = true
-                Welcome()
-            end
+        if not ns.db.setupDone then
+            ns.ShowSetupSoon() -- first use: the setup guide (it also introduces the roll window)
         elseif not ns.db.windowHintSeen and C_Timer and C_Timer.After then
             C_Timer.After(4, function()
                 if not ns.db.windowHintSeen then

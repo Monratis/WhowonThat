@@ -695,4 +695,5 @@ ns.ItemIDOf, ns.MAX_PENDING, ns.OnAddonMessage, ns.OnGroupChat = ItemIDOf, MAX_P
 ns.OnGroupRosterUpdate, ns.ProcessDrop, ns.RegisterComm, ns.SendVersionSoon = OnGroupRosterUpdate, ProcessDrop, RegisterComm, SendVersionSoon
 ns.StartVersionCheck, ns.SendComm, ns.GroupChannel = StartVersionCheck, SendComm, GroupChannel
 ns.RemindNewerVersion = RemindNewerVersion
+ns.AnnounceLines = AnnounceLines -- the setup guide shows what the group would read
 ns.WipeCoordination, ns.pendingDrops = WipeCoordination, pendingDrops
