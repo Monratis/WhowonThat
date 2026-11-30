@@ -56,7 +56,10 @@ local function Simple(str)
     if type(str) ~= "string" or (issecretvalue and issecretvalue(str)) then
         return nil
     end
-    return (str:lower():gsub("[^%a%s]", ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " "))
+    -- Only ASCII punctuation, digits and control characters go: %a knows ASCII letters only, so "[^%a%s]" would
+    -- wipe every Cyrillic, Korean or Chinese name to "" and make all bosses of those clients look the same.
+    local s = str:lower():gsub("[%p%c%d]", ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
+    return s ~= "" and s or nil
 end
 
 -- Boss objects, found by fight ID or name. A boss of a set carries the list of its set.
@@ -68,8 +71,8 @@ for i, entry in ipairs(LAST_BOSSES) do
     ORDER[entry[1]] = ORDER[entry[1]] or i
     local boss = { name = entry[2], instance = entry[1] }
     LAST_BY_NAME[boss.name] = boss
-    for i = 3, #entry do
-        LAST_BY_ID[entry[i]] = boss
+    for j = 3, #entry do
+        LAST_BY_ID[entry[j]] = boss
     end
     if entry.family then
         KNOWN_FAMILIES[entry[1]] = true

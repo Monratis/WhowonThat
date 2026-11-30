@@ -440,13 +440,20 @@ end
 
 -- The wing of a dungeon whose wings the game calls by one name (Dire Maul, Stratholme), from the map the player
 -- stands on; noted once, at the first place inside that tells it.
-local function NoteWing(run)
-    if not run or run.wing or run.archived or not (C_Map and C_Map.GetBestMapForUnit and ns.LootTable)
-        or ns.InstanceRunInfo() ~= run.id then
-        return -- only inside the run's own instance: the map of another place says nothing about it
+-- The wing the player stands in, or nil when the map does not tell (or the dungeon has no such wings).
+local function WingHere()
+    if not (C_Map and C_Map.GetBestMapForUnit and ns.LootTable) then
+        return nil
     end
     local ok, mapID = pcall(C_Map.GetBestMapForUnit, "player")
-    run.wing = ok and ns.LootTable.WingOfMap(mapID) or nil
+    return ok and ns.LootTable.WingOfMap(mapID) or nil
+end
+
+local function NoteWing(run)
+    if not run or run.wing or run.archived or ns.InstanceRunInfo() ~= run.id then
+        return -- only inside the run's own instance: the map of another place says nothing about it
+    end
+    run.wing = WingHere()
 end
 
 -- A boss died in the run. Several events can report the same kill: it is noted once.
@@ -570,7 +577,7 @@ end
 -- ===== shared with the other files =====
 ns.RunLog = {
     Init = Init, Archive = Archive, StartRun = StartRun, TakeSavedRun = TakeSavedRun, Stamp = Stamp,
-    NoteKill = NoteKill, NoteWing = NoteWing, HasKill = HasKill, DropBoss = DropBoss, KillTime = KillTime, List = RunList,
+    NoteKill = NoteKill, NoteWing = NoteWing, WingHere = WingHere, HasKill = HasKill, DropBoss = DropBoss, KillTime = KillTime, List = RunList,
     IsFavorite = IsFavorite, SetFavorite = SetFavorite, EnsureIcon = EnsureIcon,
     FormatDate = FormatDate, Duration = RunDuration,
 }

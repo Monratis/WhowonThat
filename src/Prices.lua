@@ -23,6 +23,7 @@ local function ItemIDOf(link)
 end
 
 local dbKeysByLink, dbKeyCount = {}, 0 -- Auctionator database keys by item link
+local priceMemory, priceCount = {}, 0 -- remembered values by item link (see ItemPrice)
 local PROVIDERS = {
     { -- Auctionator: the last seen auction house listing
         name = "Auctionator",
@@ -47,6 +48,7 @@ local PROVIDERS = {
                         if type(keys) == "table" and #keys > 0 then
                             dbKeysByLink[link] = keys
                             dbKeyCount = dbKeyCount + 1
+                            priceMemory[link] = nil -- a value remembered before the keys came may lack the auction price
                         end
                     end)
                 end
@@ -217,7 +219,6 @@ end
 -- a price addon lookup plus each disenchant material's price. Answers are kept for a while; prices barely move.
 local PRICE_KEEP = 60 -- seconds
 local PRICE_MAX = 400 -- links kept before the memory starts over
-local priceMemory, priceCount = {}, 0
 
 local function ComputePrice(link)
     local facts = ItemFacts(link)

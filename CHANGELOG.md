@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.19.3
+
+- Fixed boss names on Russian, Korean and Chinese clients: all bosses of a dungeon were treated as one, mixing their loot book stats and portraits.
+- Fixed a roll staying stuck in the roll window for minutes when its item turned out to be below the minimum value only while it was being rolled on.
+- Fixed tie-breaks showing the same number twice ("87 » 87") and a second copy of an item being taken for the first copy's tie-break.
+- The roll window's board starts fresh after leaving the group instead of adding open-world wins to the finished dungeon.
+- Entering another wing of Dire Maul or Stratholme now starts a new run.
+- Auto-Greed on junk now compares a one-handed weapon with a worn two-hander, and tries again when the item data arrives late.
+- Group announcements: no double sending after leaving and rejoining a group quickly, and the right channel after a party becomes a raid; Dungeon Finder groups are tracked like home groups.
+- Smaller fixes: your own wins are recognized from the loot history flag too, Scarlet Leggings no longer count for both Herod and Mograine, the loot book search updates when item names load, the custom accent color shows in the options dropdown, Edit Mode leaves frames owned by ElvUI/TukUI/SpartanUI alone, and the auto-Greed tip no longer says item values must be shown.
+
 ## 4.19.2
 
 - Updated `/wwt test` to play a staged live showcase of the roll buttons, roll window and loot toast, end-of-dungeon pop-up, and summary window; the end-of-dungeon pop-up now displays each dungeon's group finder icon.
