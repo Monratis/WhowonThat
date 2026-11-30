@@ -162,7 +162,7 @@ local function Decide(link, info)
     end
     local below = tonumber(db.autoGreedBelow) or 0
     if below > 0 and canGreed then
-        local price = ns.ItemPrice(link)
+        local price = ns.ItemPrice(link, true)
         if price and price < below * 100 then
             return GREED, L("auto_why_cheap", ns.FormatMoney(below * 100))
         end

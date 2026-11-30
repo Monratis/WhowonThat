@@ -30,6 +30,15 @@ jobs:
       - name: Check for Lua the game lacks
         run: lua tools/checklua.lua
 
+      - name: Run addon load test
+        run: lua tools/loadtest.lua
+
+      - name: Check locale completeness
+        run: lua tools/checklocales.lua
+
+      - name: Run simulator scenarios
+        run: lua tools/sim/run.lua
+
       - name: Setup Luarocks
         uses: leafo/gh-actions-luarocks@v4
 

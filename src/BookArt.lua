@@ -35,6 +35,31 @@ local LFG_PART = { 0, 1, 0, 1, 512, 256 }                  -- the group finder's
 local BUTTON_PART = { 0, 0.68, 0, 0.75, 174, 96 }          -- the journal's dungeon button picture
 local LORE_PART = { 0, 1, 0, 1, 512, 256 }                 -- the journal's dungeon lore picture
 local LFG_BACKGROUND = "Interface\\LFGFrame\\UI-LFG-BACKGROUND-"
+local LFG_ICON = "Interface\\LFGFrame\\LFGIcon-"
+
+-- The group finder's small round icon of each classic dungeon, by loot table key: names to try after the one the
+-- group finder itself gives (the first one the game has wins). Made for a small tile, unlike the big pictures above.
+local ICONS = {
+    ["ragefire chasm"] = { "RagefireChasm" },
+    ["wailing caverns"] = { "WailingCaverns" },
+    ["deadmines"] = { "Deadmines" },
+    ["shadowfang keep"] = { "ShadowfangKeep" },
+    ["stockade"] = { "StormwindStockades", "Stockades" },
+    ["blackfathom deeps"] = { "BlackfathomDeeps" },
+    ["gnomeregan"] = { "Gnomeregan" },
+    ["razorfen kraul"] = { "RazorfenKraul" },
+    ["scarlet monastery"] = { "ScarletMonastery" },
+    ["razorfen downs"] = { "RazorfenDowns" },
+    ["uldaman"] = { "Uldaman" },
+    ["zulfarrak"] = { "ZulFarak", "ZulFarrak" },
+    ["maraudon"] = { "Maraudon" },
+    ["sunken temple"] = { "SunkenTemple" },
+    ["blackrock depths"] = { "BlackrockDepths" },
+    ["blackrock spire"] = { "BlackrockSpire", "LowerBlackrockSpire", "UpperBlackrockSpire" },
+    ["dire maul"] = { "DireMaul" }, -- wings: by the key they share (LootTable.Family)
+    ["scholomance"] = { "Scholomance" },
+    ["stratholme"] = { "Stratholme" },
+}
 
 -- Game pictures named outright, for dungeons whose loading screen the client may not have and whose group finder or
 -- journal entry gives none (Stratholme on WoW Forever); tried in turn when nothing else gave a picture.
@@ -162,6 +187,7 @@ local function Exists(file)
     probe:SetTexture(nil)
     local ok = pcall(probe.SetTexture, probe, file)
     local okID, id = pcall(probe.GetTextureFileID, probe)
+    probe:SetTexture(nil)
     existing[file] = ok and okID and id ~= nil
     return existing[file]
 end
@@ -183,11 +209,11 @@ end
 
 -- The group finder's background pictures of every dungeon it lists, by dungeon key and name; read once. One
 -- dungeon can be listed several times (other modes, events), and not every listed picture is in the game files.
-local lfg
-local function AddLfg(found, k, file)
+local lfg -- [dungeon key or simple name] = { texture name, ... }: the background and the icon are both named after it
+local function AddLfg(found, k, texture)
     if k then
         found[k] = found[k] or {}
-        table.insert(found[k], file)
+        table.insert(found[k], texture)
     end
 end
 
@@ -197,10 +223,9 @@ local function ScanLfg()
         local ok, dungeonName, _, _, _, _, _, _, _, _, texture = pcall(GetLFGDungeonInfo, id)
         if ok and type(dungeonName) == "string" and type(texture) == "string" and texture ~= ""
             and not (issecretvalue and (issecretvalue(dungeonName) or issecretvalue(texture))) then
-            local file = LFG_BACKGROUND .. texture
-            AddLfg(found, Key(dungeonName), file)
-            AddLfg(found, ns.LootTable.KeyOf(dungeonName), file)
-            AddLfg(found, ns.LootTable.FamilyOf(dungeonName), file)
+            AddLfg(found, Key(dungeonName), texture)
+            AddLfg(found, ns.LootTable.KeyOf(dungeonName), texture)
+            AddLfg(found, ns.LootTable.FamilyOf(dungeonName), texture)
         end
         if id % 100 == 0 then
             Pause()
@@ -209,19 +234,24 @@ local function ScanLfg()
     lfg = found
 end
 
-local function LfgBackground(name, key)
+-- The first group finder file (path + texture name) of the dungeon that the game has, or nil.
+local function LfgFile(path, name, key)
     if not lfg then
         WarmUp() -- never read here at once: it froze the game; the book redraws when it is done
         return nil
     end
     for _, k in ipairs({ key or "", Key(name) or "", ns.LootTable.Family(key) or "", ns.LootTable.FamilyOf(name) or "" }) do
-        for _, file in ipairs(lfg[k] or {}) do
-            if Exists(file) then
-                return file
+        for _, texture in ipairs(lfg[k] or {}) do
+            if Exists(path .. texture) then
+                return path .. texture
             end
         end
     end
     return nil
+end
+
+local function LfgBackground(name, key)
+    return LfgFile(LFG_BACKGROUND, name, key)
 end
 
 -- The journal's entry of a dungeon; a wing the journal does not list on its own gets its whole dungeon's entry.
@@ -275,6 +305,26 @@ local function SetDungeonArt(tex, name, key, ratio)
         return false
     end
     tex:SetTexCoord(Crop(part, ratio))
+    return true
+end
+
+-- Puts the dungeon's small group finder icon on a texture; false when the game has none for it. Better than a
+-- picture for a small square: a big picture cut down to an icon is only a dark blur.
+local function SetDungeonIcon(tex, name, key)
+    local file = LfgFile(LFG_ICON, name, key)
+    if not file then
+        local k = key or ns.LootTable.FamilyOf(name) or ""
+        for _, f in ipairs(ICONS[k] or ICONS[ns.LootTable.Family(k)] or {}) do
+            if Exists(LFG_ICON .. f) then
+                file = LFG_ICON .. f
+                break
+            end
+        end
+    end
+    if not file or not pcall(tex.SetTexture, tex, file) then
+        return false
+    end
+    tex:SetTexCoord(0, 1, 0, 1)
     return true
 end
 
@@ -439,5 +489,5 @@ starter:SetScript("OnEvent", function(self)
 end)
 
 -- ===== shared with the other files =====
-ns.BookArt = { SetDungeonArt = SetDungeonArt, SetBossFace = SetBossFace, OnFaceLearned = OnFaceLearned,
-    Exists = Exists }
+ns.BookArt = { SetDungeonArt = SetDungeonArt, SetDungeonIcon = SetDungeonIcon, SetBossFace = SetBossFace,
+    OnFaceLearned = OnFaceLearned, Exists = Exists }

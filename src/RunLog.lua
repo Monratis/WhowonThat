@@ -305,7 +305,17 @@ local function Archive(run)
         return
     end
     run.archived = true
-    run.duration = run.duration or math.max(0, (run.endTime or run.leftAt or GetTime()) - run.startTime)
+    local ended = run.endTime or run.leftAt
+    if not ended then
+        if run == ns.summaryRun then
+            ended = GetTime()
+        else
+            -- Unresumed runs hold timestamps from an older GetTime() clock: use their latest point on that clock.
+            local last = math.max(run.lastRecordAt or -1, run.lastKillAt or -1)
+            ended = run.savedGT or (last >= 0 and last) or GetTime()
+        end
+    end
+    run.duration = run.duration or math.max(0, ended - run.startTime)
     run.startedAt = run.startedAt or (Now() - run.duration)
     run.epic = HasMyEpic(run) or nil
     if not run.wing and ns.LootTable then
@@ -404,7 +414,7 @@ end
 -- PLAYER_LOGOUT (also on /reload): the live run remembers both clocks, so its times can be shifted on resume.
 local function Stamp()
     local run = ns.db and Log().live
-    if run then
+    if run and run == ns.summaryRun then
         run.savedGT, run.savedAt = GetTime(), Now()
     end
 end

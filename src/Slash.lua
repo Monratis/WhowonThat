@@ -29,9 +29,41 @@ local function WindowIntro()
     end
 end
 
+-- The /wwt test show: every window the addon has, one after the other, the way a dungeon brings them. The roll
+-- buttons first (if this client uses them), then a roll you win in the roll window (its toast follows on its own),
+-- then the end-of-dungeon pop-up, and its summary window if the pop-up was not clicked by then.
+local DEMO_STEPS = { buttons = 0, roll = 1.5, popup = 15, window = 21 }
+local demoToken = 0
+
+local function PlayDemo()
+    demoToken = demoToken + 1 -- a new /wwt test drops the steps of the one before
+    local token = demoToken
+    local run = ns.Summary.SampleRun()
+    local function At(seconds, fn)
+        local function Step()
+            if token == demoToken then
+                SummaryCall(fn)
+            end
+        end
+        if seconds > 0 and C_Timer and C_Timer.After then
+            C_Timer.After(seconds, Step)
+        else
+            Step()
+        end
+    end
+    At(DEMO_STEPS.buttons, ns.LootFrames.Demo)
+    At(DEMO_STEPS.roll, function() ns.RollWindow.Demo("epic win") end)
+    At(DEMO_STEPS.popup, function() ns.ShowSummaryButton(run) end)
+    At(DEMO_STEPS.window, function()
+        local btn = ns.summaryBtn
+        if btn and btn:IsShown() and btn.run == run then
+            ns.OpenSummary(run)
+        end
+    end)
+end
+
 -- /wwt test: builds sample messages from the game's REAL strings (LOOT_ROLL_*), checks that the addon recognizes
--- them (needed to hide the game's roll lines and for the fallback without loot history), then opens the sample
--- loot summary and plays a sample roll in the roll window.
+-- them (needed to hide the game's roll lines and for the fallback without loot history), then plays the demo.
 local function RunTest()
     Print(string.format("TEST: loot history (C_LootHistory): %s", HAS_HISTORY and "YES" or "NO"))
     local item = "|cffffffff|Hitem:25::::::::::::::|h[Worn Shortsword]|h|r"
@@ -82,10 +114,9 @@ local function RunTest()
         end
     end
 
-    SummaryCall(ns.Summary.Sample)
-    SummaryCall(ns.RollWindow.Demo)
-    Print(L("test_summary_open"))
     Print(problems == 0 and L("test_ok") or L("test_problems", problems))
+    Print(L("test_demo"))
+    PlayDemo()
 end
 
 -- Opens Esc > Options > AddOns > Who Won That. Returns false if the panel is unavailable.

@@ -27,7 +27,8 @@ for _, f in ipairs(files) do
 end
 for _, f in ipairs(files) do
   for line in io.lines(f) do
-    local rhs = line:match("^local [%w_, ]+ = (ns%.[%w_, .]+)$")
+    local clean = line:gsub("%s*%-%-.*$", "")
+    local rhs = clean:match("^local [%w_, ]+ = (ns%.[%w_, .]+)$")
     if rhs then
       for name in rhs:gmatch("ns%.([%w_]+)") do
         if ns[name] == nil then failed = failed + 1; print("NIL IMPORT " .. name .. " in " .. f) end

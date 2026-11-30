@@ -501,8 +501,14 @@ local function MakeDetailRow(parent)
     b:SetHeight(DETAIL_ROW)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
-    hl:SetColorTexture(SummaryAccent())
-    hl:SetAlpha(0.08)
+    local function PaintHL()
+        hl:SetColorTexture(SummaryAccent())
+        hl:SetAlpha(0.08)
+    end
+    PaintHL()
+    if ns.Theme then
+        ns.Theme.OnRestyle(PaintHL)
+    end
     MakeSlot(b, function(t) t:SetPoint("LEFT", 4, 0) end, 20)
     b.item = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     b.item:SetPoint("LEFT", 32, 0)

@@ -110,7 +110,8 @@ end
 local function BuildEntries()
     wipe(entries)
     for name, text in pairs(_G) do
-        if type(name) == "string" and type(text) == "string" and name:find("^LOOT_ROLL_") then
+        if type(name) == "string" and type(text) == "string" and not (issecretvalue and issecretvalue(text))
+            and name:find("^LOOT_ROLL_") and not name:find("INELIGIBLE", 1, true) and text:find("%%") then
             local pattern, kinds = Compile(text)
             -- skip patterns that would match every message
             if pattern ~= "^(.+)$" and pattern ~= "^$" then

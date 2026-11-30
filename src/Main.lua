@@ -63,6 +63,9 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if ns.db.rollWinPos ~= nil and type(ns.db.rollWinPos) ~= "table" then
             ns.db.rollWinPos = nil
         end
+        if ns.db.rollBtnPos ~= nil and type(ns.db.rollBtnPos) ~= "table" then
+            ns.db.rollBtnPos = nil
+        end
         SummaryCall(ns.RunLog.Init) -- the saved run in progress and the run history
         ApplyDetail()
         -- no switches in the panel for these: always the intended behavior

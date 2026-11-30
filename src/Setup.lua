@@ -161,6 +161,10 @@ local function Check(p, key, label, tip, enabled)
         b.mark:SetSize(22, 22)
         b.mark:SetPoint("CENTER")
         b.mark:SetVertexColor(Accent())
+        local mark = b.mark
+        ns.Theme.OnRestyle(function()
+            mark:SetVertexColor(Accent())
+        end)
     end
     local x = b.mark and PAD + 5 or PAD
     b:SetPoint("LEFT", p, "TOPLEFT", x, p.y - ROW / 2)
@@ -562,6 +566,7 @@ local function ShowSampleSummary()
         fr = ns.summaryFrame
     end
     if fr and win then
+        fr.setupSample = true
         fr:ClearAllPoints() -- its own spot comes back when it closes
         fr:SetPoint("TOPLEFT", win, "TOPRIGHT", 12, 0)
     end
@@ -569,8 +574,11 @@ end
 
 local function HideSampleSummary()
     local fr = ns.summaryFrame
-    if fr and fr:IsShown() and ns.summaryShowing and ns.summaryShowing.id == "sample" then
-        fr:Hide()
+    if fr then
+        fr.setupSample = nil
+        if fr:IsShown() and ns.summaryShowing and ns.summaryShowing.id == "sample" then
+            fr:Hide()
+        end
     end
 end
 
@@ -707,17 +715,30 @@ local function MakeDots(f)
     line:SetPoint("LEFT", f, "TOP", first, DOTS_Y)
     line:SetPoint("RIGHT", f, "TOP", first + span, DOTS_Y)
     f.dots = {}
+    local dotEdges = {}
     for i, s in ipairs(STEPS) do
         local d = Tile(f, SIZE, SIZE, tostring(i))
         local bg = d:CreateTexture(nil, "BACKGROUND", nil, -1)
         bg:SetAllPoints()
         bg:SetColorTexture(0.05, 0.05, 0.06, 1) -- covers the line under it
-        AddEdges(d, "BORDER", r, g, b, 0.5)
+        dotEdges[i] = AddEdges(d, "BORDER", r, g, b, 0.5)
         d:SetPoint("CENTER", f, "TOP", first + (i - 1) * spacing, DOTS_Y)
         d:SetScript("OnClick", function() f:Go(i) end)
         Explain(d, L(s[2]))
         f.dots[i] = d
     end
+    ns.Theme.OnRestyle(function()
+        local nr, ng, nb = Accent()
+        line:SetColorTexture(nr, ng, nb, 0.35)
+        for _, edges in ipairs(dotEdges) do
+            for _, t in ipairs(edges) do
+                t:SetColorTexture(nr, ng, nb, 0.5)
+            end
+        end
+        for n, d in ipairs(f.dots) do
+            d:Paint(n <= (step or 1))
+        end
+    end)
 end
 
 local function MakePage(f, s)
@@ -865,7 +886,7 @@ local function Show()
     end
     langAtStart = langAtStart or (ns.db.language or "auto")
     if not win then
-        win = Build()
+        win = ns.Theme.WithRestyleTag("setup", Build)
         if type(UISpecialFrames) == "table" and not escAdded then
             table.insert(UISpecialFrames, FRAME_NAME) -- Esc closes it
             escAdded = true
@@ -883,6 +904,7 @@ function Rebuild()
     local shown = win:IsShown()
     win.rebuilding = true
     win:Hide()
+    ns.Theme.ClearRestyle("setup")
     win = nil -- the old frame stays hidden; a new one is built in the new language, on the same step
     if shown then
         Show()

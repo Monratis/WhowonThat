@@ -28,11 +28,18 @@ end
 function T.count(list, n, msg) T.eq(#list, n, msg or "number of entries") end
 
 local dir = "tools/scenarios"
-local p = io.popen('dir /b "' .. dir:gsub("/", "\\") .. '\\*.lua" 2>nul')
+local isWin = package.config:sub(1, 1) == "\\"
+local cmd = isWin and ('dir /b "' .. dir:gsub("/", "\\") .. '\\*.lua" 2>nul')
+    or ('ls -1 "' .. dir .. '"/*.lua 2>/dev/null')
+local p = io.popen(cmd)
 local files = {}
-for line in p:lines() do files[#files + 1] = line end
+for line in p:lines() do
+    local name = line:match("([^/\\]+)$")
+    if name then files[#files + 1] = name end
+end
 p:close()
 table.sort(files)
+assert(#files > 0, "no scenario files found in " .. dir)
 
 for _, file in ipairs(files) do
     local suite = dofile(dir .. "/" .. file)

@@ -48,7 +48,6 @@ function World:addClient(spec)
         spec.savedVariables = spec.savedVariables or {}
         if spec.savedVariables.setupDone == nil then spec.savedVariables.setupDone = true end
         if spec.savedVariables.windowHintSeen == nil then spec.savedVariables.windowHintSeen = true end
-        spec.savedVariables.frame = spec.savedVariables.frame or 3
     end
     local c = Wow.new(spec)
     c.world = self

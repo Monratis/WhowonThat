@@ -237,8 +237,9 @@ local function ComputePrice(link)
     return best, source, auction, bound, facts ~= nil
 end
 
-local function ItemPrice(link)
-    if type(link) ~= "string" or (issecretvalue and issecretvalue(link)) or (ns.db and ns.db.showValues == false) then
+local function ItemPrice(link, ignoreSetting)
+    if type(link) ~= "string" or (issecretvalue and issecretvalue(link))
+        or (not ignoreSetting and ns.db and ns.db.showValues == false) then
         return nil
     end
     local now = GetTime and GetTime() or 0

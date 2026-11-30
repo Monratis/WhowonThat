@@ -12,10 +12,11 @@ local DEFAULT_FONT = "Fonts\\FRIZQT__.TTF"
 -- EllesmereUI hands its skinning toolkit to a callback at login (only while the player has skinning enabled for us).
 local euiSkin
 local restyleHooks = {}
+local activeRestyleTag
 
 local function RunRestyleHooks()
-    for _, fn in ipairs(restyleHooks) do
-        local ok, err = pcall(fn)
+    for _, h in ipairs(restyleHooks) do
+        local ok, err = pcall(h.fn)
         if not ok and geterrorhandler then
             geterrorhandler()(err)
         end
@@ -279,11 +280,31 @@ end
 
 -- fn runs when the UI's looks change (EllesmereUI's live accent changes, or its skin arriving after our frames).
 local function OnRestyle(fn)
-    restyleHooks[#restyleHooks + 1] = fn
+    restyleHooks[#restyleHooks + 1] = { fn = fn, tag = activeRestyleTag }
+end
+
+local function ClearRestyle(tag)
+    for i = #restyleHooks, 1, -1 do
+        if restyleHooks[i].tag == tag then
+            table.remove(restyleHooks, i)
+        end
+    end
+end
+
+local function WithRestyleTag(tag, fn)
+    local prev = activeRestyleTag
+    activeRestyleTag = tag
+    local ok, a, b = pcall(fn)
+    activeRestyleTag = prev
+    if not ok then
+        error(a, 0)
+    end
+    return a, b
 end
 
 -- ===== shared with the other files =====
 ns.Theme = {
     Kind = Kind, Accent = Accent, UIAccent = UIAccent, SetFont = SetFont, MatchFont = MatchFont, Panel = Panel, CloseButton = CloseButton,
     SkinButton = SkinButton, IsFlat = IsFlat, OnRestyle = OnRestyle, Restyle = RunRestyleHooks,
+    ClearRestyle = ClearRestyle, WithRestyleTag = WithRestyleTag,
 }
