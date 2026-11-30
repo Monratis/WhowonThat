@@ -89,8 +89,9 @@ local function CheckDrop(encounterID, lootListKey)
 end
 
 -- The game fires LOOT_HISTORY_UPDATE_DROP for every single roll of every player, and each check builds a sorted
--- copy of the drop. Updates are collected for a moment and each drop is checked once per batch instead.
-local COALESCE = 0.25 -- seconds
+-- copy of the drop. Updates of one frame are collected and each drop is checked once, on the very next frame:
+-- the roll window must react to the game at once, so the batch never waits longer than that.
+local COALESCE = 0 -- seconds (0 = the next frame)
 local pendEnc, pendKey, pendSet, pendTimer = {}, {}, {}, false
 
 local function FlushDrops()
