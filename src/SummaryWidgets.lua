@@ -52,12 +52,17 @@ local function MatchFont(fs)
     return fs
 end
 
+-- [atlas name] = true / false: the class icons are asked for on every redraw of every list
+local atlasKnown = {}
 local function HasAtlas(name)
-    if not (C_Texture and C_Texture.GetAtlasInfo) then
-        return false
+    if atlasKnown[name] == nil then
+        local ok, info = false, nil
+        if C_Texture and C_Texture.GetAtlasInfo then
+            ok, info = pcall(C_Texture.GetAtlasInfo, name)
+        end
+        atlasKnown[name] = ok and type(info) == "table"
     end
-    local ok, info = pcall(C_Texture.GetAtlasInfo, name)
-    return ok and type(info) == "table"
+    return atlasKnown[name]
 end
 
 local function TrySetAtlas(tex, name)

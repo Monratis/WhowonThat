@@ -1113,7 +1113,7 @@ local WINGS = {
 }
 
 -- The table's key of a dungeon name (a wing such as "Scarlet Monastery: Library" gives the whole dungeon), or nil.
-local function KeyOf(instanceName)
+local function FindKey(instanceName)
     local name = Simple(instanceName)
     name = name and name:gsub("^the ", "")
     if not name then
@@ -1135,6 +1135,21 @@ local function KeyOf(instanceName)
         end
     end
     return nil
+end
+
+-- The loot book asks for the key of every saved run on each redraw, and the names never change: answers are kept
+-- (a few dozen dungeon names at most). Secret values are never used as a key.
+local keyOfName = {} -- [instance name] = key, or false
+local function KeyOf(instanceName)
+    if type(instanceName) ~= "string" or (issecretvalue and issecretvalue(instanceName)) then
+        return FindKey(instanceName)
+    end
+    local key = keyOfName[instanceName]
+    if key == nil then
+        key = FindKey(instanceName) or false
+        keyOfName[instanceName] = key
+    end
+    return key or nil
 end
 
 -- The wing whose list `field` (maps / encounters) holds this ID, or nil.

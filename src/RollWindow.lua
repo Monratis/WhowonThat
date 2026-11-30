@@ -771,6 +771,7 @@ local function Restyle()
     for _, f in ipairs(fonts) do
         Theme.SetFont(f[1], f[2], f[3])
     end
+    win.rollPane.headerOf = nil -- new colors, or item data that has just arrived
     if mode == "roll" then
         RenderRoll()
     elseif mode == "board" then
@@ -1339,17 +1340,22 @@ local function PaintRollRow(row, p, d, leader, index)
     end
 end
 
-function RenderRoll()
-    local d = current
-    if not (win and d) then
-        return
-    end
-    local rp = win.rollPane
+-- ===== the header: the item part (icon, name, look, details line) =====
+-- Kept on Rarity: the file is at Lua's limit of 200 locals.
+-- The item part of the header is the same for every roll on one drop, and the
+-- window redraws on each roll: it is built again only for another drop, after a restyle (rp.headerOf = nil), while
+-- the item or Pawn's answer is still loading (Pawn also forgets its answers when your gear changes), or when the
+-- wishlist star changed.
+function Rarity.HeaderStale(rp, d)
+    return rp.headerOf ~= d or rp.headerLoading or (rp.headerPawn and not ns.UpgradeAnswered(d.item))
+        or rp.headerWish ~= (ns.Wishlist.Marker(d.item) ~= nil)
+end
+
+function Rarity.RenderHeader(rp, d)
     SetSlotItem(rp.item, d.item)
     rp.name:SetText(ItemLabel(d.item))
     local look = RollFX.Look(d.item)
     d.look = look
-    local tier = look.tier
     local quality = ""
     if look.quality >= 5 then -- a legendary says so above everything else
         local word = _G.ITEM_QUALITY5_DESC
@@ -1357,8 +1363,24 @@ function RenderRoll()
     end
     local upgrade = ns.UpgradeMarker(d.item, true) -- Pawn's arrow when the item is an upgrade for you
     local wish = ns.Wishlist.Marker(d.item) -- a star when the item is on your wishlist
-    rp.details:SetText((wish and (wish .. " ") or "") .. quality .. MUTED .. ItemDetails(d.item) .. "|r"
+    local details = ItemDetails(d.item)
+    rp.details:SetText((wish and (wish .. " ") or "") .. quality .. MUTED .. details .. "|r"
         .. (upgrade and ("  " .. upgrade) or ""))
+    rp.headerOf, rp.headerLoading, rp.headerWish = d, details == "", wish ~= nil
+    rp.headerPawn = type(_G.PawnIsReady) == "function" -- Pawn installed: its answer is checked on each redraw
+end
+
+function RenderRoll()
+    local d = current
+    if not (win and d) then
+        return
+    end
+    local rp = win.rollPane
+    if Rarity.HeaderStale(rp, d) then
+        Rarity.RenderHeader(rp, d)
+    end
+    local look = d.look
+    local tier = look.tier
     rp.status:SetText(StatusText(d))
     Gradient(rp.qglow, "HORIZONTAL", look.r, look.g, look.b, tier.wash, look.r, look.g, look.b, 0)
     rp.iconGlow:SetShown(rp.iconGlow.ok and tier.iconGlow == true)
@@ -1711,7 +1733,10 @@ local function Tick(self, elapsed)
                     end
                 elseif not p.st and not d.done then
                     busy = true
-                    row.num:SetText(DOTS[math.floor(now * 3) % 3 + 1])
+                    local dots = DOTS[math.floor(now * 3) % 3 + 1]
+                    if row.num:GetText() ~= dots then -- changes three times a second, not every frame
+                        row.num:SetText(dots)
+                    end
                 end
                 if p.shown and p.tieRevealAt and not p.tieShown then
                     busy = true

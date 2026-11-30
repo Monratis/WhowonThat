@@ -551,15 +551,18 @@ local function AutoTick(e, now)
         FireAuto(e)
         return
     end
-    local b = ButtonOf(e, e.auto.type)
+    local seconds = math.ceil(left)
+    local b = seconds ~= e.auto.shown and ButtonOf(e, e.auto.type) -- once a second, not every frame
     if b then
-        SetCount(b, math.ceil(left))
+        e.auto.shown = seconds
+        SetCount(b, seconds)
     end
 end
 
 -- countdown bars; a row leaves once its roll is over or shortly after you chose
 local function PromptTick()
     local now = GetTime()
+    local ar, ag, ab = Theme.Accent() -- once per frame, not per roll
     for i = #entries, 1, -1 do
         local e = entries[i]
         local left = TimeLeft(e.id)
@@ -570,11 +573,16 @@ local function PromptTick()
             local frac = math.max(0, math.min(1, left / e.duration))
             local w = e.row.barBg:GetWidth() or 0
             e.row.bar:SetWidth(math.max(1, w * frac))
-            if frac < 0.25 then
-                e.row.bar:SetColorTexture(1, 0.3, 0.25, 0.9)
-            else
-                local r, g, b = Theme.Accent()
-                e.row.bar:SetColorTexture(r, g, b, 0.85)
+            -- the color is set again only when it changes (running low, or a new accent color)
+            local low = frac < 0.25
+            local bar = e.row.bar
+            if bar.low ~= low or (not low and (bar.r ~= ar or bar.g ~= ag or bar.b ~= ab)) then
+                bar.low, bar.r, bar.g, bar.b = low, ar, ag, ab
+                if low then
+                    bar:SetColorTexture(1, 0.3, 0.25, 0.9)
+                else
+                    bar:SetColorTexture(ar, ag, ab, 0.85)
+                end
             end
         end
     end

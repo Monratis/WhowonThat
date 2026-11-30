@@ -280,8 +280,13 @@ function ns.RenderSummary()
         h = RenderBoard(run, mineOnly, inner)
     end
     ns.summaryContent:SetHeight(math.max(h, 1))
-    fr:SetHeight(SUMMARY_TOP + 8 + math.min(math.max(h, 20), SUMMARY_MAX_BODY) + SUMMARY_FOOT)
-    fr.scroll:SetVerticalScroll(0)
+    local body = math.min(math.max(h, 20), SUMMARY_MAX_BODY)
+    fr:SetHeight(SUMMARY_TOP + 8 + body + SUMMARY_FOOT)
+    -- another run or view starts at the top; a redraw of the same one (a new item won while you read) keeps the place
+    local same = fr.drawnRun == run and fr.drawnDetails == ns.summaryDetails
+    fr.drawnRun, fr.drawnDetails = run, ns.summaryDetails
+    local scroll = same and (fr.scroll:GetVerticalScroll() or 0) or 0
+    fr.scroll:SetVerticalScroll(math.min(scroll, math.max(0, h - body)))
     local unusable = 0
     for _, d in ipairs(run.drops) do
         if (not mineOnly or d.player.isSelf) and CantUse(d) then
@@ -661,6 +666,7 @@ local function OpenSummary(run, origin)
         ns.summaryLast = run -- neither the /wwt test sample nor an old run from the loot book replaces the last dungeon
     end
     StopSlide(fr)
+    fr.drawnRun = nil -- opened (again): from the top
     ns.RenderSummary()
     if origin and not fr:IsShown() then
         SlideOutFrom(fr, origin) -- the button stays up and fades out during the slide

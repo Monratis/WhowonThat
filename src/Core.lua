@@ -163,7 +163,7 @@ local function SelfInfo()
 end
 
 -- Returns a table {kind, item, player, roll, wonType, allPassed}, or nil if the message is not a roll.
-local function Parse(msg)
+local function ParseFresh(msg)
     if not entriesBuilt then
         entriesBuilt = true
         BuildEntries() -- built lazily, on the first loot message
@@ -197,19 +197,25 @@ local function Parse(msg)
     return nil
 end
 
+-- One loot message is read by the chat filter (once per chat window) and then by the roll window or the chat
+-- fallback, and most loot lines run through every pattern without a match: the last answer is kept. Callers only
+-- read the result, so sharing it is safe.
+local lastMsg, lastParsed = nil, nil
+local function Parse(msg)
+    if msg ~= lastMsg then
+        lastMsg, lastParsed = msg, ParseFresh(msg)
+    end
+    return lastParsed
+end
+
 -- Chat filter: while the roll window is on, the game's own roll lines (who picked Need / Greed / Pass, rolled,
--- won) are hidden in every chat window; the window shows them. Other loot messages stay. The same message is
--- asked about once per chat window, so the last answer is kept.
-local lastMsg, lastHide = nil, false
+-- won) are hidden in every chat window; the window shows them. Other loot messages stay.
 local function Filter(_, _, msg)
     if not (ns.db and ns.db.rollWindow) or type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then
         return false
     end
-    if msg ~= lastMsg then
-        local p = Parse(msg)
-        lastMsg, lastHide = msg, (p ~= nil and p.kind ~= "other")
-    end
-    return lastHide
+    local p = Parse(msg)
+    return p ~= nil and p.kind ~= "other"
 end
 
 -- Class color: the user's custom palette if they use one, otherwise Blizzard's standard class colors.

@@ -123,7 +123,14 @@ end
 local GROUP_CHANNELS = { PARTY = true, RAID = true, INSTANCE_CHAT = true }
 
 local function OnAddonMessage(prefix, text, channel, sender)
-    if issecretvalue and (issecretvalue(prefix) or issecretvalue(text) or issecretvalue(channel) or issecretvalue(sender)) then
+    if issecretvalue and issecretvalue(prefix) then
+        return
+    end
+    -- every addon's messages come here (in a raid: boss mods and the like, many per second): only ours are read
+    if prefix ~= "WWT" and prefix ~= LIBSPEC_PREFIX then
+        return
+    end
+    if issecretvalue and (issecretvalue(text) or issecretvalue(channel) or issecretvalue(sender)) then
         return
     end
     if type(text) ~= "string" or #text > 255 or not GROUP_CHANNELS[channel] or not UsableName(sender) then
