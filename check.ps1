@@ -3,6 +3,8 @@
     Checks the addon code: syntax, forgotten imports, load order. Run before every build / deploy.
 .DESCRIPTION
     1. luac -p on every file listed in WhoWonThat.toc (syntax).
+    1b. tools/checklua.lua: only Lua every game client has (Forever's trimmed 5.4 library and 5.1 syntax);
+       version-specific names only behind a fallback.
     2. A global read in one file of a name that is a top-level local of another file = a missing
        `local X = ns.X` import (or a missing export).
     3. tools/loadtest.lua: loads all files in .toc order with a stub of the game API.
@@ -22,6 +24,12 @@ foreach ($f in $files) {
     luac -p $f
     if ($LASTEXITCODE -ne 0) { $problems++ }
 }
+
+Write-Host "1b. Game Lua (no Lua that some game clients lack)" -ForegroundColor Cyan
+Push-Location $root
+lua tools/checklua.lua
+if ($LASTEXITCODE -ne 0) { $problems++ }
+Pop-Location
 
 Write-Host "2. Imports (globals that are locals of another file)" -ForegroundColor Cyan
 $topLocals = @{}   # name -> file that defines it at the top level
