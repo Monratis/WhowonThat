@@ -27,6 +27,9 @@ jobs:
       - name: Compile & Check Lua Syntax
         run: for f in src/*.lua src/locales/*.lua; do echo "$f"; luac -p "$f" || exit 1; done
 
+      - name: Check for Lua the game lacks
+        run: lua tools/checklua.lua
+
       - name: Setup Luarocks
         uses: leafo/gh-actions-luarocks@v4
 
