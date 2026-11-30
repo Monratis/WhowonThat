@@ -39,15 +39,15 @@ local CHIP_HEIGHT = 22                                     -- a filter button in
 local FILTERS = { { id = "all", text = "book_filter_all" }, { id = "played", text = "book_filter_played" },
     { id = "new", text = "book_filter_new" }, { id = "favorites", text = "book_filter_favorites" },
     { id = "upgrades", text = "book_filter_upgrades" } }
-local UPGRADE_GREEN = "|cff00ff00" -- Pawn's color for upgrades
+local UPGRADE_GREEN = ns.CODES.good
 local SEARCH_DELAY = 0.25 -- seconds after the last key before the search runs
 local UPGRADE_MIN = 0.20 -- the book counts an item as an upgrade from this Pawn gain on (item level alone: never)
-local GOLD_R, GOLD_G, GOLD_B = 1, 0.82, 0                  -- the journal's title gold
-local PARCH_R, PARCH_G, PARCH_B = 0.86, 0.80, 0.66         -- warm off-white: names of dungeons not played yet
-local SOFT_R, SOFT_G, SOFT_B = 0.80, 0.78, 0.72            -- secondary text on pictures
-local FADED_R, FADED_G, FADED_B = 0.55, 0.55, 0.55         -- names on cards of dungeons with nothing for you
-local OUT_R, OUT_G, OUT_B = 1, 0.45, 0.4                   -- a level range you are outside of
-local OUT_COLOR = "|cffff7366"                             -- the same color inside a text
+local GOLD_R, GOLD_G, GOLD_B = ns.RGB("title")
+local PARCH_R, PARCH_G, PARCH_B = ns.RGB("parch")   -- names of dungeons not played yet
+local SOFT_R, SOFT_G, SOFT_B = ns.RGB("text")       -- secondary text on pictures (bright: the art behind is busy)
+local FADED_R, FADED_G, FADED_B = ns.RGB("dim")     -- names on cards of dungeons with nothing for you
+local OUT_R, OUT_G, OUT_B = ns.RGB("bad")          -- a level range you are outside of
+local OUT_COLOR = ns.CODES.bad                     -- the same color inside a text
 local STAR_FILE = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" -- the star of a favorite run
 
 local book          -- the window, made on first use
@@ -634,13 +634,13 @@ local function MakeCard()
     b.shade:SetPoint("TOPRIGHT", -1, -1)
     b.shade:SetHeight(44)
     b.shade:SetColorTexture(1, 1, 1, 1)
-    Gradient(b.shade, "VERTICAL", 0, 0, 0, 0, 0, 0, 0, 0.75)
+    Gradient(b.shade, "VERTICAL", 0, 0, 0, 0, 0, 0, 0, 0.85)
     b.foot = b:CreateTexture(nil, "ARTWORK")
     b.foot:SetPoint("BOTTOMLEFT", 1, 1)
     b.foot:SetPoint("BOTTOMRIGHT", -1, 1)
-    b.foot:SetHeight(30)
+    b.foot:SetHeight(40)
     b.foot:SetColorTexture(1, 1, 1, 1)
-    Gradient(b.foot, "VERTICAL", 0, 0, 0, 0.7, 0, 0, 0, 0)
+    Gradient(b.foot, "VERTICAL", 0, 0, 0, 0.88, 0, 0, 0, 0)
     b.line = b:CreateTexture(nil, "OVERLAY") -- a thin accent line under a dungeon you played
     b.line:SetPoint("BOTTOMLEFT", 1, 1)
     b.line:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -664,10 +664,14 @@ local function MakeCard()
     b.level:SetShadowColor(0, 0, 0, 1)
     b.runs = Text(b)
     b.runs:SetPoint("TOPRIGHT", -14, -15)
+    b.runs:SetShadowOffset(1, -1)
+    b.runs:SetShadowColor(0, 0, 0, 1)
     b.info = Text(b)
     b.info:SetPoint("BOTTOMLEFT", 14, 11)
     b.info:SetPoint("RIGHT", -14, 0)
     b.info:SetJustifyH("LEFT")
+    b.info:SetShadowOffset(1, -1)
+    b.info:SetShadowColor(0, 0, 0, 1)
     b:SetScript("OnClick", OnClickOpen)
     return b
 end
@@ -973,7 +977,7 @@ local function TableRow(id, s, kills, y, i)
         row.winner:SetText("")
         row.cls:Hide()
     end
-    row.roll:SetText(kills > 0 and ((s and s.dropped or 0) .. "/" .. kills) or "|cff6c695f-|r")
+    row.roll:SetText(kills > 0 and ((s and s.dropped or 0) .. "/" .. kills) or ns.CODES.dim .. "-|r")
     return y + ITEM_ROW
 end
 
@@ -1075,7 +1079,7 @@ local function ItemRow(d, y, i)
     local roll = (d.kind and KindIcon(d.kind) or "")
         .. (d.tag and (" |cff" .. (LABEL_COLOR[d.kind] or "aaaaaa") .. d.tag .. "|r") or "")
         .. (d.roll and (" " .. d.roll) or "")
-    row.roll:SetText(roll ~= "" and roll or "|cff6c695f-|r")
+    row.roll:SetText(roll ~= "" and roll or ns.CODES.dim .. "-|r")
     return y + ITEM_ROW
 end
 
@@ -1344,19 +1348,21 @@ end
 -- journal face, the addon's name under it, and a fine rule in the accent color across the window. title: the name
 -- (default: the book's); the setup guide wears the same header.
 local function MakeHeader(fr, title)
-    local r, g, b = Accent()
     local glow = fr:CreateTexture(nil, "BORDER")
     glow:SetPoint("TOPLEFT", 1, -1)
     glow:SetPoint("TOPRIGHT", -1, -1)
     glow:SetHeight(HEADER)
-    glow:SetColorTexture(1, 1, 1, 1)
-    Gradient(glow, "VERTICAL", r, g, b, 0, r, g, b, 0.08)
     local rule = fr:CreateTexture(nil, "ARTWORK")
     rule:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -HEADER)
     rule:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -SUMMARY_PAD, -HEADER)
     rule:SetHeight(1)
-    rule:SetColorTexture(1, 1, 1, 1)
-    Gradient(rule, "HORIZONTAL", r, g, b, 0.7, r, g, b, 0.05)
+    local function Paint()
+        local r, g, b = Accent()
+        Gradient(glow, "VERTICAL", r, g, b, 0, r, g, b, 0.08)
+        Gradient(rule, "HORIZONTAL", r, g, b, 0.7, r, g, b, 0.05)
+    end
+    Paint()
+    ns.Theme.OnRestyle(Paint) -- a new accent color in the settings
 
     fr.emblem = fr:CreateTexture(nil, "ARTWORK")
     fr.emblem:SetSize(50, 50)
@@ -1485,9 +1491,9 @@ local function CreateBook()
 
     -- same look as the summary window: the dialog under Blizzard's UI, the UI addon's panel under a flat one
     local themed = ns.Theme ~= nil and ns.Theme.IsFlat()
-    ns.summaryStyled = not themed and fr.SetBackdrop ~= nil and chrome.DecorateDialog(fr, true) ~= nil
+    ns.summaryStyled = not themed and fr.SetBackdrop ~= nil and chrome.DecorateDialog(fr) ~= nil
     if not ns.summaryStyled then
-        chrome.DecorateFlat(fr, themed, true)
+        chrome.DecorateFlat(fr, themed)
     end
     MakeHeader(fr)
 

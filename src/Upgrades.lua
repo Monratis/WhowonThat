@@ -8,7 +8,7 @@ local L = ns.L
 local UsableName = ns.UsableName
 
 local ARROW = "|TInterface\\AddOns\\Pawn\\Textures\\UpgradeArrow:0|t"
-local GREEN = "|cff00ff00"
+local GREEN = ns.CODES.good
 local BIG = 100 -- Pawn's PawnBigUpgradeThreshold: a gain this large (an empty slot) is shown without a number
 
 -- [item link] = { pct = 0.12, scale = "Fury" }, { ilvl = 5 } or false (not an upgrade). Forgotten when your gear

@@ -39,7 +39,7 @@ local KIND_ICON = {
 }
 
 -- Roll type colors: Need warm orange, Greed light blue, Pass grey
-local LABEL_COLOR = { need = "ff9d4d", greed = "6fb7ff", pass = "9d9d9d" }
+local LABEL_COLOR = { need = ns.HexOf(ns.COLORS.need), greed = ns.HexOf(ns.COLORS.greed), pass = ns.HexOf(ns.COLORS.pass) }
 
 -- With the "letters" setting Need and Greed show as a colored N and G: the dice and the coin are easy to mix up
 -- at a glance. Pass keeps its icon.

@@ -8,8 +8,8 @@ local _, ns = ...
 
 local L = ns.L
 local AddEdges, Accent, MatchFont = ns.AddEdges, ns.SummaryAccent, ns.MatchFont
-local GOLD_R, GOLD_G, GOLD_B = ns.GOLD_R, ns.GOLD_G, ns.GOLD_B
-local MUTED_R, MUTED_G, MUTED_B = ns.MUTED_R, ns.MUTED_G, ns.MUTED_B
+local GOLD_R, GOLD_G, GOLD_B = ns.RGB("gold")
+local MUTED_R, MUTED_G, MUTED_B = ns.RGB("muted")
 local SummaryCall, SettingChanged = ns.SummaryCall, ns.SettingChanged
 
 local FRAME_NAME = "WhoWonThatSetup"
@@ -232,6 +232,89 @@ local function Choice(p, key, label, tip, options, enabled)
     p.y = p.y - height - 6
 end
 
+-- The color of a swatch: its preset, the UI's accent ("ui", gold without such a UI) or the player's own color.
+local function SwatchColor(id)
+    for _, a in ipairs(ns.ACCENTS) do
+        if a.id == id and a.rgb then
+            return a.rgb[1], a.rgb[2], a.rgb[3]
+        end
+    end
+    local r, g, b
+    if id == "ui" then
+        r, g, b = ns.Theme.UIAccent()
+    else
+        r, g, b = ns.ParseHex(ns.db.accentCustom)
+    end
+    if r then
+        return r, g, b
+    end
+    return ns.RGB("gold")
+end
+
+-- The accent color as a row of color squares (eight names would not fit as tiles). "UI" marks the UI's accent;
+-- the last square is the player's own color and opens the color picker.
+local function AccentSwatches(p)
+    local SIZE, GAP = 22, 6
+    local row = CreateFrame("Frame", nil, p)
+    row:SetPoint("TOPLEFT", PAD, p.y)
+    row:SetPoint("TOPRIGHT", -PAD, p.y)
+    row:SetHeight(ROW - 2)
+    row:EnableMouse(true)
+    local text = Text(row, "GameFontHighlight")
+    text:SetPoint("LEFT")
+    text:SetJustifyH("LEFT")
+    text:SetText(L("accent"))
+    Explain(row, L("accent"), L("accent_tip"))
+    local squares = {}
+    local x = 0
+    for i = #ns.ACCENTS, 1, -1 do
+        local id = ns.ACCENTS[i].id
+        local b = CreateFrame("Button", nil, row)
+        b:SetSize(SIZE, SIZE)
+        b:SetPoint("RIGHT", row, "RIGHT", -x, 0)
+        x = x + SIZE + GAP
+        b.ring = b:CreateTexture(nil, "BACKGROUND")
+        b.ring:SetPoint("TOPLEFT", -2, 2)
+        b.ring:SetPoint("BOTTOMRIGHT", 2, -2)
+        b.color = b:CreateTexture(nil, "ARTWORK")
+        b.color:SetAllPoints()
+        if id == "ui" or id == "custom" then
+            local mark = Text(b, "GameFontHighlightSmall")
+            mark:SetPoint("CENTER")
+            mark:SetText(id == "ui" and "UI" or "+")
+            mark:SetTextColor(0, 0, 0)
+            mark:SetShadowOffset(0, 0)
+        end
+        b:SetScript("OnClick", function()
+            if id == "custom" then
+                ns.PickAccentColor()
+            else
+                Changed(p, "accent", id)
+            end
+        end)
+        Explain(b, L("accent_" .. id), id == "custom" and L("accent_pick_tip") or nil)
+        squares[id] = b
+    end
+    text:SetWidth(W - 2 * PAD - x - 10)
+    -- the color picker changes the setting while it is open: the page follows it
+    ns.Theme.OnRestyle(function()
+        if row:IsVisible() then
+            Refresh(p)
+        end
+    end)
+    p.paints[#p.paints + 1] = function()
+        for id, b in pairs(squares) do
+            b.color:SetColorTexture(SwatchColor(id))
+            if ns.db.accent == id then
+                b.ring:SetColorTexture(1, 1, 1, 1)
+            else
+                b.ring:SetColorTexture(0, 0, 0, 0.6)
+            end
+        end
+    end
+    p.y = p.y - ROW - 4
+end
+
 -- A sunken box with "Preview" over it: what the page's settings look like. Returns the box; the page continues
 -- under it.
 local function PreviewBox(p, height)
@@ -334,6 +417,7 @@ function Pages.window(p)
     }, WindowOn)
     Check(p, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
     Check(p, "wonToast", L("toast_opt"), L("toast_opt_tip"), WindowOn)
+    AccentSwatches(p)
     p.y = p.y - 6
     local demo = ns.SummaryChrome.MakeButton(p, L("rw_demo"), 160)
     demo:SetPoint("TOPLEFT", PAD, p.y)
@@ -349,7 +433,7 @@ function Pages.buttons(p)
     Check(p, "letterIcons", L("letters_opt"), L("letters_opt_tip"))
     local upgradeTip = L("upgrade_opt_tip")
     if not ns.PawnReady() then
-        upgradeTip = upgradeTip .. "\n\n|cffff5555" .. L("upgrade_missing") .. "|r"
+        upgradeTip = upgradeTip .. "\n\n" .. ns.CODES.bad .. L("upgrade_missing") .. "|r"
     end
     Check(p, "showUpgrades", L("upgrade_opt"), upgradeTip)
     Heading(p, L("hdr_auto"))
@@ -466,7 +550,7 @@ function Pages.group(p)
         end
         line:SetText("[" .. (type(_G.PARTY) == "string" and _G.PARTY or "Party") .. "] " .. who .. ": "
             .. RaidIcons(table.concat(lines, " ")))
-        line:SetTextColor(0.67, 0.67, 1) -- party chat
+        line:SetTextColor(ns.RGB("party"))
     end
 end
 
@@ -688,9 +772,9 @@ local function Build()
 
     -- the loot book's look and header: the dialog under Blizzard's UI, the UI addon's panel under a flat one
     local themed = ns.Theme ~= nil and ns.Theme.IsFlat()
-    ns.summaryStyled = not themed and f.SetBackdrop ~= nil and chrome.DecorateDialog(f, true) ~= nil
+    ns.summaryStyled = not themed and f.SetBackdrop ~= nil and chrome.DecorateDialog(f) ~= nil
     if not ns.summaryStyled then
-        chrome.DecorateFlat(f, themed, true)
+        chrome.DecorateFlat(f, themed)
     end
     ns.BookHeader(f, L("setup_title"))
     local close

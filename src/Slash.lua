@@ -24,7 +24,7 @@ end
 local function WindowIntro()
     ns.db.windowHintSeen = true
     if ns.db.rollWindow then
-        Print(L("welcome_window", "|cffffd100/wwt|r"))
+        Print(L("welcome_window", ns.CODES.title .. "/wwt|r"))
         SummaryCall(ns.RollWindow.Demo)
     end
 end
@@ -53,7 +53,7 @@ local function RunTest()
         local fmt = _G[name]
         if type(fmt) ~= "string" then
             problems = problems + 1
-            Print("|cffff4040MISSING|r global string " .. name .. " (renamed in this game version?)")
+            Print(ns.CODES.bad .. "MISSING|r global string " .. name .. " (renamed in this game version?)")
         else
             -- Forever strings have extra fields: fill them in ("1" fits both %s and %d)
             local needed = 0
@@ -68,15 +68,15 @@ local function RunTest()
             local ok, msg = pcall(string.format, fmt, unpackFn(filled))
             if not ok then
                 problems = problems + 1
-                Print("|cffff4040ERROR|r formatting " .. name .. ": " .. tostring(msg)
+                Print(ns.CODES.bad .. "ERROR|r formatting " .. name .. ": " .. tostring(msg)
                     .. " | text: " .. fmt:gsub("|", "||"))
             else
                 local parsed = Parse(msg)
                 if parsed then
-                    Print(string.format("|cff00ff00OK|r %s -> %s", name, parsed.kind))
+                    Print(string.format(ns.CODES.good .. "OK|r %s -> %s", name, parsed.kind))
                 else
                     problems = problems + 1
-                    Print("|cffff4040NOT RECOGNIZED|r " .. name .. ": " .. msg:gsub("|", "||"))
+                    Print(ns.CODES.bad .. "NOT RECOGNIZED|r " .. name .. ": " .. msg:gsub("|", "||"))
                 end
             end
         end

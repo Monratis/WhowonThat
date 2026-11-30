@@ -54,11 +54,66 @@ local ON_CHANGE = {
     detail = ApplyDetail,
     summary = function() SummaryCall(ns.Summary.Refresh) end,
     showValues = function() SummaryCall(ns.Summary.Refresh) end,
+    accent = function()
+        SummaryCall(ns.Theme.Restyle)
+        SummaryCall(ns.Summary.Refresh)
+        SummaryCall(ns.LootBook.Refresh)
+    end,
 }
 
 local function SettingChanged(key)
     if ON_CHANGE[key] then
         ON_CHANGE[key]()
+    end
+end
+
+-- The menu of accent colors: { value, label } in the order of ns.ACCENTS
+local function AccentChoices()
+    local list = {}
+    for _, a in ipairs(ns.ACCENTS) do
+        list[#list + 1] = { a.id, L("accent_" .. a.id) }
+    end
+    return list
+end
+
+-- Opens the game's color picker on the custom accent color; every change shows at once and picks "custom".
+-- Cancel puts back the color and the choice from before. Handles both the current picker API and the older one.
+local function PickAccentColor()
+    local picker = _G.ColorPickerFrame
+    if not (picker and ns.db) then
+        return
+    end
+    local oldChoice, oldHex = ns.db.accent, ns.db.accentCustom
+    local r, g, b = ns.ParseHex(oldHex)
+    if not r then
+        r, g, b = ns.RGB("gold")
+    end
+    local function Apply(hex, choice)
+        ns.db.accentCustom, ns.db.accent = hex, choice
+        SettingChanged("accent")
+    end
+    local function Changed()
+        local nr, ng, nb = picker:GetColorRGB()
+        if type(nr) == "number" then
+            Apply(ns.HexOf({ nr, ng, nb }), "custom")
+        end
+    end
+    local function Cancel()
+        Apply(oldHex, oldChoice)
+    end
+    if picker.SetupColorPickerAndShow then
+        pcall(picker.SetupColorPickerAndShow, picker, {
+            r = r, g = g, b = b, hasOpacity = false, swatchFunc = Changed, cancelFunc = Cancel,
+        })
+    else
+        picker.hasOpacity, picker.func, picker.cancelFunc = false, Changed, Cancel
+        picker.previousValues = { r, g, b }
+        pcall(picker.SetColorRGB, picker, r, g, b)
+        if ShowUIPanel then
+            ShowUIPanel(picker)
+        else
+            picker:Show()
+        end
     end
 end
 
@@ -215,6 +270,9 @@ local function RegisterPanel()
         ns.Print(L("lang_reload"))
     end)
     AddBool(main, "minimapButton", L("minimap_opt"), L("minimap_opt_tip"), ON_CHANGE.minimapButton)
+    Header(main, L("hdr_look"))
+    AddChoice(main, "accent", L("accent"), L("accent_tip"), AccentChoices(), ON_CHANGE.accent)
+    AddButton(main, L("accent_custom"), L("accent_pick"), PickAccentColor, L("accent_pick_tip"))
     AddButton(main, L("rw_demo_name"), L("rw_demo"), function() SummaryCall(ns.RollWindow.Demo) end, L("rw_demo_tip"))
     -- (Setup.lua loads after this file; the panel is registered once every file has loaded)
     AddButton(main, L("setup_title"), L("setup_open_btn"), function() ns.ShowSetup() end, L("setup_open_tip"))
@@ -237,7 +295,7 @@ local function RegisterPanel()
     AddBool(buttons, "letterIcons", L("letters_opt"), L("letters_opt_tip"))
     local upgradeTip = L("upgrade_opt_tip")
     if not ns.PawnReady() then
-        upgradeTip = upgradeTip .. "\n\n|cffff5555" .. L("upgrade_missing") .. "|r"
+        upgradeTip = upgradeTip .. "\n\n" .. ns.CODES.bad .. L("upgrade_missing") .. "|r"
     end
     AddBool(buttons, "showUpgrades", L("upgrade_opt"), upgradeTip)
     Header(buttons, L("hdr_auto"))
@@ -280,7 +338,7 @@ local function RegisterPanel()
     -- items below this value (silver) are hidden from chat and not announced; 0 turns it off
     local minTip = L("min_value_tip")
     if not ns.HasPriceSource() then
-        minTip = minTip .. "\n\n|cffff5555" .. L("min_value_missing") .. "|r"
+        minTip = minTip .. "\n\n" .. ns.CODES.bad .. L("min_value_missing") .. "|r"
     end
     if hasSlider then
         ns.minValueSetting = AddSlider(summary, "minValueSilver", L("min_value"), minTip, 0, MIN_VALUE_MAX, 5, Money)
@@ -296,4 +354,4 @@ end
 -- ===== shared with the other files =====
 ns.eventFrame = f
 ns.ApplyDetail, ns.RegisterPanel, ns.SetMinValue, ns.UpdateGroupEvents = ApplyDetail, RegisterPanel, SetMinValue, UpdateGroupEvents
-ns.SettingChanged = SettingChanged
+ns.SettingChanged, ns.AccentChoices, ns.PickAccentColor = SettingChanged, AccentChoices, PickAccentColor
