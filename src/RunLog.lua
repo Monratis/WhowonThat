@@ -110,7 +110,7 @@ local function PackRun(run)
     for _, d in ipairs(run.drops) do
         if index[d.player] then
             drops[#drops + 1] = table.concat({ index[d.player], d.kind and (KIND_CODE[d.kind] or d.kind) or "",
-                d.tag or "", Num(d.roll), Boss(d.boss), Num(d.at and d.at - start), PackLink(d.item) }, FIELD)
+                d.tag or "", Num(ns.RollNumber(d.roll)), Boss(d.boss), Num(d.at and d.at - start), PackLink(d.item) }, FIELD)
         end
     end
     local icon = run.icon

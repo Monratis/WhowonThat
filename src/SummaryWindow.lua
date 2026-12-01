@@ -242,7 +242,7 @@ local function RenderDetails(run, mineOnly, width)
             SetClassIcon(row.cls, d.player.class)
             local roll = (d.kind and KindIcon(d.kind) or "")
                 .. (d.tag and (" |cff" .. (LABEL_COLOR[d.kind] or "aaaaaa") .. d.tag .. "|r") or "")
-                .. (d.roll and (" " .. d.roll) or "")
+                .. (ns.RollNumber(d.roll) and (" " .. d.roll) or "")
             if bad then
                 roll = ns.ICON_NINJA .. " " .. ns.CODES.bad .. ns.L("ninja_row") .. "|r " .. roll
             elseif d.kind == "need" and ns.db.flagUnusable and ns.Specs.OffSpec(d.player.short, d.player.class, d.item) then
