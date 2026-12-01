@@ -81,6 +81,8 @@ globals = {
     -- SavedVariables
     "WhoWonThatDB",
     "WhoWonThatCharDB",
+    "QuestTrackerProAPI",
+    "WhoWonThatAPI",
 
     -- Global table
     "_G",

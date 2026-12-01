@@ -13,14 +13,21 @@ local DEFAULT_FONT = "Fonts\\FRIZQT__.TTF"
 local euiSkin
 local restyleHooks = {}
 local activeRestyleTag
+local restyling = false
+local resolvingQTP = false
 
 local function RunRestyleHooks()
+    if restyling then
+        return
+    end
+    restyling = true
     for _, h in ipairs(restyleHooks) do
         local ok, err = pcall(h.fn)
         if not ok and geterrorhandler then
             geterrorhandler()(err)
         end
     end
+    restyling = false
 end
 
 if type(EllesmereUI) == "table" and type(EllesmereUI.RegisterSkin) == "function" then
@@ -100,6 +107,17 @@ local function Accent()
         local r, g, b = UIAccent()
         if r then
             return r, g, b
+        end
+    elseif choice == "qtp" and not resolvingQTP then
+        local qtp = _G.QuestTrackerProAPI
+        if type(qtp) == "table" and type(qtp.GetTheme) == "function" then
+            resolvingQTP = true
+            local ok, qt = pcall(qtp.GetTheme)
+            resolvingQTP = false
+            local a = ok and type(qt) == "table" and qt.accent
+            if type(a) == "table" and type(a[1]) == "number" and type(a[2]) == "number" and type(a[3]) == "number" then
+                return a[1], a[2], a[3]
+            end
         end
     elseif choice == "custom" then
         local r, g, b = ns.ParseHex(ns.db.accentCustom)
@@ -306,7 +324,7 @@ end
 
 -- ===== shared with the other files =====
 ns.Theme = {
-    Kind = Kind, Accent = Accent, UIAccent = UIAccent, SetFont = SetFont, MatchFont = MatchFont, Panel = Panel, CloseButton = CloseButton,
+    Kind = Kind, Accent = Accent, UIAccent = UIAccent, FontInfo = FontInfo, SetFont = SetFont, MatchFont = MatchFont, Panel = Panel, CloseButton = CloseButton,
     SkinButton = SkinButton, IsFlat = IsFlat, OnRestyle = OnRestyle, Restyle = RunRestyleHooks,
     ClearRestyle = ClearRestyle, WithRestyleTag = WithRestyleTag,
 }

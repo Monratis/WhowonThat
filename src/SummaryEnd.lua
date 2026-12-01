@@ -8,6 +8,34 @@ local ShowSummaryWhenSafe, SnapshotRoster, SummaryCommand, UsableName = ns.ShowS
 
 local SUMMARY_SETTLE = 8          -- seconds after the end of the dungeon before the window opens (final rolls)
 local SUMMARY_MAX_WAIT = 75       -- longest wait for open rolls after the end of the dungeon
+local endOfRunHooks = {}
+
+-- Runs a summary handler without letting an error break the rest of the addon.
+local function SummaryCall(fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok and geterrorhandler then
+        geterrorhandler()(err)
+    end
+end
+
+local function RegisterEndOfRun(fn)
+    if type(fn) == "function" then
+        endOfRunHooks[#endOfRunHooks + 1] = fn
+    end
+end
+
+local function FireEndOfRun(run, encounterID)
+    local info = {
+        id = run.id,
+        name = run.name,
+        instanceType = run.instanceType,
+        wing = run.wing,
+        encounterID = encounterID,
+    }
+    for _, fn in ipairs(endOfRunHooks) do
+        SummaryCall(fn, info)
+    end
+end
 
 -- ----- end of the dungeon -----
 -- True if the encounter is the last one the Encounter Journal lists for this instance (its final boss).
@@ -127,6 +155,7 @@ local function SummaryEnd(run, encounterID)
         run.lastEncounterID = encounterID
     end
     SnapshotRoster(run)
+    FireEndOfRun(run, encounterID)
     if not (C_Timer and C_Timer.After) then
         ShowSummaryWhenSafe(run, true)
         return
@@ -349,13 +378,6 @@ ns.Summary = {
     OnRosterUpdate = SummaryOnRosterUpdate,
 }
 
--- Runs a summary handler without letting an error break the rest of the addon.
-local function SummaryCall(fn, ...)
-    local ok, err = pcall(fn, ...)
-    if not ok and geterrorhandler then
-        geterrorhandler()(err)
-    end
-end
-
 -- ===== shared with the other files =====
 ns.SummaryCall = SummaryCall
+ns.RegisterEndOfRun = RegisterEndOfRun

@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.21.0
+
+- Added optional two-way integration with **Quest Tracker Pro** (both addons keep working completely independently when the other is not installed):
+  - **Auto-Roll protection**: Auto-Greed and Auto-Pass leave items alone when they start an unfinished quest for your character or are needed for an active quest, while already-completed quest starters can still roll normally.
+  - **Quest markers & tooltips**: roll buttons, the roll window header, and item tooltips mark quest starters (`!`) and needed quest items (`?`), show quests you already finished as `Quest done`, and display party members' quest progress.
+  - **Loot Book Quests tab & filter**: added a **Quests** filter chip and open-quest / upgrade counts on dungeon cards, a **Quests** tab on each dungeon page showing quest givers, turn-in locations, and rewards with upgrade tags (click to open QTP quest details, Alt-click to set a waypoint), and quest starter badges on boss drops.
+  - **Cross-addon bridges & polish**: exposed `WhoWonThatAPI` (wishlist items, boss drops, item values, end-of-run callbacks, theme info), added Quest Tracker Pro's accent color (`QTP`) and **Integrations** entry, and keeps top-of-screen QTP notifications below the end-of-run summary button.
+
 ## 4.20.0
 
 - Settings are now saved per character. Your current settings carry over to every character; a new character starts from the settings you used last.

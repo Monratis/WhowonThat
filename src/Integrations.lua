@@ -47,6 +47,10 @@ local GROUPS = {
         { name = "Class Colors", folder = "!ClassColors", feature = "int_feat_colors", active = Global("CUSTOM_CLASS_COLORS"),
             url = CURSE .. "classcolors" },
     } },
+    { header = "int_hdr_quests", icon = "Interface\\GossipFrame\\AvailableQuestIcon", entries = {
+        { name = "Quest Tracker Pro", folder = "QuestTrackerPro", feature = "int_feat_quests", active = Global("QuestTrackerProAPI"),
+            url = CURSE .. "quest-tracker-pro" },
+    } },
 }
 
 -- "active", "off" (installed but not loaded) or "missing".

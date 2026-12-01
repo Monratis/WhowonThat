@@ -49,6 +49,7 @@ local ACCENTS = {
     { id = "purple", rgb = { 0.72, 0.52, 1 } },
     { id = "red", rgb = { 1, 0.42, 0.36 } },
     { id = "silver", rgb = { 0.84, 0.86, 0.90 } },
+    { id = "qtp" },
     { id = "custom" },
 }
 

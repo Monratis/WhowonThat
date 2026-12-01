@@ -171,7 +171,7 @@ local function Decide(link, info)
     if not (db and UsableName(link) and type(info) == "table") then
         return nil
     end
-    if ns.Wishlist.Has(link) then
+    if ns.Wishlist.Has(link) or ns.QuestItemProtects(link) then
         return nil
     end
     local classID, equipLoc, subClassID = ItemKind(link)
