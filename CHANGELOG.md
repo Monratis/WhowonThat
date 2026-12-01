@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.22.2
+
+- "Would not use" is smarter: an item is only yours when it has a stat your spec picks it for. A caster orb or staff with intellect and spell power is no longer a hunter's item just because hunters can use intellect; the stat lists follow the WoW Forever stat priorities (hunters, enhancement shamans, protection and retribution paladins, feral druids and others).
+- Held in off-hand items (orbs, tomes) are never wanted by warriors, rogues and hunters.
+- Auto Greed on items below your value now also takes gear you would never wear (wrong class, or stats for another spec than yours), even when Pawn calls it an upgrade or it binds on pickup.
+- The "would not use" rule now runs before Pawn's upgrade check, so a caster orb in a hunter's empty off hand is no longer held back by Pawn's arrow.
+- Recipes for a profession you have and do not know yet are never auto rolled, however cheap. Known recipes and recipes for professions you do not have are only worth their price.
+- `/wwt test` now lists your professions, checks that the "Already known" tooltip works and says what would happen to each recipe in your bags.
+
 ## 4.22.1
 
 - Auto Greed on items your class would not use now also covers bind on pickup gear (the bind prompt is confirmed for you); before, such items were left to you.

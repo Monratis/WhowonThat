@@ -5,9 +5,9 @@
 --    and miscellaneous odds and ends, Forever's supply crates (Waylaid Supplies), and gear at least JUNK_ILVL_GAP item
 --    levels below what you wear in every slot it fits: Greed.
 -- The addon never rolls Need for you. An auto roll waits AUTO_DELAY seconds with a countdown on its button, so the
--- player can still pick by hand; the countdown is drawn and fired by LootFrames. Items on the wishlist and Pawn
--- upgrades are always left to the player. A Greed on a bind on pickup item (the game asks to bind) is only made for
--- junk that is not gear and for gear your class would not use: binding those costs nothing; LootFrames confirms it.
+-- player can still pick by hand; the countdown is drawn and fired by LootFrames. Items on the wishlist are always
+-- left to the player, and so are recipes for a profession you have and do not know yet, and Pawn upgrades, unless you would never wear the item (wrong class or spec). A Greed on a bind on pickup item (the game asks to bind) is only made for
+-- junk that is not gear and for gear you would never wear: binding those costs nothing; LootFrames confirms it.
 local _, ns = ...
 
 local L = ns.L
@@ -164,6 +164,78 @@ local function IsGear(classID, equipLoc)
     return not classID or (type(equipLoc) == "string" and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE")
 end
 
+-- Recipe item subclasses and the skill line (profession) each one teaches. Books (subclass 0) belong to none.
+local RECIPE_CLASS = 9
+local RECIPE_SKILL = {
+    [1] = 165, [2] = 197, [3] = 202, [4] = 164, [5] = 185, [6] = 171, [7] = 129, [8] = 333, [9] = 356, [10] = 755,
+    [11] = 773,
+}
+
+-- True when you have the profession with this skill line. Unknown (no profession API, or the game gives no skill
+-- line numbers): true, to be safe.
+local function HasProfession(skillLine)
+    if type(GetProfessions) ~= "function" or type(GetProfessionInfo) ~= "function" then
+        return true
+    end
+    local ok, list = pcall(function() return { GetProfessions() } end)
+    if not ok then
+        return true
+    end
+    local listed, readable = false, false
+    for i = 1, 6 do -- the list has holes (a missing second profession), so it is walked by position
+        if list[i] then
+            listed = true
+            local done, _, _, _, _, _, _, id = pcall(GetProfessionInfo, list[i])
+            if done and type(id) == "number" then
+                readable = true
+                if id == skillLine then
+                    return true
+                end
+            end
+        end
+    end
+    return listed and not readable
+end
+
+-- True when the item's tooltip says "Already known".
+local function RecipeKnown(link)
+    local tip = C_TooltipInfo and C_TooltipInfo.GetHyperlink
+    local ok, data = false, nil
+    if tip then
+        ok, data = pcall(tip, link)
+    end
+    if not (ok and type(data) == "table" and type(data.lines) == "table") then
+        return false -- the tooltip is not there yet: treated as not known, which keeps the recipe for the player
+    end
+    local known = _G.ITEM_SPELL_KNOWN or "Already known"
+    for _, line in ipairs(data.lines) do
+        local text = type(line) == "table" and line.leftText
+        if type(text) == "string" and not (issecretvalue and issecretvalue(text)) and text == known then
+            return true
+        end
+    end
+    return false
+end
+
+-- A recipe for a profession you have, that you do not know yet: worth more to you than its price says.
+local function WantedRecipe(link, classID, subClassID)
+    local skillLine = classID == RECIPE_CLASS and RECIPE_SKILL[subClassID]
+    return skillLine and HasProfession(skillLine) and not RecipeKnown(link) or false
+end
+
+-- True when you would never wear the item: your class does not use it, or its stats are for another spec than
+-- yours (strength gloves for a restoration shaman). Unknown class or spec never counts.
+local function NeverWorn(link, class)
+    if not class then
+        return false
+    end
+    if not ns.CanClassUse(class, link) then
+        return true
+    end
+    local spec = UnitName and ns.Specs.SpecOf(UnitName("player"))
+    return spec ~= nil and not ns.FitsSpec(class, spec, link)
+end
+
 -- The roll an active rule picks for this item (GREED or PASS) and why, or nil to leave it to the player.
 -- info: what GetLootRollItemInfo gave (5 = bind on pickup, 7 = can Greed).
 local function Decide(link, info)
@@ -175,23 +247,31 @@ local function Decide(link, info)
         return nil
     end
     local classID, equipLoc, subClassID = ItemKind(link)
-    -- Pawn gives no firm "no" for a gem or a material, which would hold back every auto roll on them
-    if IsGear(classID, equipLoc) and ns.MaybeUpgrade(link) then
-        return nil
+    if WantedRecipe(link, classID, subClassID) then
+        return nil -- however cheap: you can learn it
     end
     local mayGreed = info[7] == true
     local canGreed = mayGreed and info[5] ~= true
+    local class = MyClass()
+    -- Checked before Pawn: Pawn values every stat on your scale a little (intellect for a hunter), so a caster orb
+    -- in an empty off hand looks like an upgrade to it, though your class would never pick it.
     local unusable = db.autoUnusable
-    if unusable == "greed" or unusable == "pass" then
-        local class = MyClass()
-        if class and not ns.CanClassUse(class, link) then
-            if unusable == "pass" then
-                return PASS, L("auto_why_unusable")
-            elseif mayGreed then
-                -- also bind on pickup: gear your class cannot use is only worth its vendor price to you
-                return GREED, L("auto_why_unusable")
-            end
+    if (unusable == "greed" or unusable == "pass") and class and not ns.CanClassUse(class, link) then
+        if unusable == "pass" then
+            return PASS, L("auto_why_unusable")
+        elseif mayGreed then
+            -- also bind on pickup: gear your class cannot use is only worth its vendor price to you
+            return GREED, L("auto_why_unusable")
         end
+    end
+    -- An item you would never wear is no upgrade whatever Pawn says, and binding it costs nothing: it is only worth
+    -- its price to you, so the cheap rule may take it even bind on pickup.
+    local neverWorn = IsGear(classID, equipLoc) and NeverWorn(link, class)
+    if neverWorn then
+        canGreed = mayGreed
+    elseif IsGear(classID, equipLoc) and ns.MaybeUpgrade(link) then
+        -- Pawn gives no firm "no" for a gem or a material, which would hold back every auto roll on them
+        return nil
     end
     if db.autoJunk and mayGreed then
         local why = OddsAndEnds(link, info[4], classID, subClassID)
@@ -213,6 +293,88 @@ local function Decide(link, info)
     return nil
 end
 
+-- What /wwt test prints about recipes: the professions the game reports, whether the tooltip can say "Already
+-- known", and what would happen to each recipe in your bags. Lines are { ok, text }.
+local MAX_BAG_RECIPES = 8
+
+local function Professions()
+    local found = {}
+    if type(GetProfessions) ~= "function" or type(GetProfessionInfo) ~= "function" then
+        return nil
+    end
+    local ok, list = pcall(function() return { GetProfessions() } end)
+    for i = 1, ok and 6 or 0 do
+        if list[i] then
+            local done, name, _, _, _, _, _, id = pcall(GetProfessionInfo, list[i])
+            if done then
+                found[#found + 1] = { name = name, id = id }
+            end
+        end
+    end
+    return found
+end
+
+local function BagLinks()
+    local links = {}
+    local slots, link = C_Container and C_Container.GetContainerNumSlots, C_Container and C_Container.GetContainerItemLink
+    if not (slots and link) then
+        return links
+    end
+    for bag = 0, 4 do
+        for slot = 1, slots(bag) or 0 do
+            local ok, item = pcall(link, bag, slot)
+            if ok and type(item) == "string" and not (issecretvalue and issecretvalue(item)) then
+                links[#links + 1] = item
+            end
+        end
+    end
+    return links
+end
+
+local function Diagnose()
+    local lines = {}
+    local professions = Professions()
+    if not professions then
+        lines[#lines + 1] = { false, "TEST: profession API (GetProfessions): NO, recipes are always left to you" }
+    else
+        local names = {}
+        for _, p in ipairs(professions) do
+            names[#names + 1] = tostring(p.name) .. " (" .. tostring(p.id) .. ")"
+        end
+        local numbered = true -- the game must give a skill line number for each, or recipes are always kept
+        for _, p in ipairs(professions) do
+            numbered = numbered and type(p.id) == "number"
+        end
+        lines[#lines + 1] = { numbered, "TEST: professions: " .. (#names > 0 and table.concat(names, ", ") or "none") }
+    end
+    local tip = C_TooltipInfo and C_TooltipInfo.GetHyperlink
+    lines[#lines + 1] = { tip ~= nil, string.format("TEST: tooltip API (C_TooltipInfo.GetHyperlink): %s, known text: \"%s\"",
+        tip and "YES" or "NO", tostring(_G.ITEM_SPELL_KNOWN or "Already known")) }
+    local shown = 0
+    for _, link in ipairs(BagLinks()) do
+        local classID, _, subClassID = ItemKind(link)
+        if classID == RECIPE_CLASS and shown < MAX_BAG_RECIPES then
+            shown = shown + 1
+            local skillLine = RECIPE_SKILL[subClassID]
+            local verdict
+            if not skillLine then
+                verdict = "book, not tied to a profession"
+            elseif not HasProfession(skillLine) then
+                verdict = "profession " .. skillLine .. " not yours: only worth its price"
+            elseif RecipeKnown(link) then
+                verdict = "already known: only worth its price"
+            else
+                verdict = "you have the profession and do not know it: kept for you"
+            end
+            lines[#lines + 1] = { nil, "TEST: recipe " .. link .. ": " .. verdict }
+        end
+    end
+    if shown == 0 then
+        lines[#lines + 1] = { nil, "TEST: no recipes in your bags to check" }
+    end
+    return lines
+end
+
 -- Any rule on at all (nothing to check otherwise).
 local function Active()
     local db = ns.db
@@ -221,4 +383,4 @@ local function Active()
 end
 
 -- ===== shared with the other files =====
-ns.AutoRoll = { Decide = Decide, Active = Active, DELAY = AUTO_DELAY }
+ns.AutoRoll = { Decide = Decide, Active = Active, Diagnose = Diagnose, DELAY = AUTO_DELAY }

@@ -114,6 +114,16 @@ local function RunTest()
         end
     end
 
+    for _, line in ipairs(ns.AutoRoll.Diagnose()) do
+        local ok, text = line[1], line[2]
+        if ok == false then
+            problems = problems + 1
+            Print(ns.CODES.bad .. text .. "|r")
+        else
+            Print(text)
+        end
+    end
+
     Print(problems == 0 and L("test_ok") or L("test_problems", problems))
     Print(L("test_demo"))
     PlayDemo()
