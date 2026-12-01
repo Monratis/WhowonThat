@@ -62,11 +62,16 @@ local function Print(msg)
 end
 
 -- Turns a Blizzard format string (e.g. "%s won: %s") into a language-independent Lua pattern
--- with captures. Returns the pattern and the list of captured field types ("s" or "d").
+-- with captures. Returns the pattern and the list of captured field types ("s", "d", or "id" for a number inside a
+-- link such as "|HlootHistory:%d|h": the game's roll lines start with one, and its number is a loot history entry,
+-- not a roll - taken as one, it showed numbers like 30329345 on the board).
 local function Compile(fmt)
     local kinds = {}
     local p = fmt:gsub("%%%%", "\3")
-    p = p:gsub("%%(%d*)%$?([sd])", function(_, t)
+    p = p:gsub("()%%(%d*)%$?([sd])", function(at, _, t)
+        if t == "d" and p:sub(1, at - 1):find("|H[%w_]+:$") then
+            t = "id"
+        end
         kinds[#kinds + 1] = t
         return t == "s" and "\1" or "\2"
     end)
@@ -163,6 +168,16 @@ local function SelfInfo()
     return name, name
 end
 
+-- A loot roll result, or nil. The loot history and the game's roll lines in chat sometimes report a junk number
+-- (seen: 29345282, 30329345) before the real roll; taken as the roll, it made every player look tied and showed up
+-- on the board.
+local function RollNumber(v)
+    if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then
+        return nil
+    end
+    return (v >= 1 and v <= 100 and v % 1 == 0) and v or nil
+end
+
 -- Returns a table {kind, item, player, roll, wonType, allPassed}, or nil if the message is not a roll.
 local function ParseFresh(msg)
     if not entriesBuilt then
@@ -181,11 +196,13 @@ local function ParseFresh(msg)
                 local c = caps[j]
                 if c then
                     if e.kinds[j] == "d" then
-                        r.roll = tonumber(c)
-                    elseif c:find("|Hitem:") then
-                        r.item = r.item or c
-                    elseif not r.player then
-                        r.player, r.short = PlayerInfo(c)
+                        r.roll = RollNumber(tonumber(c))
+                    elseif e.kinds[j] == "s" then -- ("id", the loot history link's number, is not used)
+                        if c:find("|Hitem:") then
+                            r.item = r.item or c
+                        elseif not r.player then
+                            r.player, r.short = PlayerInfo(c)
+                        end
                     end
                 end
             end
@@ -236,15 +253,6 @@ local function ClassColor(classFile)
     end
     -- nothing installed: Blizzard's standard class colors
     return RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
-end
-
--- A loot roll result, or nil. The loot history sometimes reports a junk number (seen: 29345282 for every player)
--- before the real roll is in; taking it as the roll made every player look tied.
-local function RollNumber(v)
-    if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then
-        return nil
-    end
-    return (v >= 1 and v <= 100 and v % 1 == 0) and v or nil
 end
 
 -- ===== shared with the other files =====

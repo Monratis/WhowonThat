@@ -1650,7 +1650,7 @@ function RenderBoard()
             SetSlotItem(t, res.item)
             t.res = res
             local c = res.kind and KIND_RGB[res.kind]
-            t.num:SetText(res.roll or "")
+            t.num:SetText(ns.RollNumber(res.roll) or "") -- runs saved before 4.19.5 may hold a junk number
             if c then
                 t.num:SetTextColor(c[1], c[2], c[3])
             end

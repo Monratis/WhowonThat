@@ -1113,7 +1113,7 @@ local function ItemRow(d, y, i)
     SetClassIcon(row.cls, d.player.class)
     local roll = (d.kind and KindIcon(d.kind) or "")
         .. (d.tag and (" |cff" .. (LABEL_COLOR[d.kind] or "aaaaaa") .. d.tag .. "|r") or "")
-        .. (d.roll and (" " .. d.roll) or "")
+        .. (ns.RollNumber(d.roll) and (" " .. d.roll) or "")
     row.roll:SetText(roll ~= "" and roll or ns.CODES.dim .. "-|r")
     return y + ITEM_ROW
 end

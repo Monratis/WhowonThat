@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.19.5
+
+- Fixed the real cause of false ties and huge numbers (e.g. 30329345) in the roll window and on the board: the game's roll lines in chat carry a loot history number, which was read as the roll. Old runs no longer show these numbers either.
+
 ## 4.19.4
 
 - Fixed every player showing as tied with a huge number (e.g. 29345282) when the game reported a junk roll before the real one; the real rolls then looked like tie-breaks.
