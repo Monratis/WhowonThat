@@ -10,6 +10,7 @@ local ItemIDOf = ns.ItemIDOf
 local ALERT_AGAIN = 120 -- seconds before the same item may alert again (a drop and its roll are one alert)
 local STAR = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0|t"
 local alertedAt = {} -- [item ID] = GetTime() of the last alert
+local changeHooks = {}
 
 local function CharKey()
     local name = UnitName and UnitName("player")
@@ -82,6 +83,9 @@ local function Toggle(item, link)
     if ns.LootBook and ns.LootBook.Refresh then
         ns.SummaryCall(ns.LootBook.Refresh)
     end
+    for _, fn in ipairs(changeHooks) do
+        pcall(fn, id, on == true)
+    end
     return on == true
 end
 
@@ -110,5 +114,126 @@ local function Marker(link)
     return Has(link) and STAR or nil
 end
 
+local function OnChange(fn)
+    if type(fn) == "function" then
+        changeHooks[#changeHooks + 1] = fn
+    end
+end
+
+local function ListCopy()
+    local out = {}
+    for id, v in pairs(List(false) or {}) do
+        if v then
+            out[id] = true
+        end
+    end
+    return out
+end
+
+local QUEST_AVAIL_ICON = "|TInterface\\GossipFrame\\AvailableQuestIcon:0|t"
+local QUEST_ACTIVE_ICON = "|TInterface\\GossipFrame\\ActiveQuestIcon:0|t"
+
+local function QuestItemInfo(item)
+    local qtp = _G.QuestTrackerProAPI
+    if type(qtp) ~= "table" or type(qtp.GetItemQuestInfo) ~= "function" then
+        return nil
+    end
+    local id = IDOf(item)
+    if not id then
+        return nil
+    end
+    local ok, info = pcall(qtp.GetItemQuestInfo, id)
+    return ok and type(info) == "table" and info or nil
+end
+
+local function QuestItemProtects(item)
+    local info = QuestItemInfo(item)
+    if not info then
+        return false
+    end
+    local sq = info.startsQuest
+    if sq and sq.fits and sq.status ~= "done" then
+        return true
+    end
+    return type(info.neededBySelf) == "table" and #info.neededBySelf > 0
+end
+
+-- Returns (markerStringOrNil, statusKindOrNil: "active"|"avail"|"done")
+local function QuestItemMarker(item)
+    local info = QuestItemInfo(item)
+    if not info then
+        return nil, nil
+    end
+    if type(info.neededBySelf) == "table" and #info.neededBySelf > 0 then
+        return QUEST_ACTIVE_ICON, "active"
+    end
+    local sq = info.startsQuest
+    if sq then
+        if sq.status == "done" then
+            return nil, "done"
+        elseif sq.fits then
+            return QUEST_AVAIL_ICON, "avail"
+        end
+    end
+    return nil, nil
+end
+
+local function TipHasText(tip, needle)
+    if not (tip and tip.GetName and tip.NumLines and type(needle) == "string") then
+        return false
+    end
+    local prefix = tip:GetName()
+    if type(prefix) ~= "string" then
+        return false
+    end
+    local n = tip:NumLines()
+    if type(n) ~= "number" or n <= 0 then
+        return false
+    end
+    for i = 1, n do
+        local fs = _G[prefix .. "TextLeft" .. i]
+        local text = fs and fs.GetText and fs:GetText()
+        if type(text) == "string" and text:find(needle, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function AddQuestTooltip(tip, item)
+    local info = tip and QuestItemInfo(item)
+    if not info then
+        return
+    end
+    local sq = info.startsQuest
+    if sq and type(sq.name) == "string" then
+        if sq.status == "done" then
+            tip:AddLine(L("quest_starts_done", sq.name), 0.6, 0.6, 0.6, true)
+        else
+            tip:AddLine(L("quest_starts", sq.name), 1, 0.82, 0, true)
+        end
+    end
+    if type(info.neededBySelf) == "table" then
+        for _, q in ipairs(info.neededBySelf) do
+            if q.title and not TipHasText(tip, q.title) then
+                tip:AddLine(L("quest_needed", q.text or q.title), 1, 0.82, 0, true)
+            end
+        end
+    end
+    if type(info.neededByParty) == "table" and #info.neededByParty > 0 then
+        local parts = {}
+        for _, p in ipairs(info.neededByParty) do
+            parts[#parts + 1] = string.format("%s (%d/%d)", p.name or "?", p.ful or 0, p.req or 0)
+        end
+        local line = table.concat(parts, ", ")
+        if not TipHasText(tip, parts[1]) then
+            tip:AddLine(L("quest_party_need", line), 0.55, 0.76, 1, true)
+        end
+    end
+end
+
 -- ===== shared with the other files =====
-ns.Wishlist = { Has = Has, Count = Count, Toggle = Toggle, Seen = Seen, Marker = Marker, STAR = STAR }
+ns.Wishlist = { Has = Has, Count = Count, Toggle = Toggle, Seen = Seen, Marker = Marker, STAR = STAR,
+    OnChange = OnChange, ListCopy = ListCopy }
+ns.QuestItemInfo, ns.QuestItemProtects, ns.QuestItemMarker, ns.AddQuestTooltip = QuestItemInfo, QuestItemProtects,
+    QuestItemMarker, AddQuestTooltip

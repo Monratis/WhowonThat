@@ -1302,6 +1302,34 @@ local function CanDrop(bossName, itemID)
     return false
 end
 
+-- Full dungeon loot info (key, English name, level range, bosses with npc & itemIDs), or nil.
+local function DungeonInfo(instanceName)
+    local key = KeyOf(instanceName)
+    local list = key and LOOT[key]
+    if not list then
+        return nil
+    end
+    local minL, maxL = LevelRange(key)
+    local bosses = {}
+    for _, b in ipairs(list) do
+        local items = {}
+        for i = 2, #b do
+            items[#items + 1] = b[i]
+        end
+        bosses[#bosses + 1] = { name = b[1], npc = b.npc, look = b.look, items = items }
+    end
+    return { key = key, name = NameOf(key) or instanceName, minLevel = minL, maxLevel = maxL, bosses = bosses }
+end
+
+local function IsBossNPC(npcID)
+    if type(npcID) ~= "number" then
+        return false
+    end
+    local _, byNpc = Index()
+    return byNpc[npcID] ~= nil
+end
+
 -- ===== shared with the other files =====
-ns.LootTable = { Dungeon = Dungeon, KeyOf = KeyOf, KeyOfRun = KeyOfRun, List = List, LevelRange = LevelRange,
-    IsWing = IsWing, Family = Family, FamilyOf = FamilyOf, NameOf = NameOf, WingOfMap = WingOfMap, MissingLooks = MissingLooks, Boss = Boss, CanDrop = CanDrop }
+ns.LootTable = { Dungeon = Dungeon, DungeonInfo = DungeonInfo, IsBossNPC = IsBossNPC, KeyOf = KeyOf, KeyOfRun = KeyOfRun,
+    List = List, LevelRange = LevelRange, IsWing = IsWing, Family = Family, FamilyOf = FamilyOf, NameOf = NameOf,
+    WingOfMap = WingOfMap, MissingLooks = MissingLooks, Boss = Boss, CanDrop = CanDrop }

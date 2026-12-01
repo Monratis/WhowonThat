@@ -72,8 +72,11 @@ end
 -- The menu of accent colors: { value, label } in the order of ns.ACCENTS
 local function AccentChoices()
     local list = {}
+    local hasQTP = type(_G.QuestTrackerProAPI) == "table"
     for _, a in ipairs(ns.ACCENTS) do
-        list[#list + 1] = { a.id, L("accent_" .. a.id) }
+        if a.id ~= "qtp" or hasQTP or (ns.db and ns.db.accent == "qtp") then
+            list[#list + 1] = { a.id, L("accent_" .. a.id) }
+        end
     end
     return list
 end

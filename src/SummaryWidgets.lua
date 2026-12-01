@@ -313,6 +313,7 @@ local function ItemButtonEnter(self)
         end
         GameTooltip:AddLine(ns.L("wish_hint"), 0.6, 0.6, 0.6, true)
     end
+    ns.AddQuestTooltip(GameTooltip, self.link)
     GameTooltip:Show()
 end
 

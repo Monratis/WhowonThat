@@ -172,6 +172,25 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         end
         SummaryCall(ns.Summary.OnZone)
         SummaryCall(ns.RollWindow.OnZone)
+        local qtp = _G.QuestTrackerProAPI
+        if type(qtp) == "table" then
+            if type(qtp.OnThemeChanged) == "function" then
+                pcall(qtp.OnThemeChanged, function()
+                    if ns.db and ns.db.accent == "qtp" then
+                        SummaryCall(ns.Theme.Restyle)
+                        SummaryCall(ns.Summary.Refresh)
+                        SummaryCall(ns.LootBook.Refresh)
+                    end
+                end)
+            end
+            if type(qtp.OnQuestLogChanged) == "function" then
+                pcall(qtp.OnQuestLogChanged, function()
+                    if ns.LootBook and ns.LootBook.OnQuestChanged then
+                        SummaryCall(ns.LootBook.OnQuestChanged)
+                    end
+                end)
+            end
+        end
     elseif event == "CHAT_MSG_PARTY" or event == "CHAT_MSG_PARTY_LEADER" or event == "CHAT_MSG_RAID"
         or event == "CHAT_MSG_RAID_LEADER" or event == "CHAT_MSG_INSTANCE_CHAT"
         or event == "CHAT_MSG_INSTANCE_CHAT_LEADER" then
@@ -229,3 +248,81 @@ SlashCmdList["WHOWONTHAT"] = function(input)
         HandleSlash(input)
     end
 end
+
+-- Public read/integration bridge for companion addons (e.g. Quest Tracker Pro).
+_G.WhoWonThatAPI = {
+    version = 1,
+    IsWished = function(item)
+        return ns.Wishlist and ns.Wishlist.Has(item) or false
+    end,
+    GetWishlist = function()
+        return ns.Wishlist and ns.Wishlist.ListCopy and ns.Wishlist.ListCopy() or {}
+    end,
+    OnWishlistChanged = function(fn)
+        if ns.Wishlist and ns.Wishlist.OnChange then
+            ns.Wishlist.OnChange(fn)
+        end
+    end,
+    GetDungeonLoot = function(instanceName)
+        return ns.LootTable and ns.LootTable.DungeonInfo and ns.LootTable.DungeonInfo(instanceName) or nil
+    end,
+    GetBossWishlist = function(npcID)
+        if type(npcID) ~= "number" or not (ns.LootTable and ns.Wishlist) then
+            return nil
+        end
+        local items = ns.LootTable.Boss(nil, npcID)
+        if not items then
+            return nil
+        end
+        local out
+        for _, id in ipairs(items) do
+            if ns.Wishlist.Has(id) then
+                local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+                local ok, name, link = pcall(getInfo or function() end, id)
+                out = out or {}
+                out[#out + 1] = { id = id, name = ok and name or nil, link = ok and link or nil }
+            end
+        end
+        return out
+    end,
+    IsBossNPC = function(npcID)
+        return ns.LootTable and ns.LootTable.IsBossNPC and ns.LootTable.IsBossNPC(npcID) or false
+    end,
+    OpenDungeon = function(instanceName)
+        if ns.LootBook and ns.LootBook.OpenDungeon then
+            SummaryCall(ns.LootBook.OpenDungeon, instanceName)
+        elseif ns.LootBook and ns.LootBook.Show then
+            SummaryCall(ns.LootBook.Show)
+        end
+    end,
+    GetItemValue = function(link)
+        if ns.ItemPrice then
+            return ns.ItemPrice(link, true)
+        end
+        return nil
+    end,
+    FormatMoney = function(copper)
+        return ns.FormatMoney and ns.FormatMoney(copper) or tostring(copper or 0)
+    end,
+    RegisterEndOfRun = function(fn)
+        if ns.RegisterEndOfRun then
+            ns.RegisterEndOfRun(fn)
+        end
+    end,
+    GetTheme = function()
+        if ns.Theme then
+            local r, g, b = ns.Theme.Accent()
+            local fp, ff = ns.Theme.FontInfo()
+            return { kind = ns.Theme.Kind(), accent = { r, g, b, 1 }, fontPath = fp, fontFlags = ff }
+        end
+        return nil
+    end,
+    OnThemeChanged = function(fn)
+        if ns.Theme and ns.Theme.OnRestyle and type(fn) == "function" then
+            ns.Theme.OnRestyle(fn)
+        end
+    end,
+    IsSummaryButtonShown = function()
+        return ns.summaryBtn ~= nil and ns.summaryBtn:IsShown() == true
+    end,
+}

@@ -386,6 +386,9 @@ ns.ShowSummaryButton = function(run)
     end
     ns.summaryBtn:Show()
     ns.summaryBtn:Raise()
+    if type(_G.QuestTrackerProAPI) == "table" and type(_G.QuestTrackerProAPI.RepositionToasts) == "function" then
+        pcall(_G.QuestTrackerProAPI.RepositionToasts)
+    end
     ns.summaryBtn.pulse:Play()
     ns.summaryBtn.shine:Play()
     if PlaySound and SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST then

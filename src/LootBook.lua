@@ -38,7 +38,7 @@ local FILTER_HEIGHT = 26                                   -- the search and fil
 local CHIP_HEIGHT = 22                                     -- a filter button inside its group
 local FILTERS = { { id = "all", text = "book_filter_all" }, { id = "played", text = "book_filter_played" },
     { id = "new", text = "book_filter_new" }, { id = "favorites", text = "book_filter_favorites" },
-    { id = "upgrades", text = "book_filter_upgrades" } }
+    { id = "upgrades", text = "book_filter_upgrades" }, { id = "quests", text = "book_filter_quests" } }
 local UPGRADE_GREEN = ns.CODES.good
 local SEARCH_DELAY = 0.25 -- seconds after the last key before the search runs
 local UPGRADE_MIN = 0.20 -- the book counts an item as an upgrade from this Pawn gain on (item level alone: never)
@@ -614,7 +614,7 @@ local function ChooseDungeon(name)
     Go("bosses")
 end
 
-local UP = { run = "runs", boss = "bosses", runs = "home", bosses = "home" }
+local UP = { run = "runs", boss = "bosses", runs = "home", bosses = "home", quests = "home" }
 local function Back()
     local last = table.remove(trail)
     if last then
@@ -767,23 +767,55 @@ local function HasFavorite(e)
     return false
 end
 
+local questCache = {} -- [name] = result from QuestTrackerProAPI.GetDungeonQuests (or false)
+
+local function QTPReady()
+    local qtp = _G.QuestTrackerProAPI
+    return type(qtp) == "table" and type(qtp.GetDungeonQuests) == "function"
+        and (type(qtp.IsReady) ~= "function" or qtp.IsReady() == true)
+end
+
+local function DungeonQuests(e)
+    if not QTPReady() then
+        return nil
+    end
+    local cacheKey = e.key or e.name
+    if questCache[cacheKey] ~= nil then
+        return questCache[cacheKey] or nil
+    end
+    local ok, data = pcall(_G.QuestTrackerProAPI.GetDungeonQuests, e.key, e.name)
+    local res = (ok and type(data) == "table") and data or false
+    questCache[cacheKey] = res
+    if res and not e.minLevel and type(res.minLevel) == "number" and type(res.maxLevel) == "number" then
+        e.minLevel, e.maxLevel = res.minLevel, res.maxLevel
+    end
+    return res or nil
+end
+
 -- The dungeons the filter buttons and the search box let through, each with what matched the search.
 local function Filtered(list)
     local text = view.search and view.search:lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
+    local qtp = QTPReady()
     local out = {}
     for _, e in ipairs(list) do
         local filter = view.filter
         if filter == "upgrades" and not PawnOn() then
             filter = "all" -- Pawn gone or the option turned off since the button was clicked
+        elseif filter == "quests" and not qtp then
+            filter = "all"
         end
         local upgrades, allAnswered = CountUpgrades(e)
+        local qd = qtp and DungeonQuests(e) or nil
+        local qc = qd and qd.counts
+        local openQuests = qc and ((qc.inLog or 0) + (qc.available or 0)) or 0
         local pass = filter == "played" and #e.runs > 0 or filter == "new" and #e.runs == 0
             or filter == "favorites" and HasFavorite(e) or filter == "upgrades" and upgrades > 0
+            or filter == "quests" and openQuests > 0
             or filter == nil or filter == "all"
         local matched = pass and (text == "" or Match(e, text))
         if matched then
             out[#out + 1] = { e = e, matched = matched ~= true and matched or nil, upgrades = upgrades,
-                noUpgrades = allAnswered and upgrades == 0 }
+                noUpgrades = allAnswered and upgrades == 0, quests = qd }
         end
     end
     return out
@@ -837,7 +869,20 @@ local function RenderHome(list)
             elseif f.noUpgrades then
                 upgrades = SUMMARY_DOT .. ns.L("book_no_upgrades")
             end
-            card.info:SetText(ns.L("book_card", #BossList(e), MyWins(e.runs)) .. upgrades)
+            local qstr = ""
+            local qc = f.quests and f.quests.counts
+            if qc and (qc.total or 0) > 0 then
+                local openQ = (qc.inLog or 0) + (qc.available or 0)
+                if openQ > 0 then
+                    qstr = SUMMARY_DOT .. ns.L("book_quests_open", openQ)
+                    if (qc.upgrades or 0) > 0 then
+                        qstr = qstr .. " " .. UPGRADE_GREEN .. "(" .. ns.L("book_upgrades", qc.upgrades) .. ")|r"
+                    end
+                else
+                    qstr = SUMMARY_DOT .. ns.CODES.dim .. ns.L("book_quests_done") .. "|r"
+                end
+            end
+            card.info:SetText(ns.L("book_card", #BossList(e), MyWins(e.runs)) .. upgrades .. qstr)
             card.info:SetTextColor(SOFT_R, SOFT_G, SOFT_B)
         end
         card.line:SetColorTexture(r, g, b, 1)
@@ -845,10 +890,10 @@ local function RenderHome(list)
         card.open = function() ChooseDungeon(e.name) end
     end
     book.noMatch:SetShown(#shown == 0)
-    -- the filter buttons, joined in one group at the right; "Upgrades" only while Pawn can answer
-    local x = 2
+    -- the filter buttons, joined in one group at the right; "Upgrades" only while Pawn can answer, "Quests" with QTP
+    local x, qtp = 2, QTPReady()
     for _, chip in ipairs(book.filters) do
-        local shown = chip.filter ~= "upgrades" or PawnOn()
+        local shown = (chip.filter ~= "upgrades" or PawnOn()) and (chip.filter ~= "quests" or qtp)
         chip:SetShown(shown)
         if shown then
             SetChip(chip, (view.filter or "all") == chip.filter)
@@ -997,8 +1042,12 @@ local function TableRow(id, s, kills, y, i)
     row.icon:SetTexture(ItemTexture(row.link))
     StyleItemBorder(row, row.link)
     local upgrade = BigUpgrade(link)
-    local marks = (ns.Wishlist.Has(id) and (ns.Wishlist.STAR .. " ") or "") .. (upgrade and (upgrade .. " ") or "")
-    row.item:SetText(link and (marks .. link) or ns.L("book_loading"))
+    local qMark, qKind = ns.QuestItemMarker(id)
+    local marks = (ns.Wishlist.Has(id) and (ns.Wishlist.STAR .. " ") or "")
+        .. (qMark and (qMark .. " ") or "")
+        .. (upgrade and (upgrade .. " ") or "")
+    local qDone = qKind == "done" and (ns.CODES.dim .. " (" .. ns.L("quest_done_tag") .. ")|r") or ""
+    row.item:SetText(link and (marks .. link .. qDone) or ns.L("book_loading"))
     if s and s.mine > 0 then
         row.winner:SetText(ns.L("book_you") .. (s.mine > 1 and (" x" .. s.mine) or ""))
         SetClassColor(row.winner, s.me.class)
@@ -1055,6 +1104,144 @@ local function RenderBoss(e)
     if #items == 0 and #stats.extra == 0 then
         Label(ns.L("book_no_table"), 8, y + 8, INNER_WIDTH - 16):SetWordWrap(true)
         y = y + 48
+    end
+    return y
+end
+
+-- ----- the main list: Quests tab (when Quest Tracker Pro is loaded) -----
+local QUEST_ROW, QUEST_TILES = 44, 4
+
+local function MakeQuestRow()
+    local b = CreateFrame("Button", nil, content)
+    Highlight(b, 0.1)
+    b.chip = Text(b)
+    b.chip:SetPoint("LEFT", 8, 0)
+    b.chip:SetWidth(28)
+    b.chip:SetJustifyH("CENTER")
+    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.name:SetPoint("TOPLEFT", 42, -7)
+    b.name:SetJustifyH("LEFT")
+    b.name:SetWordWrap(false)
+    b.sub = Text(b)
+    b.sub:SetPoint("BOTTOMLEFT", 42, 7)
+    b.sub:SetJustifyH("LEFT")
+    b.sub:SetWordWrap(false)
+    b.sub:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    b:SetScript("OnClick", function(self)
+        local qtp = self.quest and _G.QuestTrackerProAPI
+        if type(qtp) ~= "table" then
+            return
+        end
+        if IsAltKeyDown and IsAltKeyDown() and type(qtp.PointToQuest) == "function" then
+            pcall(qtp.PointToQuest, self.quest.id)
+        elseif type(qtp.OpenQuestDetails) == "function" then
+            pcall(qtp.OpenQuestDetails, self.quest.id)
+        end
+    end)
+    b:SetScript("OnEnter", function(self)
+        local q = self.quest
+        if not (q and GameTooltip) then
+            return
+        end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(q.name or ("#" .. tostring(q.id)), 1, 0.82, 0)
+        if q.giverName then
+            GameTooltip:AddLine(ns.L("book_quest_giver", q.giverName), 1, 1, 1, true)
+        end
+        if q.prereqName then
+            GameTooltip:AddLine(ns.L("book_quest_prereq", q.prereqName), 1, 0.55, 0.38, true)
+        end
+        if q.turnInInside then
+            GameTooltip:AddLine(ns.L("book_quest_inside"), 0.40, 1, 0.45)
+        end
+        if q.upgradeText then
+            GameTooltip:AddLine(q.upgradeText, 0.40, 1, 0.45)
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(ns.L("book_quest_tip_click"), 0.4, 1, 0.4, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function()
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+    end)
+    return b
+end
+
+local function QuestStatusText(q)
+    if q.status == "complete" then
+        return ns.CODES.good .. ns.L("book_quest_complete") .. "|r"
+    elseif q.status == "in_log" then
+        return ns.CODES.text .. ns.L("book_quest_in_log") .. "|r"
+    elseif q.status == "available" then
+        return ns.CODES.caution .. ns.L("book_quest_available") .. "|r"
+    elseif q.status == "prereq" then
+        return ns.CODES.near .. ns.L("book_quest_prereq", q.prereqName or "?") .. "|r"
+    elseif q.status == "locked" then
+        return ns.CODES.bad .. ns.L("book_quest_locked", q.minLevel or 0) .. "|r"
+    end
+    return ns.CODES.dim .. ns.L("book_quest_done") .. "|r"
+end
+
+local function RenderQuests(e)
+    local qd = DungeonQuests(e)
+    local list = qd and qd.quests or {}
+    if #list == 0 then
+        local none = Label(ns.L("book_quests_none"), 8, 10, INNER_WIDTH - 16)
+        none:SetWordWrap(true)
+        return 48
+    end
+    local y = 0
+    for i, q in ipairs(list) do
+        Zebra(y, QUEST_ROW, i)
+        local row = Take("questRow", MakeQuestRow)
+        row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        row:SetSize(INNER_WIDTH, QUEST_ROW)
+        row.quest = q
+        row.chip:SetText((q.level and q.level > 0) and tostring(q.level) or "-")
+        if q.status == "done" then
+            row.chip:SetTextColor(FADED_R, FADED_G, FADED_B)
+            row.name:SetTextColor(FADED_R, FADED_G, FADED_B)
+        elseif q.status == "complete" then
+            row.chip:SetTextColor(ns.RGB("good"))
+            row.name:SetTextColor(ns.RGB("good"))
+        elseif q.status == "in_log" or q.status == "available" then
+            row.chip:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+            row.name:SetTextColor(1, 1, 1)
+        else
+            row.chip:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+            row.name:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+        end
+        local rewards = q.rewards or {}
+        local shown = math.min(#rewards, QUEST_TILES)
+        for k = 1, shown do
+            local r = rewards[k]
+            local tile = Take("questTile", MakeBossTile)
+            tile:SetPoint("RIGHT", row, "RIGHT", -(8 + (shown - k) * (TILE + TILE_GAP)), 0)
+            tile:SetFrameLevel(row:GetFrameLevel() + 2)
+            local link = ItemLink(r.itemID)
+            tile.link = link or ("item:" .. r.itemID)
+            tile.wishable = false
+            tile.icon:SetTexture(r.tex or ItemTexture(tile.link))
+            StyleItemBorder(tile, tile.link)
+            tile.up:SetShown(r.upgrade == true)
+            tile.wish:SetShown(false)
+        end
+        local rightEdge = INNER_WIDTH - 8 - shown * (TILE + TILE_GAP)
+        row.name:SetPoint("RIGHT", row, "LEFT", rightEdge - 8, 0)
+        row.name:SetText((q.name or ("#" .. q.id))
+            .. (q.upgradeText and ("  " .. UPGRADE_GREEN .. q.upgradeText .. "|r") or ""))
+        local subParts = { QuestStatusText(q) }
+        if q.giverName then
+            subParts[#subParts + 1] = ns.L("book_quest_giver", q.giverName)
+        end
+        if q.turnInInside then
+            subParts[#subParts + 1] = ns.CODES.good .. ns.L("book_quest_inside") .. "|r"
+        end
+        row.sub:SetPoint("RIGHT", row, "LEFT", rightEdge - 8, 0)
+        row.sub:SetText(table.concat(subParts, SUMMARY_DOT))
+        y = y + QUEST_ROW
     end
     return y
 end
@@ -1205,6 +1392,8 @@ Render = function(keepScroll)
     local pictured = BookArt.SetDungeonArt(book.banner, e.name, e.key, (BOOK_WIDTH - 2 * SUMMARY_PAD) / BANNER_HEIGHT)
     book.banner:SetShown(pictured)
     book.title:SetText(e.name)
+    local qtp = QTPReady()
+    local qd = qtp and DungeonQuests(e) or nil
     local levels = LevelText(e)
     if levels and OutOfRange(e) then
         levels = OUT_COLOR .. levels .. "|r"
@@ -1212,12 +1401,22 @@ Render = function(keepScroll)
     book.info:SetText((levels and (levels .. SUMMARY_DOT) or "") .. ns.L("book_info", #BossList(e), #e.runs,
         MyWins(e.runs)))
     book.tabRuns.label:SetText(ns.L("book_tab_runs", #e.runs))
+    book.tabQuests:SetShown(qtp)
+    if qtp then
+        local qc = qd and qd.counts
+        local openQ = qc and ((qc.inLog or 0) + (qc.available or 0)) or 0
+        book.tabQuests.label:SetText(openQ > 0 and ns.L("book_tab_quests_n", openQ) or ns.L("book_tab_quests"))
+    end
     local onBosses = view.level == "bosses" or view.level == "boss"
+    local onQuests = qtp and view.level == "quests"
     SetTab(book.tabBosses, onBosses)
-    SetTab(book.tabRuns, not onBosses)
+    SetTab(book.tabRuns, not onBosses and not onQuests)
+    SetTab(book.tabQuests, onQuests)
 
     local h
-    if view.level == "boss" then
+    if onQuests then
+        h = RenderQuests(e)
+    elseif view.level == "boss" then
         h = RenderBoss(e)
     elseif view.level == "runs" then
         h = RenderRuns(e)
@@ -1590,6 +1789,8 @@ local function CreateBook()
     fr.tabBosses:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -(TOP + BANNER_HEIGHT + 6))
     fr.tabRuns = MakeTab(page, "", function() Go("runs") end)
     fr.tabRuns:SetPoint("LEFT", fr.tabBosses, "RIGHT", 4, 0)
+    fr.tabQuests = MakeTab(page, ns.L("book_tab_quests"), function() Go("quests") end)
+    fr.tabQuests:SetPoint("LEFT", fr.tabRuns, "RIGHT", 4, 0)
 
     local scroll = Panel(page, chrome, function(p)
         p:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -MAIN_TOP)
@@ -1698,6 +1899,30 @@ local function ShowRun(run)
     Show()
 end
 
+-- Opens the book directly to a dungeon's Bosses page when found (used by companion addons).
+local function OpenDungeon(instanceName)
+    if type(instanceName) == "string" and instanceName ~= "" then
+        local key = LootTable.KeyOf(instanceName)
+        local target = Simple(instanceName)
+        for _, e in ipairs(Dungeons()) do
+            if (key and e.key == key) or (target and (Simple(e.name) == target or (e.key and Simple(e.key) == target))) then
+                view.level, view.dungeon = "bosses", e.name
+                trail = {}
+                Show()
+                return
+            end
+        end
+    end
+    Show()
+end
+
+local function OnQuestChanged()
+    wipe(questCache)
+    if book and book:IsShown() then
+        Render(true)
+    end
+end
+
 -- /wwt book
 local function Toggle()
     if book and book:IsShown() then
@@ -1709,4 +1934,5 @@ end
 
 -- ===== shared with the other files =====
 ns.BookHeader, ns.BOOK_HEADER = MakeHeader, HEADER -- the setup guide wears the book's header
-ns.LootBook = { Toggle = Toggle, Show = Show, ShowRun = ShowRun, Refresh = function() if book and book:IsShown() then Render(true) end end }
+ns.LootBook = { Toggle = Toggle, Show = Show, ShowRun = ShowRun, OpenDungeon = OpenDungeon,
+    OnQuestChanged = OnQuestChanged, Refresh = function() if book and book:IsShown() then Render(true) end end }

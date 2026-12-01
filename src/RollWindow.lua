@@ -1359,8 +1359,10 @@ end
 -- the item or Pawn's answer is still loading (Pawn also forgets its answers when your gear changes), or when the
 -- wishlist star changed.
 function Rarity.HeaderStale(rp, d)
+    local qMark, qKind = ns.QuestItemMarker(d.item)
+    local qKey = (qMark or "") .. ":" .. (qKind or "")
     return rp.headerOf ~= d or rp.headerLoading or (rp.headerPawn and not ns.UpgradeAnswered(d.item))
-        or rp.headerWish ~= (ns.Wishlist.Marker(d.item) ~= nil)
+        or rp.headerWish ~= (ns.Wishlist.Marker(d.item) ~= nil) or rp.headerQuest ~= qKey
 end
 
 function Rarity.RenderHeader(rp, d)
@@ -1375,10 +1377,14 @@ function Rarity.RenderHeader(rp, d)
     end
     local upgrade = ns.UpgradeMarker(d.item, true) -- Pawn's arrow when the item is an upgrade for you
     local wish = ns.Wishlist.Marker(d.item) -- a star when the item is on your wishlist
+    local qMark, qKind = ns.QuestItemMarker(d.item)
+    local qDone = qKind == "done" and ("  " .. MUTED .. L("quest_done_tag") .. "|r") or ""
     local details = ItemDetails(d.item)
-    rp.details:SetText((wish and (wish .. " ") or "") .. quality .. MUTED .. details .. "|r"
-        .. (upgrade and ("  " .. upgrade) or ""))
+    rp.details:SetText((wish and (wish .. " ") or "") .. (qMark and (qMark .. " ") or "")
+        .. quality .. MUTED .. details .. "|r"
+        .. (upgrade and ("  " .. upgrade) or qDone))
     rp.headerOf, rp.headerLoading, rp.headerWish = d, details == "", wish ~= nil
+    rp.headerQuest = (qMark or "") .. ":" .. (qKind or "")
     rp.headerPawn = type(_G.PawnIsReady) == "function" -- Pawn installed: its answer is checked on each redraw
 end
 
