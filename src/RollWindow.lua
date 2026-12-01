@@ -2389,11 +2389,12 @@ local function Merge(d, info, finished)
                 if st then
                     p.st = st
                 end
-                if PlainNumber(r.roll) then
+                local roll = ns.RollNumber(r.roll)
+                if roll then
                     if not p.roll then
-                        p.roll = r.roll
-                    elseif r.roll ~= p.roll and not p.tieRoll then
-                        p.tieRoll = r.roll -- a new number after a tie: the game's extra roll
+                        p.roll = roll
+                    elseif roll ~= p.roll and not p.tieRoll then
+                        p.tieRoll = roll -- a new number after a tie: the game's extra roll
                     end
                 end
                 if r.isWinner == true then

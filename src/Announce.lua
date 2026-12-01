@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 
 local CanClassUse, EncounterName, Print = ns.CanClassUse, ns.EncounterName, ns.Print
-local RollOrder, STATE_INFO, ShortName = ns.RollOrder, ns.STATE_INFO, ns.ShortName
+local RollNumber, RollOrder, STATE_INFO, ShortName = ns.RollNumber, ns.RollOrder, ns.STATE_INFO, ns.ShortName
 local UsableName = ns.UsableName
 
 -- ===== Optional group announcement =====
@@ -533,7 +533,8 @@ local function AnnounceLines(info, encounterID)
         return ""
     end
     local function Entry(r, st, isWinner)
-        return AnnounceName(r.playerName) .. (r.roll and (":" .. r.roll) or "") .. Flag(r, st, isWinner)
+        local roll = RollNumber(r.roll)
+        return AnnounceName(r.playerName) .. (roll and (":" .. roll) or "") .. Flag(r, st, isWinner)
     end
 
     local winner = info.winner
