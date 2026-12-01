@@ -115,6 +115,16 @@ return {
         t.eq(rolled(me)[1], 2, "Greed")
         t.has(World.chatText(me, 1), "your class would not use it")
     end },
+    { "bind on pickup mail for a mage gets Greed and the bind prompt is confirmed for you", function(w, t)
+        local me = group(w, { autoUnusable = "greed" })
+        me.startRoll(1, link(MAIL, "Grip of Fear"), 60, { bop = true })
+        wait(w, 15)
+        t.eq(rolled(me)[1], 2, "Greed")
+        t.eq(#me.confirmed, 1, "confirmed once")
+        t.eq(me.confirmed[1].kind, 2)
+        t.eq(#me.errors, 0)
+    end },
+
     { "junk: a Waylaid Supplies crate gets Greed", function(w, t)
         local me = group(w, { autoJunk = true })
         me.startRoll(1, link(CRATE, "Waylaid Supplies: Copper Bars"), 60)
@@ -172,7 +182,7 @@ return {
         t.eq(#me.rolledOn, 0)
     end },
 
-    { "a bind on pickup item never gets an auto Greed", function(w, t)
+    { "a cheap bind on pickup item your class can use never gets an auto Greed", function(w, t)
         local me = group(w, { autoGreedBelow = 20 })
         me.startRoll(1, link(CHEAP), 60, { bop = true })
         wait(w, 15)

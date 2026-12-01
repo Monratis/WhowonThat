@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.22.1
+
+- Auto Greed on items your class would not use now also covers bind on pickup gear (the bind prompt is confirmed for you); before, such items were left to you.
+
 ## 4.22.0
 
 - The Loot Book now lists all nine WoW Forever dungeons (Hall of Thanes, Ruins of Lordaeron, Excavation Site: Wetlands, City of Dalaran, The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold, Shaper's Terrace) with every boss and its loot, also before you have run them.
