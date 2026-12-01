@@ -548,7 +548,8 @@ local function FireAuto(e)
         return
     end
     auto.label = Label(b and b.def or BUTTONS[1])
-    -- bind on pickup (only junk such as gems and materials gets here): the game asks first, ConfirmAuto answers
+    -- bind on pickup (only junk such as gems and materials, or gear your class would not use, gets here): the game
+    -- asks first, ConfirmAuto answers
     e.confirming = e.bop and auto.type ~= 0 and auto or nil
     if not pcall(RollOnLoot, e.id, auto.type) then
         e.confirming = nil

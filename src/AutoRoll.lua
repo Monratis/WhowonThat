@@ -7,7 +7,7 @@
 -- The addon never rolls Need for you. An auto roll waits AUTO_DELAY seconds with a countdown on its button, so the
 -- player can still pick by hand; the countdown is drawn and fired by LootFrames. Items on the wishlist and Pawn
 -- upgrades are always left to the player. A Greed on a bind on pickup item (the game asks to bind) is only made for
--- junk that is not gear: binding a gem or a material costs nothing; LootFrames confirms it.
+-- junk that is not gear and for gear your class would not use: binding those costs nothing; LootFrames confirms it.
 local _, ns = ...
 
 local L = ns.L
@@ -187,7 +187,8 @@ local function Decide(link, info)
         if class and not ns.CanClassUse(class, link) then
             if unusable == "pass" then
                 return PASS, L("auto_why_unusable")
-            elseif canGreed then
+            elseif mayGreed then
+                -- also bind on pickup: gear your class cannot use is only worth its vendor price to you
                 return GREED, L("auto_why_unusable")
             end
         end
