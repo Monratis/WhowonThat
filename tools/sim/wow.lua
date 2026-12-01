@@ -188,7 +188,8 @@ function Wow.new(opts)
     for ev in ([[ADDON_LOADED PLAYER_LOGIN PLAYER_ENTERING_WORLD ZONE_CHANGED_NEW_AREA ENCOUNTER_END BOSS_KILL CHAT_MSG_COMBAT_HOSTILE_DEATH
         LFG_COMPLETION_REWARD CHALLENGE_MODE_COMPLETED SCENARIO_COMPLETED GROUP_ROSTER_UPDATE
         LOOT_HISTORY_UPDATE_DROP CHAT_MSG_LOOT CHAT_MSG_ADDON START_LOOT_ROLL GET_ITEM_INFO_RECEIVED
-        CANCEL_LOOT_ROLL CANCEL_ALL_LOOT_ROLLS LOOT_ITEM_ROLL_WON PLAYER_EQUIPMENT_CHANGED PLAYER_LOGOUT]]):gmatch("%S+") do
+        CANCEL_LOOT_ROLL CANCEL_ALL_LOOT_ROLLS LOOT_ITEM_ROLL_WON PLAYER_EQUIPMENT_CHANGED PLAYER_LOGOUT
+        CONFIRM_LOOT_ROLL]]):gmatch("%S+") do
         client.knownEvents[ev] = true
     end
     for _, ev in ipairs(opts.unknownEvents or {}) do client.knownEvents[ev] = nil end
@@ -446,8 +447,17 @@ function Wow.new(opts)
         local r = client.lootRolls[id]
         return r and math.max(0, (r.endsAt - client.now) * 1000) or 0
     end
-    env.RollOnLoot = function(id, kind) client.rolledOn[#client.rolledOn + 1] = { id = id, kind = kind } end
-    env.ConfirmLootRoll = function() end
+    -- a Need or Greed on a bind on pickup item asks first (CONFIRM_LOOT_ROLL); client.confirmed lists the answers
+    client.confirmed = {}
+    env.RollOnLoot = function(id, kind)
+        client.rolledOn[#client.rolledOn + 1] = { id = id, kind = kind }
+        local r = client.lootRolls[id]
+        if r and r.bop and kind ~= 0 then
+            client.fire("CONFIRM_LOOT_ROLL", id, kind)
+        end
+    end
+    env.ConfirmLootRoll = function(id, kind) client.confirmed[#client.confirmed + 1] = { id = id, kind = kind } end
+    env.StaticPopup_Hide = function(which, data) client.hiddenPopup = { which = which, data = data } end
     function client.startRoll(id, link, seconds, o)
         local r = o or {}
         r.link, r.endsAt = link, client.now + (seconds or 60)
@@ -678,6 +688,7 @@ function Wow.new(opts)
         end
         client.files = files
         env.WhoWonThatDB = opts.savedVariables
+        env.WhoWonThatCharDB = opts.charVariables
         client.fire("ADDON_LOADED", "WhoWonThat")
         return client
     end
@@ -689,10 +700,11 @@ function Wow.new(opts)
         return client
     end
 
+    -- logs out; gives the saved variables of the account and of this character (pass them as savedVariables and
+    -- charVariables to the next client)
     function client.reload()
-        local saved = env.WhoWonThatDB
         client.fire("PLAYER_LOGOUT")
-        return saved
+        return env.WhoWonThatDB, env.WhoWonThatCharDB
     end
 
     function client.slash(text)

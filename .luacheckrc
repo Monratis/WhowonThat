@@ -51,6 +51,7 @@ globals = {
     "GetLootRollTimeLeft",
     "RollOnLoot",
     "ConfirmLootRoll",
+    "StaticPopup_Hide",
     "GameEvent",
     "C_Timer",
     "Minimap",
@@ -79,6 +80,7 @@ globals = {
 
     -- SavedVariables
     "WhoWonThatDB",
+    "WhoWonThatCharDB",
 
     -- Global table
     "_G",

@@ -17,11 +17,11 @@ end
 
 -- A /reload (or a relog `later` seconds after it): the same player in a fresh client with the saved variables.
 local function reload(w, c, later)
-    local saved = c.reload()
+    local saved, char = c.reload()
     for i, x in ipairs(w.clients) do
         if x == c then table.remove(w.clients, i) end
     end
-    local n = w:addClient({ name = c.name, class = "MAGE", savedVariables = saved, login = false,
+    local n = w:addClient({ name = c.name, class = "MAGE", savedVariables = saved, charVariables = char, login = false,
         epoch = EPOCH + math.floor(c.now) + (later or 0) })
     n.instance = c.instance
     n.group = c.group
@@ -226,7 +226,7 @@ return {
         end
         w:enterInstance({ me, b }, nil)
         w:enterInstance({ me, b }, DUNGEON) -- a new run: the old one is packed
-        local entry = me.ns.db.runLog.runs[1]
+        local entry = me.ns.accountDB.runLog.runs[1]
         t.eq(type(entry.x), "string", "drops are one text")
         t.eq(entry.drops, nil, "no nested drop tables in the file")
         me = reload(w, me, 3600)

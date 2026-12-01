@@ -236,7 +236,7 @@ return {
         local me = group(w)
         me.ns.Wishlist.Toggle(WISHED)
         local keys = {}
-        for key in pairs(me.ns.db.wishlist) do
+        for key in pairs(me.ns.accountDB.wishlist) do
             keys[#keys + 1] = key
         end
         t.eq(#keys, 1)

@@ -37,7 +37,7 @@ function World.new(opts)
 end
 
 -- ===== clients =====
--- spec: name, class, realm, savedVariables, noLootHistory, globals, toc (overrides of .toc fields), ...
+-- spec: name, class, realm, savedVariables (account), charVariables (this character), noLootHistory, globals, toc (overrides of .toc fields), ...
 function World:addClient(spec)
     spec.root = self.root
     -- the first-use setup guide and the roll window intro would mix into every transcript; scenarios opt in with

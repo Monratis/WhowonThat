@@ -205,6 +205,8 @@ local function ButtonClick(self)
     if not e or not self.usable or not RollOnLoot then
         return
     end
+    -- your own pick: no auto roll any more, and a bind prompt the auto roll was waiting for is now yours
+    e.confirming, e.picked = nil, true
     if e.auto then
         -- your own pick stops the auto roll (also while the game asks to confirm a bind on pickup pick)
         e.auto = nil
@@ -506,7 +508,7 @@ local AUTO_RETRY_FOR = 5 -- seconds an item without a decision is asked again (i
 
 -- Starts the countdown when a rule picks a roll for the item. Too little time left: the player decides.
 local function TryAuto(e, now)
-    if e.auto or e.chosenAt or not ns.AutoRoll.Active() then
+    if e.auto or e.chosenAt or e.picked or not ns.AutoRoll.Active() then
         return
     end
     local rollType, why = ns.AutoRoll.Decide(e.link, RollInfo(e.id))
@@ -538,11 +540,20 @@ local function FireAuto(e)
     end
     local rollType = ns.AutoRoll.Decide(e.link, RollInfo(e.id))
     e.auto = nil
-    if rollType ~= auto.type or not RollOnLoot or not pcall(RollOnLoot, e.id, auto.type) then
+    if rollType ~= auto.type or not RollOnLoot then
         return
     end
-    Chosen(e, auto.type, true)
-    ns.Print(L("auto_rolled", Label(b and b.def or BUTTONS[1]), e.link, auto.why))
+    auto.label = Label(b and b.def or BUTTONS[1])
+    -- bind on pickup (only junk such as gems and materials gets here): the game asks first, ConfirmAuto answers
+    e.confirming = e.bop and auto.type ~= 0 and auto or nil
+    if not pcall(RollOnLoot, e.id, auto.type) then
+        e.confirming = nil
+        return
+    end
+    if not e.confirming then
+        Chosen(e, auto.type, true)
+        ns.Print(L("auto_rolled", auto.label, e.link, auto.why))
+    end
 end
 
 local function AutoTick(e, now)
@@ -703,6 +714,33 @@ local function EntryOf(id)
         end
     end
     return nil
+end
+
+local function HideBindPrompt(rollID)
+    if StaticPopup_Hide then
+        pcall(StaticPopup_Hide, "CONFIRM_LOOT_ROLL", rollID)
+    end
+end
+
+-- The game asks to confirm the bind on pickup Greed an auto rule made: confirmed, and its prompt closed (also a
+-- moment later, in case the game opens it after this event reached us).
+local function ConfirmAuto(rollID, rollType)
+    local e = EntryOf(rollID)
+    local auto = e and e.confirming
+    if not auto or auto.type ~= rollType or type(ConfirmLootRoll) ~= "function" then
+        return
+    end
+    local ok = pcall(ConfirmLootRoll, rollID, rollType) -- the ConfirmLootRoll hook marks the row (auto tag)
+    e.confirming = nil
+    if not ok then
+        return -- the prompt stays: the player decides
+    end
+    Chosen(e, rollType, true)
+    HideBindPrompt(rollID)
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, function() HideBindPrompt(rollID) end)
+    end
+    ns.Print(L("auto_rolled", auto.label, e.link, auto.why))
 end
 
 -- ===== the /wwt test demo =====
@@ -1074,7 +1112,7 @@ end
 local events = CreateFrame and CreateFrame("Frame")
 if events then
     for _, ev in ipairs({ "PLAYER_LOGIN", "START_LOOT_ROLL", "CANCEL_LOOT_ROLL", "CANCEL_ALL_LOOT_ROLLS",
-        "LOOT_ITEM_ROLL_WON", "GET_ITEM_INFO_RECEIVED", "PLAYER_EQUIPMENT_CHANGED" }) do
+        "LOOT_ITEM_ROLL_WON", "GET_ITEM_INFO_RECEIVED", "PLAYER_EQUIPMENT_CHANGED", "CONFIRM_LOOT_ROLL" }) do
         pcall(events.RegisterEvent, events, ev) -- events this client does not know are skipped
     end
     events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
@@ -1086,7 +1124,7 @@ if events then
                 hooksecurefunc("ConfirmLootRoll", function(rollID, rollType)
                     local e = EntryOf(rollID)
                     if e then
-                        Chosen(e, rollType)
+                        Chosen(e, rollType, e.confirming ~= nil)
                     end
                 end)
             end
@@ -1116,6 +1154,10 @@ if events then
                 Remove(entries[i].id)
             end
             wipe(durations)
+        elseif event == "CONFIRM_LOOT_ROLL" then
+            if PlainNumber(a1) and PlainNumber(a2) then
+                ConfirmAuto(a1, a2) -- rollID, rollType
+            end
         elseif event == "LOOT_ITEM_ROLL_WON" then
             OnRollWon(a1, a3, a4) -- itemLink, quantity, rollType, roll
         elseif event == "GET_ITEM_INFO_RECEIVED" then

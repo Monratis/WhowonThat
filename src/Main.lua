@@ -8,18 +8,61 @@ local OnGroupRosterUpdate, OnLoot, RegisterComm, RegisterPanel = ns.OnGroupRoste
 local SendVersionSoon, SummaryCall, UpdateGroupEvents = ns.SendVersionSoon, ns.SummaryCall, ns.UpdateGroupEvents
 local addFilter = ns.addFilter
 
+-- Settings are per character (WhoWonThatCharDB, ns.db); WhoWonThatDB (ns.accountDB) keeps what the whole account
+-- shares: the run history, the wishlists (by character), boss looks, the newest version heard of, and the template a
+-- new character's settings start from (the last settings used on any character).
+local ACCOUNT_KEYS = { runLog = true, wishlist = true, bossLooks = true, newestVersion = true, charTemplate = true }
+
+local function CopyTable(t)
+    local out = {}
+    for k, v in pairs(t) do
+        out[k] = type(v) == "table" and CopyTable(v) or v
+    end
+    return out
+end
+
+-- Only the settings of a table (account data left out), as a deep copy.
+local function SettingsOf(t)
+    local out = {}
+    for k, v in pairs(t) do
+        if not ACCOUNT_KEYS[k] then
+            out[k] = type(v) == "table" and CopyTable(v) or v
+        end
+    end
+    return out
+end
+
+local function LoadSettings()
+    if type(WhoWonThatDB) ~= "table" then
+        WhoWonThatDB = {}
+    end
+    local account = WhoWonThatDB
+    -- before 4.20 the settings were saved per account, next to the shared data: they become the template
+    if type(account.charTemplate) ~= "table" then
+        account.charTemplate = SettingsOf(account)
+    end
+    for k in pairs(account) do
+        if not ACCOUNT_KEYS[k] then
+            account[k] = nil
+        end
+    end
+    if type(WhoWonThatCharDB) ~= "table" or next(WhoWonThatCharDB) == nil then
+        WhoWonThatCharDB = CopyTable(account.charTemplate)
+    end
+    ns.accountDB, ns.db = account, WhoWonThatCharDB
+end
+
 local f = ns.eventFrame
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
 f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
     if event == "ADDON_LOADED" and arg1 == ADDON then
-        -- First use = nothing saved yet. Read before the defaults below fill the table, or every player would
-        -- look like an old one. Saved per account, so an alt does not count as a new player.
-        local firstUse = type(WhoWonThatDB) ~= "table" or next(WhoWonThatDB) == nil
-        if type(WhoWonThatDB) ~= "table" then
-            WhoWonThatDB = {}
-        end
-        ns.db = WhoWonThatDB
+        -- First use = nothing saved yet, on this character or the account. Read before the defaults below fill the
+        -- table, or every player would look like an old one. A new alt starts from the account's template (see
+        -- LoadSettings), so it does not count as a new player.
+        local firstUse = (type(WhoWonThatDB) ~= "table" or next(WhoWonThatDB) == nil)
+            and (type(WhoWonThatCharDB) ~= "table" or next(WhoWonThatCharDB) == nil)
+        LoadSettings()
         -- The setup guide is for new players; players updating from a version before it already set things up
         -- (they can open it with /wwt setup). Stays false until the guide was really shown and closed.
         if type(ns.db.setupDone) ~= "boolean" then
@@ -165,6 +208,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         end
     elseif event == "PLAYER_LOGOUT" then
         SummaryCall(ns.RunLog.Stamp) -- also on /reload: the saved run can pick up where it was
+        ns.accountDB.charTemplate = SettingsOf(ns.db) -- a new character starts from these settings
     elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
         SummaryCall(ns.SnapPixelLines) -- the flat edges stay one screen pixel thick at the new scale
     elseif event == "LOOT_HISTORY_UPDATE_DROP" then

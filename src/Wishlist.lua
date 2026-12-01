@@ -1,7 +1,7 @@
 -- Who Won That: the wishlist. Items marked in the loot book (Alt-click) are wanted by this character: when one
 -- drops or a roll on it starts, the addon says so in the middle of the screen, in chat and with a sound, and the
 -- roll buttons and the roll window mark it with a star. Auto rolls never touch a wished item.
--- Stored per character (name-realm) in WhoWonThatDB.wishlist, as item IDs.
+-- Stored for the account, per character (name-realm), in WhoWonThatDB.wishlist, as item IDs.
 local _, ns = ...
 
 local L = ns.L
@@ -22,7 +22,7 @@ end
 
 -- This character's list ([item ID] = true); nil when there is none yet and create is false.
 local function List(create)
-    local db, key = ns.db, CharKey()
+    local db, key = ns.accountDB, CharKey()
     if not (db and key) then
         return nil
     end

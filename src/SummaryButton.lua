@@ -11,6 +11,8 @@ local SummaryAccent, MatchFont = ns.SummaryAccent, ns.MatchFont
 -- At the end of a dungeon the window does not pop up by itself: a small pulsing button appears (like a toast),
 -- a click opens the summary, right-click dismisses it. Draggable (position remembered), gone after 10 minutes.
 local SUMMARY_BTN_W, SUMMARY_BTN_H = 290, 58
+local SUMMARY_BTN_MAX_W = 430 -- the button grows up to this for a long item name
+local TEXT_SIDE = 84         -- room left of and right of the two text lines (icon tile, margins)
 local SUMMARY_BTN_SHOW = 25 -- seconds the pop-up stays (longer while the mouse is on it)
 local summaryBtnToken = 0
 local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_10"
@@ -89,8 +91,9 @@ local function BuildSummaryButton()
     Gradient(sheen, "VERTICAL", ar, ag, ab, 0, ar, ag, ab, themed and 0.08 or 0.14)
 
     -- icon tile with a gold ring (a 1 pixel edge under a flat UI); a soft glow behind it pulses
-    -- Two layers: the dungeon picture on top of an item or bag icon. A file the client lacks draws nothing (and a
-    -- file ID cannot be checked beforehand), so the tile below always shows through instead of an empty square.
+    -- Two layers: the dungeon picture on top of the bag icon (a won item is shown alone, see SetButtonInfo). A file
+    -- the client lacks draws nothing (and a file ID cannot be checked beforehand), so the bag always shows through
+    -- instead of an empty square.
     local under = b:CreateTexture(nil, "ARTWORK", nil, 0)
     under:SetSize(34, 34)
     under:SetPoint("LEFT", 14, 0)
@@ -148,9 +151,9 @@ local function BuildSummaryButton()
     b.hint = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     b.hint:SetPoint("TOPLEFT", b.text, "BOTTOMLEFT", 0, -3)
     b.hint:SetJustifyH("LEFT")
-    b.text:SetWidth(SUMMARY_BTN_W - 84)
+    b.text:SetWidth(SUMMARY_BTN_W - TEXT_SIDE)
     b.text:SetWordWrap(false)
-    b.hint:SetWidth(SUMMARY_BTN_W - 84)
+    b.hint:SetWidth(SUMMARY_BTN_W - TEXT_SIDE)
     b.hint:SetWordWrap(false)
     b.hint:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
 
@@ -174,6 +177,7 @@ local function BuildSummaryButton()
     sg:SetLooping("REPEAT")
     local sm = sg:CreateAnimation("Translation")
     sm:SetOffset(SUMMARY_BTN_W + 40, 0)
+    b.shineMove = sm
     sm:SetDuration(1)
     sm:SetStartDelay(2.5)
     b.shine = sg
@@ -297,6 +301,22 @@ local function ItemIcon(link)
     return ok and icon or nil
 end
 
+-- Widens the button (up to SUMMARY_BTN_MAX_W) so a long item name is not cut ("You won [Pattern: Wisdom's Le...").
+local function FitButtonWidth(b)
+    local need = 0
+    for _, fs in ipairs({ b.text, b.hint }) do
+        fs:SetWidth(SUMMARY_BTN_MAX_W - TEXT_SIDE) -- measured without the old limit
+        need = math.max(need, fs:GetStringWidth() or 0)
+    end
+    local w = math.max(SUMMARY_BTN_W, math.min(SUMMARY_BTN_MAX_W, math.ceil(need) + TEXT_SIDE))
+    b:SetWidth(w)
+    b.text:SetWidth(w - TEXT_SIDE)
+    b.hint:SetWidth(w - TEXT_SIDE)
+    if b.shineMove then
+        b.shineMove:SetOffset(w + 40, 0)
+    end
+end
+
 -- What the button says: the dungeon as title and, under it, what matters to the player: the item they won
 -- (its icon replaces the bag) or, when they won nothing, how much dropped in the run.
 local function SetButtonInfo(b, run, count)
@@ -319,13 +339,21 @@ local function SetButtonInfo(b, run, count)
         hint = ns.Count("items", count) .. SUMMARY_DOT .. ns.Count("players", run.rosterCount)
     end
     b.hint:SetText(hint)
+    FitButtonWidth(b)
     -- below: the item you won, else the loot bag; on top: the dungeon's small group finder icon (its files are
     -- checked to exist), else the dungeon's own icon, else nothing. Not the loot book's big picture: cut down to
     -- this tile it was a dark blur that hid the icon below.
-    if not (icon and TrySetFile(b.iconUnder, icon)) then
+    local showsItem = icon ~= nil and TrySetFile(b.iconUnder, icon)
+    if not showsItem then
         TrySetFile(b.iconUnder, BAG_ICON)
     end
     b.iconUnder:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    -- the item you won is what the line under the title is about: the dungeon picture must not cover it (where
+    -- that picture drew dark, the tile looked empty)
+    if showsItem then
+        b.icon:SetTexture(nil)
+        return
+    end
     if ns.BookArt.SetDungeonIcon(b.icon, run.name, run.artKey or ns.LootTable.KeyOfRun(run)) then
         return
     end
