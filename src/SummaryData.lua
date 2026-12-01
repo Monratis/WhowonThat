@@ -160,7 +160,7 @@ local function RecordWin(info, encounterID, lootListKey)
     end
     local st = PlainNumber(winner.state) and STATE_INFO[winner.state] or nil
     run.drops[#run.drops + 1] = { item = item, player = p, kind = st and st.kind, tag = st and st.tag,
-        roll = PlainNumber(winner.roll) and winner.roll or nil, boss = ns.RunLog.DropBoss(run, encounterID),
+        roll = ns.RollNumber(winner.roll), boss = ns.RunLog.DropBoss(run, encounterID),
         at = time and time() or nil }
     if dropKey then
         run.seen[dropKey] = true

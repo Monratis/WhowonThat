@@ -106,4 +106,21 @@ return {
         t.has(board, "1234g", "the board row shows the gold")
         t.lacks(board, "56s", "but not the silver and copper")
     end },
+    { "no Enchanting: a junk answer from the spell checks (0, a table) gives no disenchant value", function(w, t)
+        local me = w:addClient({ name = "Monra", class = "MAGE" })
+        local b = w:addClient({ name = "Brakk", class = "WARRIOR" })
+        w:formGroup({ me, b })
+        me.items[HELM] = { name = "Bound Helm", quality = 3, ilvl = 40, classID = 4, sellPrice = 5000, bindType = 1 }
+        me.env.IsPlayerSpell = function() return 0 end   -- an older-style "no"
+        me.env.IsSpellKnown = function() return {} end   -- another addon's replacement
+        me.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function(_, link)
+            return link:find("item:" .. LARGE_GLOWING_SHARD, 1, true) and 20000 or nil
+        end } } }
+        w:encounter(100, "Hogger")
+        w:drop(100, item(HELM, "Bound Helm")):roll("Brakk", "need", 74):finish("Brakk")
+        w:advance(4)
+        local screen = World.screen(me)
+        t.has(screen, "50s", "the vendor price")
+        t.lacks(screen, "2g", "no disenchant value")
+    end },
 }

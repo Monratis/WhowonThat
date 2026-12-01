@@ -238,7 +238,16 @@ local function ClassColor(classFile)
     return RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
 end
 
+-- A loot roll result, or nil. The loot history sometimes reports a junk number (seen: 29345282 for every player)
+-- before the real roll is in; taking it as the roll made every player look tied.
+local function RollNumber(v)
+    if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then
+        return nil
+    end
+    return (v >= 1 and v <= 100 and v % 1 == 0) and v or nil
+end
+
 -- ===== shared with the other files =====
 ns.ADDON, ns.ClassColor, ns.DEFAULTS, ns.Emit = ADDON, ClassColor, DEFAULTS, Emit
 ns.Filter, ns.HAS_HISTORY, ns.Parse, ns.Print = Filter, HAS_HISTORY, Parse, Print
-ns.STALE_SECONDS, ns.items = STALE_SECONDS, items
+ns.RollNumber, ns.STALE_SECONDS, ns.items = RollNumber, STALE_SECONDS, items

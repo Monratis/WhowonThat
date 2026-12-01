@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.19.4
+
+- Fixed every player showing as tied with a huge number (e.g. 29345282) when the game reported a junk roll before the real one; the real rolls then looked like tie-breaks.
+- Fixed item values counting the disenchant value for characters without Enchanting when the game or another addon gave an unclear answer, which could show a green worth 70 silver as 2 gold.
+
 ## 4.19.3
 
 - Fixed boss names on Russian, Korean and Chinese clients: all bosses of a dungeon were treated as one, mixing their loot book stats and portraits.

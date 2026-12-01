@@ -15,7 +15,7 @@ local STATE_INFO = {
 -- Need MS first, then Need OS, then Greed; inside a type by roll (like the game decides the winner)
 local function RollOrder(a, b)
     if a.st.rank ~= b.st.rank then return a.st.rank < b.st.rank end
-    local ra, rb = a.r.roll or -1, b.r.roll or -1
+    local ra, rb = ns.RollNumber(a.r.roll) or -1, ns.RollNumber(b.r.roll) or -1
     if ra ~= rb then return ra > rb end
     return a.r.playerName < b.r.playerName
 end
