@@ -225,8 +225,9 @@ ns.locales.esES = {
     auto_why_unusable = "tu clase no lo usaría",
     auto_why_cheap = "vale menos de %s",
     auto_junk = "Codicia automática en baratijas (materiales, gemas, nivel de objeto mucho menor)",
-    auto_junk_tip = "Desactivado por defecto. Codicia por sí sola en materiales, gemas, componentes y consumibles (a menudo sin valor conocido) y en equipo con un nivel de objeto al menos 15 por debajo del que llevas en cada hueco donde encaja (un hueco vacío nunca cuenta como menor). Nunca Necesidad. Funciona con los botones de la ventana de tiradas: una cuenta atrás en el botón de Codicia te da 10 segundos para elegir tú. Los objetos de tu lista de deseos, las mejoras de Pawn y los objetos que se ligan al recogerlos siempre quedan en tus manos, igual que recetas, monturas y mascotas.",
+    auto_junk_tip = "Desactivado por defecto. Codicia por sí sola en cualquier gema (malaquita, ojo de tigre...), material, componente y consumible, en cachivaches grises y varios (a menudo sin valor conocido) y en equipo con un nivel de objeto al menos 15 por debajo del que llevas en cada hueco donde encaja (un hueco vacío nunca cuenta como menor). Nunca Necesidad. Funciona con los botones de la ventana de tiradas: una cuenta atrás en el botón de Codicia te da 10 segundos para elegir tú. Las gemas, materiales y cachivaches reciben Codicia aunque se liguen al recogerlos (la confirmación se acepta por ti); el equipo que se liga al recogerlo queda en tus manos. Los objetos de tu lista de deseos y las mejoras de Pawn siempre quedan en tus manos, igual que recetas, monturas y mascotas.",
     auto_why_material = "material o gema",
+    auto_why_junk = "baratija",
     auto_why_lower = "nivel de objeto %d, llevas %d",
     -- setup guide
     setup_title = "Guía de configuración",

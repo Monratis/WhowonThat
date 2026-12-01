@@ -57,11 +57,11 @@ return {
     { "the minimum value option sets the limit, 0 turns it off", function(w, t)
         local me = group(w, { false, false, false })
         me.env.Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 5000 end } } }
-        me.env.WhoWonThatDB.minValueSilver = 80 -- 5000 copper = 50 silver: below the limit
+        me.ns.db.minValueSilver = 80 -- 5000 copper = 50 silver: below the limit
         lootBlock(w, "Brakk")
         w:advance(2)
         t.lacks(World.screen(me), "Worn Shortsword")
-        me.env.WhoWonThatDB.minValueSilver = 0
+        me.ns.db.minValueSilver = 0
         w:drop(100, item(26, "Worn Dagger")):roll("Brakk", "need", 74):finish("Brakk")
         w:advance(2)
         t.has(World.screen(me), "Worn Dagger")
@@ -70,13 +70,13 @@ return {
     { "/wwt minvalue sets the limit, clamps it and rejects text", function(w, t)
         local me = group(w, { false, false, false })
         me.slash("/wwt minvalue 35")
-        t.eq(me.env.WhoWonThatDB.minValueSilver, 35)
+        t.eq(me.ns.db.minValueSilver, 35)
         me.slash("/wwt minvalue 99999")
-        t.eq(me.env.WhoWonThatDB.minValueSilver, 200)
+        t.eq(me.ns.db.minValueSilver, 200)
         me.slash("/wwt minvalue 0")
-        t.eq(me.env.WhoWonThatDB.minValueSilver, 0)
+        t.eq(me.ns.db.minValueSilver, 0)
         me.slash("/wwt minvalue abc")
-        t.eq(me.env.WhoWonThatDB.minValueSilver, 0)
+        t.eq(me.ns.db.minValueSilver, 0)
     end },
 
     { "Auctionator: an item worth 20 silver or more is announced", function(w, t)
@@ -161,17 +161,17 @@ return {
         local b = w:addClient({ name = "Brakk", class = "WARRIOR" })
         w:formGroup({ a, b })
         a.fire("CHAT_MSG_ADDON", "WWT", "V:9.9.9", "PARTY", "Brakk-Testrealm")
-        local saved = a.reload()
+        local saved, char = a.reload()
         t.eq(saved.newestVersion, "9.9.9")
         -- next session, alone: the reminder comes without anyone to hear it from
-        local a2 = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved })
+        local a2 = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved, charVariables = char })
         w:advance(10)
         local text = World.chatText(a2, 1)
         t.has(text, "A newer version (9.9.9)")
         t.eq(select(2, text:gsub("A newer version", "")), 1, "reminder printed once")
         -- after updating, the remembered version is forgotten and nothing is printed
-        local saved2 = a2.reload()
-        local a3 = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved2, toc = { Version = "9.9.9" } })
+        local saved2, char2 = a2.reload()
+        local a3 = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved2, charVariables = char2, toc = { Version = "9.9.9" } })
         w:advance(10)
         t.lacks(World.chatText(a3, 1), "A newer version")
         t.eq(saved2.newestVersion, nil)

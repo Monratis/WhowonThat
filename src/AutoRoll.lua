@@ -1,11 +1,13 @@
 -- Who Won That: optional auto roll rules for the roll buttons. Every rule is off until the player turns it on.
 --  * Cheap items: Greed on items worth less than a set value (needs an item value: a price addon or a vendor price).
 --  * Items your class would not use (the ones a Need would flag as ninja loot): Greed or Pass.
---  * Junk: materials, gems and consumables (often with no known value), Forever's supply crates (Waylaid Supplies),
---    and gear at least JUNK_ILVL_GAP item levels below what you wear in every slot it fits: Greed.
+--  * Junk: every gem (Malachite, Tiger's Eye...), material and consumable (often with no known value), poor quality
+--    and miscellaneous odds and ends, Forever's supply crates (Waylaid Supplies), and gear at least JUNK_ILVL_GAP item
+--    levels below what you wear in every slot it fits: Greed.
 -- The addon never rolls Need for you. An auto roll waits AUTO_DELAY seconds with a countdown on its button, so the
--- player can still pick by hand; the countdown is drawn and fired by LootFrames. Items on the wishlist, Pawn
--- upgrades and a Greed on a bind on pickup item (it would ask to bind) are always left to the player.
+-- player can still pick by hand; the countdown is drawn and fired by LootFrames. Items on the wishlist and Pawn
+-- upgrades are always left to the player. A Greed on a bind on pickup item (the game asks to bind) is only made for
+-- junk that is not gear: binding a gem or a material costs nothing; LootFrames confirms it.
 local _, ns = ...
 
 local L = ns.L
@@ -14,9 +16,13 @@ local UsableName = ns.UsableName
 local GREED, PASS = 2, 0
 local AUTO_DELAY = 10 -- seconds the player has to choose before the auto roll
 
--- Item classes that are never worn: consumables, gems, reagents, trade goods, item enhancements. Recipes and
--- miscellaneous (mounts, pets) are not here: a player may well want to Need those.
+-- Item classes that are never worn: consumables, gems, reagents, trade goods, item enhancements. Recipes are not
+-- here: a player may well want to Need those.
 local MATERIAL_CLASS = { [0] = true, [3] = true, [5] = true, [7] = true, [8] = true }
+-- Miscellaneous items are junk too (odds and ends, reagents, holiday items), except companion pets and mounts.
+local MISC_CLASS = 15
+local MISC_KEEP = { [2] = true, [5] = true }
+local POOR = 0 -- quality of grey items
 
 -- WoW Forever's supply crates (filled with materials for Merchant's Favor and supply reputation), by the words in
 -- their names as an English client shows them (the way Mastercraft finds them). Not "Supply Crate": that matches
@@ -78,17 +84,17 @@ local function ItemLevel(link)
     return nil
 end
 
--- The item's class and equip location, or nil while the client does not know it.
+-- The item's class, equip location and subclass, or nil while the client does not know it.
 local function ItemKind(link)
     local getInfo = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
     if not getInfo then
         return nil
     end
-    local ok, _, _, _, equipLoc, _, classID = pcall(getInfo, link)
+    local ok, _, _, _, equipLoc, _, classID, subClassID = pcall(getInfo, link)
     if not ok or type(classID) ~= "number" then
         return nil
     end
-    return classID, equipLoc
+    return classID, equipLoc, subClassID
 end
 
 local MAIN_HAND, OFF_HAND = 16, 17
@@ -127,18 +133,21 @@ local function WornLevel(slots)
     return lowest
 end
 
--- Why the item is junk for you (a reason for the chat line), or nil when it is not or the client cannot tell yet.
-local function JunkReason(link)
+-- Gems, materials, crates and other odds and ends that are never worn: junk whatever their value, and safe to
+-- bind. Gives the reason for the chat line, or nil.
+local function OddsAndEnds(link, quality, classID, subClassID)
     if IsCrate(link) then
         return L("auto_why_crate")
-    end
-    local classID, equipLoc = ItemKind(link)
-    if not classID then
-        return nil
-    end
-    if MATERIAL_CLASS[classID] then
+    elseif MATERIAL_CLASS[classID] then
         return L("auto_why_material")
+    elseif quality == POOR or (classID == MISC_CLASS and not MISC_KEEP[subClassID]) then
+        return L("auto_why_junk")
     end
+    return nil
+end
+
+-- Gear at least JUNK_ILVL_GAP item levels below what you wear in every slot it fits: the reason, or nil.
+local function LowerGear(link, equipLoc)
     local slots = SLOTS[equipLoc]
     if not slots then
         return nil
@@ -150,6 +159,11 @@ local function JunkReason(link)
     return nil
 end
 
+-- An item someone could wear (Pawn's opinion only matters for these). Unknown items count as gear, to be safe.
+local function IsGear(classID, equipLoc)
+    return not classID or (type(equipLoc) == "string" and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE")
+end
+
 -- The roll an active rule picks for this item (GREED or PASS) and why, or nil to leave it to the player.
 -- info: what GetLootRollItemInfo gave (5 = bind on pickup, 7 = can Greed).
 local function Decide(link, info)
@@ -157,10 +171,16 @@ local function Decide(link, info)
     if not (db and UsableName(link) and type(info) == "table") then
         return nil
     end
-    if ns.Wishlist.Has(link) or ns.MaybeUpgrade(link) then
+    if ns.Wishlist.Has(link) then
         return nil
     end
-    local canGreed = info[7] == true and info[5] ~= true
+    local classID, equipLoc, subClassID = ItemKind(link)
+    -- Pawn gives no firm "no" for a gem or a material, which would hold back every auto roll on them
+    if IsGear(classID, equipLoc) and ns.MaybeUpgrade(link) then
+        return nil
+    end
+    local mayGreed = info[7] == true
+    local canGreed = mayGreed and info[5] ~= true
     local unusable = db.autoUnusable
     if unusable == "greed" or unusable == "pass" then
         local class = MyClass()
@@ -172,8 +192,12 @@ local function Decide(link, info)
             end
         end
     end
-    if db.autoJunk and canGreed then
-        local why = JunkReason(link)
+    if db.autoJunk and mayGreed then
+        local why = OddsAndEnds(link, info[4], classID, subClassID)
+        if why then
+            return GREED, why
+        end
+        why = canGreed and LowerGear(link, equipLoc)
         if why then
             return GREED, why
         end

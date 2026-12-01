@@ -280,7 +280,7 @@ return {
         frames(w, me, 2)
         t.ok(shown(me, "WhoWonThatLootToast"), "an item the window skips gets our toast right away")
         t.ok(has(played, "UI_EPICLOOT_TOAST"), "with the win sound")
-        me.env.WhoWonThatDB.rollWindow = false
+        me.ns.db.rollWindow = false
         me.fire("PLAYER_LOGIN")
         w:advance(0.1)
         t.ok(registered.LOOT_ITEM_ROLL_WON, "roll window off: the game's alert hears roll wins again")

@@ -23,7 +23,7 @@ local function Now()
 end
 
 local function Log()
-    local db = ns.db
+    local db = ns.accountDB
     if type(db.runLog) ~= "table" then
         db.runLog = {}
     end

@@ -128,7 +128,7 @@ local function PickAccentColor()
 end
 
 -- Panel in Esc > Options > AddOns > Who Won That (Settings API from Blizzard_Settings_Shared).
--- Settings are saved straight into WhoWonThatDB; the /wwt commands keep working.
+-- Settings are saved straight into WhoWonThatCharDB (per character); the /wwt commands keep working.
 -- Sets the "skip items below" limit (silver, 0 = off) from the popup or /wwt minvalue. Goes through the panel's
 -- setting when it exists, so the slider follows.
 local MIN_VALUE_MAX = 200

@@ -30,8 +30,8 @@ return {
                 first.ns.db[key] = value -- sliders: the simulator has no slider widget
             end
         end
-        local saved = first.reload()
-        local again = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved })
+        local saved, char = first.reload()
+        local again = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved, charVariables = char })
         for key, value in pairs(CHOSEN) do
             t.eq(again.ns.db[key], value, key)
         end
@@ -41,7 +41,7 @@ return {
     { "the panel's own controls read and write the saved table itself", function(w, t)
         local c = w:addClient({ name = "Monra", class = "MAGE" })
         for _, s in ipairs(c.settings.settings) do
-            t.ok(s.tbl == c.env.WhoWonThatDB, s.key .. " is stored in WhoWonThatDB")
+            t.ok(s.tbl == c.env.WhoWonThatCharDB, s.key .. " is stored in WhoWonThatCharDB")
         end
     end },
 

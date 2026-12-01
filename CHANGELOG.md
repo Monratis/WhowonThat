@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.20.0
+
+- Settings are now saved per character. Your current settings carry over to every character; a new character starts from the settings you used last.
+- Auto Greed on junk now takes every gem (Malachite, Tiger's Eye...) and material even with Pawn installed (Pawn's missing answer for them held the roll back).
+- Auto Greed on junk also covers grey items and miscellaneous odds and ends (not mounts or pets), and gems and materials that bind on pickup: the bind prompt is confirmed for you. Bind on pickup gear is still left to you.
+- The end-of-run button shows the icon of the item you won (the dungeon picture used to cover it, which could leave an empty-looking tile), and it widens for a long item name instead of cutting it.
+
 ## 4.19.5
 
 - Fixed the real cause of false ties and huge numbers (e.g. 30329345) in the roll window and on the board: the game's roll lines in chat carry a loot history number, which was read as the roll. Old runs no longer show these numbers either.

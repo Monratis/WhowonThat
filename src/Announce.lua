@@ -258,10 +258,10 @@ end
 -- Reminds about a newer version heard of in an earlier session (in a group or the guild), on every login until
 -- the addon is updated. Once our own version has caught up, the remembered one is forgotten.
 local function RemindNewerVersion()
-    local known = ParseVersion(ns.db and ns.db.newestVersion)
+    local known = ParseVersion(ns.accountDB and ns.accountDB.newestVersion)
     if not known or not myVersion or CompareVersions(myVersion, known) >= 0 then
         if ns.db then
-            ns.db.newestVersion = nil
+            ns.accountDB.newestVersion = nil
         end
         return
     end
@@ -285,9 +285,9 @@ local function OnVersion(v, channel)
     end
     local cmp = CompareVersions(myVersion, theirs)
     if cmp < 0 then
-        local known = ParseVersion(ns.db and ns.db.newestVersion)
+        local known = ParseVersion(ns.accountDB and ns.accountDB.newestVersion)
         if ns.db and (not known or CompareVersions(known, theirs) < 0) then
-            ns.db.newestVersion = table.concat(theirs, ".") -- remembered, so later logins remind us too
+            ns.accountDB.newestVersion = table.concat(theirs, ".") -- remembered, so later logins remind us too
         end
         if not newerNoticed then
             newerNoticed = true

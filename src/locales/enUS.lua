@@ -230,8 +230,9 @@ ns.locales.enUS = {
     auto_why_unusable = "your class would not use it",
     auto_why_cheap = "worth less than %s",
     auto_junk = "Auto Greed on junk (materials, gems, much lower item level)",
-    auto_junk_tip = "Off by default. Greed on its own on materials, gems, reagents and consumables (often items with no known value), and on gear with an item level at least 15 below what you wear in every slot it fits (an empty slot never counts as lower). Never Need. Works with the roll window's buttons: a countdown on the Greed button gives you 10 seconds to pick yourself. Items on your wishlist, Pawn upgrades and bind on pickup items are always left to you; recipes, mounts and pets too.",
+    auto_junk_tip = "Off by default. Greed on its own on every gem (Malachite, Tiger's Eye...), material, reagent and consumable, on grey and miscellaneous odds and ends (often items with no known value), and on gear with an item level at least 15 below what you wear in every slot it fits (an empty slot never counts as lower). Never Need. Works with the roll window's buttons: a countdown on the Greed button gives you 10 seconds to pick yourself. Gems, materials and odds and ends get Greed even when they bind on pickup (the bind prompt is confirmed for you); bind on pickup gear is left to you. Items on your wishlist and Pawn upgrades are always left to you; recipes, mounts and pets too.",
     auto_why_material = "material or gem",
+    auto_why_junk = "junk",
     auto_why_lower = "item level %d, you wear %d",
     -- setup guide
     setup_title = "Setup guide",

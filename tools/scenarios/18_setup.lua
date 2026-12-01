@@ -66,9 +66,9 @@ return {
     { "a /reload before it opened keeps it pending", function(w, t)
         local c = newPlayer(w)
         w:advance(DELAY - 2)
-        local saved = c.reload()
-        t.eq(saved.setupDone, false)
-        local again = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved })
+        local saved, char = c.reload()
+        t.eq(char.setupDone, false)
+        local again = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved, charVariables = char })
         w:advance(DELAY + 1)
         t.ok(open(again), "shown after the reload")
     end },
@@ -77,9 +77,9 @@ return {
         local c = newPlayer(w)
         w:advance(DELAY + 1)
         t.ok(open(c))
-        local saved = c.reload()
+        local _, char = c.reload()
         guide(c):Hide() -- the UI going away
-        t.eq(saved.setupDone, false)
+        t.eq(char.setupDone, false)
     end },
 
     { "closing it in any way marks it done, and that survives a reload", function(w, t)
@@ -94,8 +94,8 @@ return {
             t.ok(not open(c), how .. " closes it")
             t.eq(c.ns.db.setupDone, true, how)
             t.eq(c.ns.db.windowHintSeen, true, how)
-            local saved = c.reload()
-            local again = w:addClient({ name = "P" .. how, class = "MAGE", savedVariables = saved })
+            local saved, char = c.reload()
+            local again = w:addClient({ name = "P" .. how, class = "MAGE", savedVariables = saved, charVariables = char })
             w:advance(DELAY + 2)
             t.ok(not open(again), how .. ": not again after a reload")
         end
