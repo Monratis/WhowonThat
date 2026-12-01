@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.22.0
+
+- The Loot Book now lists all nine WoW Forever dungeons (Hall of Thanes, Ruins of Lordaeron, Excavation Site: Wetlands, City of Dalaran, The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold, Shaper's Terrace) with every boss and its loot, also before you have run them.
+- The new dungeons sit in level order among the classic ones and have their own pictures on the cards and dungeon pages.
+
 ## 4.21.0
 
 - Added optional two-way integration with **Quest Tracker Pro** (both addons keep working completely independently when the other is not installed):

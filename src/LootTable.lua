@@ -1061,6 +1061,353 @@ local LOOT = {
             22412, -- Thuzadin Mantle
         },
     },
+    ["hall of thanes"] = { -- WoW Forever
+        { "Faldrim Anvilmar", npc = 261306,
+            270227, -- Ephemeral Choker
+            271096, -- Aetherwisp Bracers
+            271097, -- Spiritwraith Drape
+        },
+        { "Magmatus", npc = 261316,
+            270230, -- Kindlegem Girdle
+            270231, -- Flamefist Grips
+            271095, -- Fang of Magmatus
+        },
+        { "Plunder", npc = 261311,
+            270228, -- Golemheart Stave
+            271098, -- Golemguard Chest
+            270229, -- Treads of the Protector Golem
+        },
+        { "Durgen Dirgehammer", npc = 261319,
+            270256, -- Durgen's Crescent Axe
+            270260, -- Direhammer Leggings
+            270261, -- Robes of the Disgraced Thane
+            274286, -- Durgen Dirgehammer's Head
+        },
+    },
+    ["ruins of lordaeron"] = { -- WoW Forever
+        { "The Baron", npc = 250660,
+            271204, -- Meathook Slicer
+            271205, -- Abomination Bones
+            271206, -- Leftover Abomination Skin
+        },
+        { "Witherfang", npc = 250483,
+            271201, -- Atrophic Girdle
+            271202, -- Witherbite Bracers
+            271203, -- Segmented Spider Leg
+        },
+        { "Viktor the Vile", npc = 256035,
+            271211, -- Vilewalkers
+            271212, -- Bloodied Chestwraps
+            271218, -- Vileblood Scimitar
+        },
+        { "The Abandoned", npc = 250631,
+            271207, -- Rotmender's Leggings
+            271208, -- Grip of Fear
+            271216, -- Scepter of the Abandoned
+        },
+        { "Bjork", npc = 256097,
+            271209, -- Bonerust Leggings
+            271210, -- Tuskwrap Belt
+            271217, -- Corpse Chopper
+        },
+        { "Rath'mael", npc = 250657,
+            271213, -- Mirror of Rath'mael
+            271214, -- Rotmender's Treads
+            271215, -- Coldspire Staff
+            273085, -- Blueprint: Fermenter
+        },
+        { "Lordaeron Captain", npc = 255699,
+            6641, -- Haunting Blade
+            6642, -- Phantom Armor
+        },
+    },
+    ["excavation site wetlands"] = { -- WoW Forever
+        { "Saltspine", npc = 260322,
+            273024, -- Glinteye Slippers
+            273022, -- Supple Bellyskin Leggings
+            273023, -- Saltscale Girdle
+        },
+        { "Shadetooth", npc = 260325,
+            273025, -- Raptorclaw Greaves
+            273026, -- Garb of Florid Feathers
+            273027, -- Raptor's Gaze
+            273106, -- Blueprint: Greenhouse
+        },
+        { "Relic Guardian", npc = 260326,
+            273028, -- Reliquary Mantle
+            273029, -- Golemsight Long Gun
+            273030, -- Ring of Power Regulation
+            270866, -- Titan Relic
+            273097, -- Blueprint: Rock Garden
+        },
+    },
+    ["city of dalaran"] = { -- WoW Forever
+        { "Atrexis the Grave Knight", npc = 247126,
+            273032, -- Bonebinder's Signet
+            273036, -- Graveweave Bindings
+            273033, -- Gravespike Repeater
+        },
+        { "Arcane Anomaly", npc = 245999,
+            273034, -- Ephemeral Grips
+            273031, -- Runemender's Seal
+            273035, -- Mana-Warped Chain Shirt
+        },
+        { "Fel Ancient", npc = 246003,
+            273037, -- Felbough Arm
+            273039, -- Blightleaf Rope
+            273038, -- Garb of Fallen Felbark
+        },
+        { "Unstable Sentinel", npc = 246017,
+            273046, -- Guardian's Dualblade
+            273047, -- Unstable Crystalline Shoulderpads
+            273048, -- Refractory Scaleguards
+            273099, -- Blueprint: Spinning Wheel
+        },
+        { "Mana Devourer", npc = 246008,
+            273041, -- Slitherwrap Girdle
+            273040, -- Spine of the Devourer
+            273042, -- Manascale Treads
+        },
+        { "Arcanic Enigma", npc = 246016,
+            273045, -- Drape of Shifting Energy
+            273044, -- Violet Sorcerer's Robes
+            273043, -- Wand of Mana Concentration
+        },
+        { "Lyn the Ignored", npc = 247032,
+            273055, -- Bonepile Gaze
+            273054, -- Cartilage Shapers
+            273053, -- Tendonscraper Dagger
+        },
+        { "Shade of the Archmage", npc = 246020,
+            273052, -- Ponderous Orb
+            273049, -- Archmagister's Faceted Pendant
+            273051, -- Violet Sorcerer's Mantle
+            273103, -- Blueprint: Arcane Salvager
+        },
+    },
+    ["drowned city"] = { -- WoW Forever
+        { "Zul'Alai", npc = 258905,
+            274598, -- Bloodslash Axe
+            274599, -- Oathbound Bracers
+            274600, -- Berserker Shackles
+        },
+        { "Var'Taka", npc = 258924,
+            274601, -- Harpoon of Command
+            274602, -- Brinebelly Leggings
+            274613, -- Priestess Cloak
+        },
+        { "Captain Dreadrise", npc = 260042,
+            274603, -- Dreadfrost Saber
+            274604, -- Frosty Blunderbuss
+            274605, -- Briny Sash
+        },
+        { "Deathless Marrow", npc = 260202,
+            274606, -- Bloodspine Staff
+            274607, -- Viscera Spaulders
+            274614, -- Knucklebone Ring
+            276894, -- Ancient Gurubashi Idol
+        },
+        { "Gill", npc = 264177,
+            286646, -- Gill's Gills
+            286649, -- Tidebound Dagger
+        },
+        { "Umbra", npc = 264172,
+            286662, -- Deep-Dweller's Grips
+            286658, -- Umbral Scaled Belt
+        },
+        { "\"Pyromancer\" Braxton", npc = 260468,
+            286650, -- Pyromancer's Baton
+            286651, -- Flamestarter's Signet
+        },
+        { "Min'loth the Serpent", npc = 260243,
+            274608, -- Maw of Min'loth
+            274609, -- Serpentbane Crown
+            274610, -- Ritual-Binder's Gloves
+        },
+    },
+    ["kroldok stronghold"] = { -- WoW Forever
+        { "Slavecrusher Grox", npc = 258966,
+            274996, -- Resistance Breaker Spaulder
+            274997, -- Chain of Binding
+            274995, -- Slavecrusher Scepter
+            273101, -- Blueprint: Expert Campfire
+        },
+        { "Twilight Commander Zarmok", npc = 258972,
+            275000, -- Zarmok's Plated Signet
+            274998, -- Shadowlight Athame
+            274999, -- Shadecaster's Leggings
+        },
+        { "War Handler Ashka", npc = 259281,
+            275001, -- Bloodied Gutslicer
+            275002, -- War Handler's Gaze
+            275003, -- Worgbinder's Treads
+        },
+        { "Nar'gurk", npc = 258964,
+            275004, -- Chain of the Corruptor
+            275005, -- Krol'dok Warplate Chest
+            275006, -- Krol'dok Warplate Helmet
+        },
+        { "Bossman Toof", npc = 264773,
+            286430, -- Toofbreaker
+            286429, -- Big-Belly Belt
+            286428, -- Band of Bossman
+        },
+        { "Kroog", npc = 262716,
+            279863, -- Black Horn Necklace
+            279857, -- Kroog's Backscratcher
+        },
+        { "Overlord Mugg", npc = 258968,
+            275009, -- Emblem of Slamming
+            275007, -- Mugg's Jabber
+            275008, -- Mugg's Crosser
+            275010, -- Strongly Scented Hood
+        },
+    },
+    ["alcaz prison"] = { -- WoW Forever
+        { "Overseer Wrex", npc = 255391,
+            276733, -- Grips of Control
+            276734, -- Wrex's Pinky Ring
+            276732, -- Alcaz Willcrusher
+        },
+        { "The Questioner", npc = 256236,
+            276742, -- Girdle of Extracted Answers
+            276743, -- Fingerbreaker Stamp
+            276741, -- Defias Enforcer's Shoulderpads
+            274029, -- Ornate Shackle Key
+        },
+        { "Tidemistress Ca'zass", npc = 255997,
+            276735, -- Tidesong Wand
+            276736, -- Seascale Bracers
+            276737, -- Cloak of the Tidemistress
+            273883, -- Ca'zass's Head
+        },
+        { "Katerina the Cleaner", npc = 257016,
+            276739, -- Cutthroat Chestguard
+            276738, -- Katerina's Shanker
+            276740, -- Sentimental Locket
+        },
+        { "Blazeroar", npc = 255702,
+            276744, -- Zarla's Snack Pouch
+            276745, -- Beastbond Robe
+            276746, -- Defias Enforcer's Legguards
+            276890, -- Zarla's Journal
+        },
+    },
+    ["blackmaw hold"] = { -- WoW Forever
+        { "Impaan the Imprisoner", npc = 247206,
+            280057, -- Robes of Dark Summons
+            280056, -- Flameslash Crescent
+            280058, -- Impish Chain Hood
+        },
+        { "Bonesnout the Unbroken", npc = 247198,
+            280059, -- Tuskblade Halberd
+            280060, -- Lucky Shovelnose Tuft
+            280061, -- Spike Crested Bracers
+        },
+        { "Moontouched Wanderer", npc = 269104,
+            280080, -- Claymore of Two Moons
+            280079, -- Lunarlight Robe
+        },
+        { "Gortek the Apprentice", npc = 269111,
+            280077, -- Fist of Revelation
+            280078, -- Apprentice's Protective Treads
+        },
+        { "Tunnelweb Matriarch", npc = 250034,
+            280085, -- Tunnelweb Pincer
+            280086, -- Octofinger Gauntlets
+        },
+        { "Sabella No-Eyes", npc = 269151,
+            280083, -- Truesight Rifle
+            280084, -- Furbolg Rib Protector
+        },
+        { "Mopes", npc = 247412,
+            280082, -- Staff of Sorrow
+            280081, -- Sad-Sack Sandals
+        },
+        { "Withermaw", npc = 247195,
+            280063, -- Bloodfur Bulwark
+            280062, -- Cloak of the Fleshborer
+            280064, -- Withering Grips
+        },
+        { "Elder Shaman Bloodmane", npc = 247209,
+            280070, -- Veilpiercer Girdle
+            280069, -- Shamanic Wristguards
+            280068, -- Bloody Claws of Attack
+        },
+        { "Blackmaw Behemoth", npc = 247207,
+            280065, -- Behemoth Bones
+            280066, -- Trousers of the Ebon Giant
+            280067, -- Blackmaw Chain Belt
+        },
+        { "Unbound Spirit", npc = 247231,
+            280072, -- Cowl of Dark Ambition
+            280073, -- Burnished Pridescales
+            280071, -- Flamebreak Talisman
+        },
+        { "Varrox Bleakhoof", npc = 247234,
+            280076, -- Horns of Varrox
+            280075, -- Bleak Eye Shoulderplates
+            280074, -- Scalding Flamehoof
+        },
+    },
+    ["shapers terrace"] = { -- WoW Forever
+        { "Titanosaur", npc = 253201,
+            280009, -- Titanosaur Scale Pendant
+            280011, -- Deeproar Cord
+            280010, -- Gargantuan Wristguards
+        },
+        { "Venomridge", npc = 261813,
+            280015, -- Venomvessel Ring
+            280017, -- Octoclaw Chain Boots
+            280016, -- Spiderchitin Wrap
+        },
+        { "Thunderhoof", npc = 261812,
+            280018, -- Hammer of Thundering Hooves
+            280020, -- Deep Jungle Rifle
+            280019, -- Dinofrill Casque
+        },
+        { "Direhorn Matriarch", npc = 262127,
+            280045, -- Regal Direhorn Drape
+            280022, -- Scaleguard Scimitar
+            280021, -- Tooth of the Matriarch
+        },
+        { "Cinder", npc = 261974,
+            280029, -- Cinderedge Crescent
+            280028, -- Heartflame Gauntlets
+        },
+        { "Bolt", npc = 262081,
+            280031, -- Sparklance Wand
+            280032, -- Bolt's Charged Eyeball
+        },
+        { "Snowtalon", npc = 262297,
+            280026, -- Albinofur Grips
+            280027, -- Crownroar Chestplate
+        },
+        { "Vitrix", npc = 272561,
+            280032, -- Bolt's Charged Eyeball
+            280026, -- Albinofur Grips
+            280031, -- Sparklance Wand
+            280029, -- Cinderedge Crescent
+            280027, -- Crownroar Chestplate
+            280028, -- Heartflame Gauntlets
+        },
+        { "Izha'Rel and Tor'Rel", npc = 253218,
+            280014, -- Raptorscale Bulwark
+            280013, -- Frostfang Mail Vest
+            280012, -- Talon of Tor'Rel
+        },
+        { "Nanaya", npc = 261809,
+            280023, -- Nanaya's Control Spire
+            280025, -- Leggings of Curation
+            273128, -- Maker's Spark
+            280024, -- Legplates of Reinforced Crystal
+            273116, -- Blueprint: Arcane Forge
+        },
+        { "King Op", npc = 261993,
+            280027, -- Crownroar Chestplate
+            280026, -- Albinofur Grips
+        },
+    },
 }
 
 -- Lookups by boss name and NPC ID, and the dungeon of each boss name, built on first use (not while the addon loads).
@@ -1094,6 +1441,12 @@ local DUNGEONS = {
     { "dire maul west", "Dire Maul - West", 57, 60 }, { "dire maul north", "Dire Maul - North", 57, 60 },
     { "scholomance", "Scholomance", 58, 60 }, { "stratholme main gate", "Stratholme - Main Gate", 58, 60 },
     { "stratholme service entrance", "Stratholme - Service Entrance", 58, 60 },
+    -- WoW Forever dungeons (their ranges as the game lists them)
+    { "hall of thanes", "Hall of Thanes", 13, 20 }, { "ruins of lordaeron", "Ruins of Lordaeron", 15, 22 },
+    { "excavation site wetlands", "Excavation Site: Wetlands", 26, 33 },
+    { "city of dalaran", "City of Dalaran", 28, 35 }, { "drowned city", "The Drowned City", 35, 42 },
+    { "kroldok stronghold", "Krol'dok Stronghold", 40, 47 }, { "alcaz prison", "Alcaz Prison", 48, 55 },
+    { "blackmaw hold", "Blackmaw Hold", 55, 60 }, { "shapers terrace", "Shaper's Terrace", 58, 60 },
 }
 
 -- Dungeons whose wings are separate runs under one game name: the names a wing goes by (group finder, journal and
