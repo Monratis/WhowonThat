@@ -148,34 +148,37 @@ end
 -- Stats that make an item worth having, as short keys: str, agi, int, ap (attack power), rap (ranged attack
 -- power), feralAp, sp (spell damage) and heal (healing). Stamina, spirit, armor and resistances help everyone and
 -- never decide anything. Forever uses classic-style stats, so hybrids use far more than one primary stat.
--- Specs are listed in the order of the class's talent groups (left to right in the talent window). A spec's list
--- says what that spec wants; the class wants everything any of its specs wants. Both stay broad on purpose: a
--- wrong flag blames a player who did nothing wrong.
+-- Specs are listed in the order of the class's talent groups (left to right in the talent window).
+-- A spec has core stats, the ones an item is worn for (agility for a hunter), and side stats it gladly takes but
+-- never picks an item for (intellect for a hunter's mana). A hunter could equip an intellect and spell power orb,
+-- but it is a caster's item: being able to use a stat does not mean wanting the item. The lists stay broad on
+-- purpose: a wrong flag blames a player who did nothing wrong. Based on Icy Veins' WoW Forever stat pages:
+-- Forever hunters get attack power from intellect (Careful Aim) but agility stays their stat; enhancement shamans
+-- turn intellect into attack power (Mental Dexterity) and do not get attack power from agility; protection and
+-- retribution paladins scale with spell power and intellect next to strength.
 local function Stats(list)
     local t = {}
-    for key in list:gmatch("%a+") do t[key] = true end
+    for key in (list or ""):gmatch("%a+") do t[key] = true end
     return t
 end
-local CASTER, HEALER = Stats("int sp"), Stats("int sp heal")
+local function Spec(core, side)
+    return { core = Stats(core), side = Stats(side) }
+end
+local CASTER, HEALER = Spec("int sp"), Spec("int sp heal")
+local PHYSICAL = Spec("str agi ap rap")
 local SPEC_STATS = {
-    WARRIOR = { Stats("str agi ap rap"), Stats("str agi ap rap"), Stats("str agi ap rap") },
-    PALADIN = { HEALER, Stats("str agi int ap sp"), Stats("str agi ap") },
-    HUNTER = { Stats("agi int ap rap"), Stats("agi int ap rap"), Stats("agi int ap rap") },
-    ROGUE = { Stats("str agi ap rap"), Stats("str agi ap rap"), Stats("str agi ap rap") },
+    WARRIOR = { PHYSICAL, PHYSICAL, PHYSICAL },
+    PALADIN = { HEALER, Spec("str ap int sp", "agi"), Spec("str agi ap int sp") },
+    HUNTER = { Spec("agi ap rap", "int"), Spec("agi ap rap", "int"), Spec("agi ap rap", "int") },
+    ROGUE = { PHYSICAL, PHYSICAL, PHYSICAL },
     PRIEST = { HEALER, HEALER, CASTER },
-    SHAMAN = { CASTER, Stats("str agi int ap sp"), HEALER },
+    SHAMAN = { CASTER, Spec("str ap int", "agi sp"), HEALER },
     MAGE = { CASTER, CASTER, CASTER },
     WARLOCK = { CASTER, CASTER, CASTER },
-    DRUID = { CASTER, Stats("str agi ap feralAp"), HEALER },
+    DRUID = { CASTER, Spec("str agi ap feralAp"), HEALER },
 }
-local CLASS_STATS = {}
-for classFile, specs in pairs(SPEC_STATS) do
-    local all = {}
-    for _, wanted in ipairs(specs) do
-        for key in pairs(wanted) do all[key] = true end
-    end
-    CLASS_STATS[classFile] = all
-end
+-- Held in off-hand items (orbs, tomes) are made for casters: classes with no caster spec never want one.
+local NO_HELD_OFFHAND = Set("WARRIOR", "ROGUE", "HUNTER")
 
 -- The game's stat names and GearQuest's names for the stats above (a stat may count as two: GearQuest's
 -- "damageDone" is spell damage and healing at once).
@@ -261,38 +264,60 @@ local function MainStats(item)
     return stats
 end
 
--- True when the item has stats that matter and none of them is in `wanted`. Unknown stats, or an item with
--- none of them (rings and trinkets with only stamina), are never reported.
-local function NoWantedStat(wanted, item)
-    local stats = wanted and MainStats(item)
-    if not stats or next(stats) == nil then
+-- True when the spec would wear the item for its stats: it has one of the spec's core stats, or only side stats
+-- (intellect-only mail for a hunter is a maybe, not a clear no). A stat the spec has no use for, with no core
+-- stat next to it, makes it someone else's item. Unknown stats, or an item with none that matter (rings and
+-- trinkets with only stamina), always fit.
+local function SpecWants(spec, stats)
+    if next(stats) == nil then
+        return true
+    end
+    local onlySide = true
+    for short in pairs(stats) do
+        if spec.core[short] then
+            return true
+        end
+        onlySide = onlySide and spec.side[short] == true
+    end
+    return onlySide
+end
+
+-- True when the class clearly would not use the item, though it might be able to equip it.
+local function NotForClass(classFile, item)
+    local getInfo = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    if getInfo and NO_HELD_OFFHAND[classFile] and select(4, getInfo(item)) == "INVTYPE_HOLDABLE" then
+        return true
+    end
+    local specs, stats = SPEC_STATS[classFile], MainStats(item)
+    if not (specs and stats) then
         return false
     end
-    for short in pairs(stats) do
-        if wanted[short] then
+    for _, spec in ipairs(specs) do
+        if SpecWants(spec, stats) then
             return false
         end
     end
     return true
 end
 
--- False when this class would not use the item: it cannot wear it, or none of its stats is for the class.
--- Anything uncertain returns true. A Need roll on such an item is flagged as ninja looting.
+-- False when this class would not use the item: it cannot wear it, or no spec of the class would pick it for
+-- its stats. Anything uncertain returns true. A Need roll on such an item is flagged as ninja looting.
 local function CanClassUse(classFile, item)
     if type(classFile) ~= "string" or type(item) ~= "string" then
         return true
     end
-    return not (CannotWear(classFile, item) or NoWantedStat(CLASS_STATS[classFile], item))
+    return not (CannotWear(classFile, item) or NotForClass(classFile, item))
 end
 
--- False when the class can use the item, but not in this spec (talent group 1-3): its stats are all for
--- another spec, like strength gloves for a restoration shaman. Unknown spec or stats return true.
+-- False when the class can use the item, but not in this spec (talent group 1-3): its stats are for another
+-- spec, like strength gloves for a restoration shaman. Unknown spec or stats return true.
 local function FitsSpec(classFile, spec, item)
     local specs = type(classFile) == "string" and SPEC_STATS[classFile]
-    if not (specs and specs[spec] and type(item) == "string") then
+    local stats = specs and specs[spec] and type(item) == "string" and MainStats(item)
+    if not stats then
         return true
     end
-    return not NoWantedStat(specs[spec], item)
+    return SpecWants(specs[spec], stats)
 end
 
 -- ===== shared with the other files =====
