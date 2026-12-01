@@ -31,16 +31,16 @@ local LAST_BOSSES = {
     { "scholomance", "darkmaster gandling", 463 },
     { "stratholme", "balnazzar", 478, family = true },
     { "stratholme", "baron rivendare", 484, family = true },
-    -- WoW Forever dungeons
-    { "alcaz prison", "blazeroar", 3409 },
-    { "blackmaw hold", "varrox bleakhoof", 3334 },
-    { "city of dalaran", "shade of the archmage", 3303 },
-    { "excavation site wetlands", "relic guardian", 3482 },
-    { "hall of thanes", "durgen dirgehammer", 3496 },
-    { "kroldok stronghold", "overlord mugg", 3451 },
-    { "ruins of lordaeron", "rathmael", 3354 },
-    { "drowned city", "minloth the serpent", 3479 },
-    { "shapers terrace", "nanaya", 3502 },
+    -- WoW Forever dungeons; order = their place among the classic ones (by level), as in BOSS_SETS
+    { "alcaz prison", "blazeroar", 3409, order = 14.5 },
+    { "blackmaw hold", "varrox bleakhoof", 3334, order = 18.5 },
+    { "city of dalaran", "shade of the archmage", 3303, order = 4.6 },
+    { "excavation site wetlands", "relic guardian", 3482, order = 4.5 },
+    { "hall of thanes", "durgen dirgehammer", 3496, order = 0.6 },
+    { "kroldok stronghold", "overlord mugg", 3451, order = 11.5 },
+    { "ruins of lordaeron", "rathmael", 3354, order = 0.7 },
+    { "drowned city", "minloth the serpent", 3479, order = 10.5 },
+    { "shapers terrace", "nanaya", 3502, order = 22.5 },
 }
 
 -- Dungeons with no single last boss: over when every boss of the set is down.
@@ -68,7 +68,7 @@ local KNOWN_INSTANCES, KNOWN_FAMILIES = {}, {}
 local ORDER = {} -- [instance name] = place in the dungeon list of the loot book (by level, like the journal)
 
 for i, entry in ipairs(LAST_BOSSES) do
-    ORDER[entry[1]] = ORDER[entry[1]] or i
+    ORDER[entry[1]] = ORDER[entry[1]] or entry.order or i
     local boss = { name = entry[2], instance = entry[1] }
     LAST_BY_NAME[boss.name] = boss
     for j = 3, #entry do

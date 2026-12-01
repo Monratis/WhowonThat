@@ -75,6 +75,13 @@ if (Test-Path $libsSrc) {
     Write-Host "  + src\libs" -ForegroundColor Gray
 }
 
+# Pictures the addon ships itself (dungeons the game has no picture of)
+$mediaSrc = Join-Path $scriptDir "media"
+if (Test-Path $mediaSrc) {
+    Copy-Item -Path $mediaSrc -Destination $stageDir -Recurse -Force
+    Write-Host "  + media" -ForegroundColor Gray
+}
+
 # Remove old archives
 if (Test-Path $versionZip) { Remove-Item -Force $versionZip }
 if (Test-Path $latestZip) { Remove-Item -Force $latestZip }

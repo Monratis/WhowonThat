@@ -64,6 +64,7 @@ local ICONS = {
 -- Game pictures named outright, for dungeons whose loading screen the client may not have and whose group finder or
 -- journal entry gives none (Stratholme on WoW Forever); tried in turn when nothing else gave a picture.
 local JOURNAL_ART = "Interface\\EncounterJournal\\UI-EJ-"
+local FOREVER_PART = { 0, 1, 0.15, 0.85, 1800, 700 } -- the picture part of a WoW Forever loading screen
 local KNOWN = {
     ["dire maul"] = {
         { LFG_BACKGROUND .. "DIREMAUL", LFG_PART },
@@ -76,6 +77,23 @@ local KNOWN = {
         { JOURNAL_ART .. "LOREBG-Stratholme", LORE_PART },
         { SCREENS .. "CoTStratholme", LOADING_PART }, -- the burning city of the Caverns of Time: last resort
     },
+    -- WoW Forever loading screens, known only by file ID (found in the game: they have no file name)
+    ["excavation site wetlands"] = { { 7963777, { 0.066, 0.934, 0.17, 0.83, 1562, 660 } } },
+    ["city of dalaran"] = { { 7963775, { 0, 1, 0.12, 0.88, 1800, 760 } } },
+    ["kroldok stronghold"] = { { 7963780, FOREVER_PART } },
+    ["hall of thanes"] = { { 7963781, FOREVER_PART } },
+    ["ruins of lordaeron"] = { { 7963782, FOREVER_PART } },
+    ["shapers terrace"] = { { 7963783, FOREVER_PART } },
+    ["blackmaw hold"] = { { 7963784, FOREVER_PART } },
+}
+
+-- Dungeons the game has no picture of: pictures shipped with this addon (screenshots taken inside). Loose addon
+-- files have no file ID, so Exists() cannot check them; they are part of the package.
+local OWN_MEDIA = "Interface\\AddOns\\WhoWonThat\\media\\"
+local OWN_PART = { 0, 1, 0, 1, 1024, 512 }
+local OWN = {
+    ["drowned city"] = "DrownedCity",
+    ["alcaz prison"] = "AlcazPrison",
 }
 
 local WarmUp -- below: reads the pictures in the background
@@ -300,6 +318,9 @@ local function SetDungeonArt(tex, name, key, ratio)
     end
     if not file then
         file, part = KnownArt(k)
+    end
+    if not file and OWN[k] then
+        file, part = OWN_MEDIA .. OWN[k], OWN_PART
     end
     if not file or not pcall(tex.SetTexture, tex, file) then
         return false
