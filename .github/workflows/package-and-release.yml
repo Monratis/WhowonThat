@@ -27,10 +27,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Lua
-        uses: leafo/gh-actions-lua@v10
+        uses: leafo/gh-actions-lua@v13
         with:
           luaVersion: "5.4"
 
@@ -74,10 +74,10 @@ jobs:
         run: lua tools/sim/run.lua
 
       - name: Setup Luarocks
-        uses: leafo/gh-actions-luarocks@v4
+        uses: leafo/gh-actions-luarocks@v6
 
       - name: Cache LuaRocks / Luacheck
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         id: cache-luarocks
         with:
           path: |
@@ -99,7 +99,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -111,13 +111,25 @@ jobs:
           WOWI_API_TOKEN: ${{ secrets.WOWI_API_TOKEN }}
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
 
+      # When a release commit and its v* tag are pushed together, the packager
+      # refuses to build the branch run ("Found future tag"); the tag run
+      # packages that commit, so the branch run skips packaging instead of failing.
+      - name: Check for release tag on this commit
+        id: tagged
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == push && "${GITHUB_REF}" != refs/tags/* ]] && git tag --points-at HEAD | grep -q '^v'; then
+            echo "Commit is tagged $(git tag --points-at HEAD | grep '^v' | head -n1); the tag run packages it."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Package Dry-Run (Verify CurseForge Zip)
-        if: ${{ !(startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.upload == true)) }}
+        if: ${{ steps.tagged.outputs.skip != 'true' && !(startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.upload == true)) }}
         uses: BigWigsMods/packager@v2
         with:
           args: -d
 
       - name: Verify Packaged Addon Contents
+        if: ${{ steps.tagged.outputs.skip != 'true' }}
         run: |
           ZIP_FILE=$(find .release -maxdepth 1 -name '*.zip' | head -n1)
           if [ -z "$ZIP_FILE" ]; then
@@ -134,8 +146,8 @@ jobs:
           done < WhoWonThat.toc
 
       - name: Upload Packaged Zip Artifact
-        if: ${{ !(startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.upload == true)) }}
-        uses: actions/upload-artifact@v4
+        if: ${{ steps.tagged.outputs.skip != 'true' && !(startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.upload == true)) }}
+        uses: actions/upload-artifact@v7
         with:
           name: WhoWonThat-package
           path: .release/*.zip
