@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.22.6
+
+- Updated the release build pipeline to current GitHub Actions versions; no changes to the addon itself.
+
 ## 4.22.5
 
 - Live accent and font updates now apply immediately to the end-of-dungeon pop-up button, roll buttons, loot toast, and flat summary frame borders.
