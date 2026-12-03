@@ -103,6 +103,7 @@ local function ScanJournal()
     end
     local found = {}
     local current = EJ_GetCurrentTier and select(2, pcall(EJ_GetCurrentTier))
+    local prevInst = type(_G.EncounterJournal) == "table" and _G.EncounterJournal.instanceID
     local okTiers, tiers = pcall(EJ_GetNumTiers)
     for tier = 1, okTiers and type(tiers) == "number" and tiers or 0 do
         if JournalInUse() then
@@ -158,6 +159,9 @@ local function ScanJournal()
     end
     if type(current) == "number" then
         pcall(EJ_SelectTier, current)
+    end
+    if type(prevInst) == "number" and prevInst > 0 and EJ_SelectInstance then
+        pcall(EJ_SelectInstance, prevInst)
     end
     journal = found
 end

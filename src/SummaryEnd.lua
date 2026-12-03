@@ -200,6 +200,32 @@ local function SummaryOnEncounterEnd(encounterID, success, name)
     end
 end
 
+-- Resolves a localized boss name from the loot history to its DungeonEncounterID via the Encounter Journal
+-- (for clients where ENCOUNTER_END/BOSS_KILL did not fire and boss names differ from the English loot book).
+local function JournalEncounterIDOf(bossName)
+    if not (UsableName(bossName) and EJ_GetInstanceForMap and EJ_GetEncounterInfoByIndex and C_Map and C_Map.GetBestMapForUnit) then
+        return nil
+    end
+    local ok, found = pcall(function()
+        local mapID = C_Map.GetBestMapForUnit("player")
+        local journalID = PlainNumber(mapID) and EJ_GetInstanceForMap(mapID)
+        if not PlainNumber(journalID) or journalID == 0 then
+            return nil
+        end
+        local target = DungeonBook.Simple(bossName)
+        for i = 1, 40 do
+            local jName, _, _, _, _, _, dungeonEncounterID = EJ_GetEncounterInfoByIndex(i, journalID)
+            if not jName then
+                break
+            end
+            if jName == bossName or (target and DungeonBook.Simple(jName) == target) then
+                return PlainNumber(dungeonEncounterID) and dungeonEncounterID > 0 and dungeonEncounterID or nil
+            end
+        end
+    end)
+    return ok and found or nil
+end
+
 -- Loot of a boss showed up in the loot history: that boss is dead. Some fights never send their end event (or send
 -- fight ID 0), so this is the dependable sign that the last boss went down. Trash loot ("Miscellaneous") has no
 -- boss name and is skipped.
@@ -214,12 +240,16 @@ local function SummaryOnLootEncounter(encounterID)
     end
     run.lootEncounters[encounterID] = true
     local name = ns.EncounterName(encounterID)
-    if not UsableName(name) or RunLog.HasKill(run, nil, name) then
-        return -- trash, or a kill the fight events already counted
+    if not UsableName(name) then
+        return -- trash
     end
-    run.lastEncounterID = encounterID -- the loot history's ID: what the wait for open rolls looks up
+    local dungeonID = JournalEncounterIDOf(name)
+    if RunLog.HasKill(run, dungeonID, name) then
+        return -- already counted by the fight events
+    end
     local lastKillAt = run.lastKillAt
-    SummaryOnEncounterEnd(nil, 1, name)
+    SummaryOnEncounterEnd(dungeonID, 1, name)
+    run.lastEncounterID = encounterID -- the loot history's ID: what the wait for open rolls looks up
     run.lastKillAt = lastKillAt -- not a fight event: a death message right after it must still count
 end
 

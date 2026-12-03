@@ -983,7 +983,7 @@ end
 -- An item tile of a boss's row; Pawn's arrow in its corner when the item would be an upgrade for you, a star in
 -- the other corner when it is on your wishlist (Alt-click).
 local function MakeBossTile()
-    local t = MakeTile(content, TILE)
+    local t = MakeTile(content, TILE, book and book.styled)
     t.up = t:CreateTexture(nil, "OVERLAY", nil, 2)
     t.up:SetSize(12, 12)
     t.up:SetPoint("TOPLEFT", -2, 2)
@@ -1073,7 +1073,7 @@ end
 
 -- An item row of the summary window, with columns spread over the book's wider list.
 local function MakeItemRow()
-    local row = MakeDetailRow(content)
+    local row = MakeDetailRow(content, book and book.styled)
     row.item:SetWidth(WON_X - 40)
     row.cls:ClearAllPoints()
     row.cls:SetPoint("LEFT", WON_X, 0)
@@ -1703,9 +1703,9 @@ end
 
 -- The search box of the front page: the game's search box under the Blizzard dialog look, else a flat one that
 -- matches the UI addon's panels.
-local function MakeSearchBox(parent)
+local function MakeSearchBox(parent, styled)
     local ok, box = false, nil
-    if ns.summaryStyled then
+    if styled then
         ok, box = pcall(CreateFrame, "EditBox", nil, parent, "SearchBoxTemplate")
     end
     if not ok or not box then
@@ -1916,8 +1916,8 @@ local function CreateBook()
 
     -- same look as the summary window: the dialog under Blizzard's UI, the UI addon's panel under a flat one
     local themed = ns.Theme ~= nil and ns.Theme.IsFlat()
-    ns.summaryStyled = not themed and fr.SetBackdrop ~= nil and chrome.DecorateDialog(fr) ~= nil
-    if not ns.summaryStyled then
+    fr.styled = not themed and fr.SetBackdrop ~= nil and chrome.DecorateDialog(fr) ~= nil
+    if not fr.styled then
         chrome.DecorateFlat(fr, themed)
     end
     MakeHeader(fr)
@@ -1927,7 +1927,7 @@ local function CreateBook()
     bar:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -TOP)
     bar:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -SUMMARY_PAD, -TOP)
     bar:SetHeight(FILTER_HEIGHT)
-    fr.search = MakeSearchBox(bar)
+    fr.search = MakeSearchBox(bar, fr.styled)
     fr.chips = MakeChipGroup(bar)
     fr.filters = {}
     for _, f in ipairs(FILTERS) do
@@ -2048,7 +2048,7 @@ local function CreateBook()
     end
     fr.back = MakeBackButton(fr, fr.emblem)
     local x
-    if ns.summaryStyled then
+    if fr.styled then
         local ok, b = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
         x = ok and b or nil
     elseif ns.Theme then

@@ -235,5 +235,4 @@ end
 -- ===== shared with the other files =====
 ns.Wishlist = { Has = Has, Count = Count, Toggle = Toggle, Seen = Seen, Marker = Marker, STAR = STAR,
     OnChange = OnChange, ListCopy = ListCopy }
-ns.QuestItemInfo, ns.QuestItemProtects, ns.QuestItemMarker, ns.AddQuestTooltip = QuestItemInfo, QuestItemProtects,
-    QuestItemMarker, AddQuestTooltip
+ns.QuestItemProtects, ns.QuestItemMarker, ns.AddQuestTooltip = QuestItemProtects, QuestItemMarker, AddQuestTooltip

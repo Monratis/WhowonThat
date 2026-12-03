@@ -135,14 +135,15 @@ end
 -- Sets the "skip items below" limit (silver, 0 = off) from the popup or /wwt minvalue. Goes through the panel's
 -- setting when it exists, so the slider follows.
 local MIN_VALUE_MAX = 200
+local minValueSetting
 local function SetMinValue(text)
     local n = tonumber(text)
     if not n then
         return false
     end
     n = math.max(0, math.min(MIN_VALUE_MAX, math.floor(n + 0.5)))
-    if ns.minValueSetting then
-        ns.minValueSetting:SetValue(n)
+    if minValueSetting then
+        minValueSetting:SetValue(n)
     elseif ns.db then
         ns.db.minValueSilver = n
     end
@@ -348,7 +349,7 @@ local function RegisterPanel()
         minTip = minTip .. "\n\n" .. ns.CODES.bad .. L("min_value_missing") .. "|r"
     end
     if hasSlider then
-        ns.minValueSetting = AddSlider(summary, "minValueSilver", L("min_value"), minTip, 0, MIN_VALUE_MAX, 5, Money)
+        minValueSetting = AddSlider(summary, "minValueSilver", L("min_value"), minTip, 0, MIN_VALUE_MAX, 5, Money)
     end
     AddButton(summary, L("min_value"), L("min_value_btn"), OpenMinValuePopup, L("min_value_tip"))
     AddButton(summary, L("btn_move_name"), L("btn_move"), ns.MoveSummaryButton, L("btn_move_tip"))
@@ -361,4 +362,4 @@ end
 -- ===== shared with the other files =====
 ns.eventFrame = f
 ns.ApplyDetail, ns.RegisterPanel, ns.SetMinValue, ns.UpdateGroupEvents = ApplyDetail, RegisterPanel, SetMinValue, UpdateGroupEvents
-ns.SettingChanged, ns.AccentChoices, ns.PickAccentColor = SettingChanged, AccentChoices, PickAccentColor
+ns.SettingChanged, ns.PickAccentColor = SettingChanged, PickAccentColor

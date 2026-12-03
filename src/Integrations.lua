@@ -214,7 +214,7 @@ local function RegisterIntegrations(category)
         return
     end
     local page = BuildPage()
-    ns.integrationsCategory = Settings.RegisterCanvasLayoutSubcategory(category, page, L("int_title"))
+    Settings.RegisterCanvasLayoutSubcategory(category, page, L("int_title"))
 end
 
 -- ===== shared with the other files =====

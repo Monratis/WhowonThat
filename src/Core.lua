@@ -196,7 +196,10 @@ local function ParseFresh(msg)
                 local c = caps[j]
                 if c then
                     if e.kinds[j] == "d" then
-                        r.roll = RollNumber(tonumber(c))
+                        local roll = RollNumber(tonumber(c))
+                        if roll then
+                            r.roll = roll
+                        end
                     elseif e.kinds[j] == "s" then -- ("id", the loot history link's number, is not used)
                         if c:find("|Hitem:") then
                             r.item = r.item or c
@@ -256,6 +259,6 @@ local function ClassColor(classFile)
 end
 
 -- ===== shared with the other files =====
-ns.ADDON, ns.ClassColor, ns.DEFAULTS, ns.Emit = ADDON, ClassColor, DEFAULTS, Emit
+ns.ClassColor, ns.DEFAULTS, ns.Emit = ClassColor, DEFAULTS, Emit
 ns.Filter, ns.HAS_HISTORY, ns.Parse, ns.Print = Filter, HAS_HISTORY, Parse, Print
 ns.RollNumber, ns.STALE_SECONDS, ns.items = RollNumber, STALE_SECONDS, items

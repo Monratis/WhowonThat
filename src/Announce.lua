@@ -142,10 +142,16 @@ local function IsSelfSender(sender)
         return false
     end
     local short = ShortName(sender)
-    local first = short:match("^(%S+)") or short
-    local meFirst = me:match("^(%S+)") or me
-    if first ~= meFirst then
-        return false
+    if short:find("%s") and me:find("%s") then
+        if short ~= me then
+            return false
+        end
+    else
+        local first = short:match("^(%S+)") or short
+        local meFirst = me:match("^(%S+)") or me
+        if first ~= meFirst then
+            return false
+        end
     end
     local realm = sender:match("^[^%-]+%-(.+)$")
     local mine = GetNormalizedRealmName and GetNormalizedRealmName()
@@ -307,11 +313,12 @@ end
 -- A new group starts from scratch: the full name and the boss line are written again, and what was seen in the
 -- old group's chat no longer matters. Called when you leave a group (the next one is always a new party).
 ns.wasInGroup = false
+local lastAnnouncedBoss
 local function OnGroupRosterUpdate()
     local inGroup = InAnyGroup()
     if ns.wasInGroup and not inGroup then
         announcedOnce = false
-        ns.lastAnnouncedBoss = nil
+        lastAnnouncedBoss = nil
         WipeCoordination()
         WipeOutbox()
     elseif inGroup and not ns.wasInGroup then
@@ -506,7 +513,7 @@ local function AnnounceLines(info, encounterID)
     if ns.db.byBoss then
         bossName, bossKey = EncounterName(encounterID)
     end
-    if bossName and bossKey ~= ns.lastAnnouncedBoss then
+    if bossName and bossKey ~= lastAnnouncedBoss then
         -- an overlong head (long item link plus a long, e.g. CJK, boss name) would crowd out the winner
         if #head + #bossName + 3 <= MAX_ANNOUNCE_BYTES - 60 then
             head = head .. " (" .. bossName .. ")"
@@ -516,7 +523,7 @@ local function AnnounceLines(info, encounterID)
     local function Commit()
         announcedOnce = true
         if newBossKey then
-            ns.lastAnnouncedBoss = newBossKey
+            lastAnnouncedBoss = newBossKey
         end
     end
 

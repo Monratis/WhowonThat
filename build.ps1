@@ -7,7 +7,9 @@
 #>
 
 param(
-    [string]$OutputDir = "dist"
+    [string]$OutputDir = "dist",
+    [switch]$Check,
+    [switch]$Strict
 )
 
 $ErrorActionPreference = "Stop"
@@ -15,13 +17,31 @@ $ErrorActionPreference = "Stop"
 $scriptDir = $PSScriptRoot
 if (-not $scriptDir) { $scriptDir = Get-Location }
 
-$tocPath = Join-Path $scriptDir "WhoWonThat.toc"
-$version = "4.6.2"
+if ($Check) {
+    $checkScript = Join-Path $scriptDir "check.ps1"
+    if (Test-Path $checkScript) {
+        & $checkScript
+        if ($LASTEXITCODE -ne 0) { throw "check.ps1 failed with exit code $LASTEXITCODE" }
+    }
+}
 
-if (Test-Path $tocPath) {
-    $match = Select-String -Path $tocPath -Pattern '## Version:\s*(.+)' | Select-Object -First 1
-    if ($match -and $match.Matches.Groups.Count -gt 1) {
-        $version = $match.Matches.Groups[1].Value.Trim()
+$tocPath = Join-Path $scriptDir "WhoWonThat.toc"
+if (-not (Test-Path $tocPath)) { throw "Missing WhoWonThat.toc at $tocPath" }
+
+$match = Select-String -Path $tocPath -Pattern '^## Version:\s*(.+)$' | Select-Object -First 1
+if (-not ($match -and $match.Matches.Groups.Count -gt 1)) {
+    throw "Missing '## Version:' in WhoWonThat.toc"
+}
+$version = $match.Matches.Groups[1].Value.Trim()
+
+$changelogPath = Join-Path $scriptDir "CHANGELOG.md"
+if (Test-Path $changelogPath) {
+    $hasChangelogSection = Select-String -Path $changelogPath -Pattern ("^## " + [regex]::Escape($version) + "(\s|$)") -Quiet
+    if (-not $hasChangelogSection) {
+        if ($Strict) {
+            throw "CHANGELOG.md is missing a '## $version' section matching WhoWonThat.toc"
+        }
+        Write-Warning "CHANGELOG.md does not yet have a '## $version' section."
     }
 }
 
@@ -57,15 +77,20 @@ foreach ($file in $filesToInclude) {
     }
 }
 
-# The code files: every file the .toc lists (so the package can never miss one)
-$tocFiles = Get-Content $tocPath | Where-Object { $_ -match '\.lua\s*$' } | ForEach-Object { $_.Trim() }
-foreach ($file in $tocFiles) {
-    $src = Join-Path $scriptDir $file
-    if (-not (Test-Path $src)) { throw "Listed in the .toc but missing: $file" }
-    $dest = Join-Path $stageDir $file
-    New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
-    Copy-Item -Path $src -Destination $dest
-    Write-Host "  + $file" -ForegroundColor Gray
+# Validate every non-comment entry listed in the .toc and copy .lua files
+$tocEntries = Get-Content $tocPath |
+    ForEach-Object { $_.Trim() } |
+    Where-Object { $_ -ne "" -and -not $_.StartsWith("#") }
+
+foreach ($entry in $tocEntries) {
+    $src = Join-Path $scriptDir $entry
+    if (-not (Test-Path $src)) { throw "Listed in WhoWonThat.toc but missing: $entry" }
+    if ($entry -match '\.lua$') {
+        $dest = Join-Path $stageDir $entry
+        New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+        Copy-Item -Path $src -Destination $dest
+        Write-Host "  + $entry" -ForegroundColor Gray
+    }
 }
 
 # Embedded libraries (the .toc lists them through an .xml, so copy the whole folder)
@@ -87,13 +112,34 @@ if (Test-Path $versionZip) { Remove-Item -Force $versionZip }
 if (Test-Path $latestZip) { Remove-Item -Force $latestZip }
 
 # Create the ZIP with WhoWonThat/ as the root folder
-Compress-Archive -Path $stageDir -DestinationPath $versionZip
+Compress-Archive -Path $stageDir -DestinationPath $versionZip -CompressionLevel Optimal
 Copy-Item -Path $versionZip -Destination $latestZip -Force
+
+# Verify every .toc entry exists inside the resulting archive
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [System.IO.Compression.ZipFile]::OpenRead($versionZip)
+try {
+    $zipNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($z in $zip.Entries) {
+        $null = $zipNames.Add(($z.FullName -replace '\\', '/'))
+    }
+    if (-not $zipNames.Contains("$addonName/WhoWonThat.toc")) {
+        throw "Archive verification failed: missing $addonName/WhoWonThat.toc"
+    }
+    foreach ($entry in $tocEntries) {
+        $expected = "$addonName/$($entry -replace '\\', '/')"
+        if (-not $zipNames.Contains($expected)) {
+            throw "Archive verification failed: missing $expected"
+        }
+    }
+} finally {
+    $zip.Dispose()
+}
 
 # Clean up the staging folder
 Remove-Item -Recurse -Force $stageDir
 
-Write-Host "`nDone! Created archives for WoW Forever:" -ForegroundColor Green
+Write-Host "`nDone! Created archives for WoW Forever ($($zipNames.Count) entries):" -ForegroundColor Green
 Write-Host "  - $versionZip" -ForegroundColor Yellow
 Write-Host "  - $latestZip" -ForegroundColor Yellow
 Write-Host "`nTo install: extract the ZIP directly into:" -ForegroundColor Gray
