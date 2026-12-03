@@ -792,6 +792,43 @@ local function DungeonQuests(e)
     return res or nil
 end
 
+-- The quest items your log still needs (from Quest Tracker Pro), asked once until the quest log changes.
+local needCache
+local function QuestItemNeeds()
+    local qtp = QTPReady() and _G.QuestTrackerProAPI
+    if not (qtp and type(qtp.GetQuestItemNeeds) == "function") then
+        return nil -- no Quest Tracker Pro, or an older one
+    end
+    if needCache == nil then
+        local ok, list = pcall(qtp.GetQuestItemNeeds)
+        needCache = (ok and type(list) == "table") and list or false
+    end
+    return needCache or nil
+end
+
+-- The quest items a boss drops for you: { { need = entry of QuestItemNeeds, source = that boss's source } }.
+local function BossQuestItems(boss)
+    local out = {}
+    local target = Simple(boss.name)
+    for _, need in ipairs(QuestItemNeeds() or {}) do
+        for _, src in ipairs(need.sources or {}) do
+            if (boss.npc and src.id == boss.npc) or (target and Simple(src.name) == target) then
+                out[#out + 1] = { need = need, source = src }
+                break
+            end
+        end
+    end
+    return out
+end
+
+local QUEST_ICON = "|TInterface\\GossipFrame\\ActiveQuestIcon:0|t"
+local QUEST_AVAIL_ICON = "|TInterface\\GossipFrame\\AvailableQuestIcon:0|t"
+
+-- "Item 1/3": a quest item and how many you have.
+local function NeedText(n)
+    return string.format("%s %d/%d", n.name or ("#" .. tostring(n.itemID)), n.ful or 0, n.req or 1)
+end
+
 -- The dungeons the filter buttons and the search box let through, each with what matched the search.
 local function Filtered(list)
     local text = view.search and view.search:lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
@@ -874,7 +911,15 @@ local function RenderHome(list)
             if qc and (qc.total or 0) > 0 then
                 local openQ = (qc.inLog or 0) + (qc.available or 0)
                 if openQ > 0 then
-                    qstr = SUMMARY_DOT .. ns.L("book_quests_open", openQ)
+                    -- at a glance: how many you can still take here and how many you carry already
+                    local parts = {}
+                    if (qc.available or 0) > 0 then
+                        parts[#parts + 1] = QUEST_AVAIL_ICON .. ns.CODES.caution .. ns.L("book_quests_take", qc.available) .. "|r"
+                    end
+                    if (qc.inLog or 0) > 0 then
+                        parts[#parts + 1] = QUEST_ICON .. ns.L("book_quests_in_log", qc.inLog)
+                    end
+                    qstr = SUMMARY_DOT .. table.concat(parts, " ")
                     if (qc.upgrades or 0) > 0 then
                         qstr = qstr .. " " .. UPGRADE_GREEN .. "(" .. ns.L("book_upgrades", qc.upgrades) .. ")|r"
                     end
@@ -997,10 +1042,23 @@ local function RenderBosses(e)
         else
             row.more:Hide()
         end
+        -- a boss that drops an item one of your quests needs: marked, and the item named first
+        local questItems = BossQuestItems(boss)
+        local questNote = ""
+        if #questItems > 0 then
+            local names = {}
+            for _, q in ipairs(questItems) do
+                names[#names + 1] = NeedText(q.need)
+            end
+            questNote = ns.CODES.caution .. ns.L("book_boss_quest_items", table.concat(names, ", ")) .. "|r" .. SUMMARY_DOT
+            local cr, cg, cb = ns.RGB("caution")
+            Band(y, BOSS_ROW, cr, cg, cb, 0.08)
+        end
         row.name:SetPoint("RIGHT", row, "LEFT", tilesLeft - 8, 0)
-        row.name:SetText(boss.name)
+        row.name:SetText((#questItems > 0 and (QUEST_ICON .. " ") or "") .. boss.name)
         row.note:SetPoint("RIGHT", row, "LEFT", tilesLeft - 8, 0)
-        row.note:SetText((upgrades > 0 and (UPGRADE_GREEN .. ns.L("book_upgrades", upgrades) .. "|r" .. SUMMARY_DOT) or "")
+        row.note:SetText(questNote
+            .. (upgrades > 0 and (UPGRADE_GREEN .. ns.L("book_upgrades", upgrades) .. "|r" .. SUMMARY_DOT) or "")
             .. ns.L("book_boss_note", #all, stats.kills))
         row.open = function() Go("boss", boss.name) end
         y = y + BOSS_ROW
@@ -1064,6 +1122,65 @@ local function TableRow(id, s, kills, y, i)
     return y + ITEM_ROW
 end
 
+-- A quest item the boss drops for you (from Quest Tracker Pro): the item, how many you have, the quest it is for.
+-- Click: the quest in Quest Tracker Pro (what to look for, where); Alt-click: a waypoint to the boss.
+local function MakeNeedRow()
+    local b = CreateFrame("Button", nil, content)
+    Highlight(b, 0.1)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(ITEM_ROW - 4, ITEM_ROW - 4)
+    b.icon:SetPoint("LEFT", 8, 0)
+    b.text = Text(b)
+    b.text:SetPoint("LEFT", ITEM_ROW + 10, 0)
+    b.text:SetPoint("RIGHT", -8, 0)
+    b.text:SetJustifyH("LEFT")
+    b.text:SetWordWrap(false)
+    b:SetScript("OnClick", function(self)
+        local qtp = _G.QuestTrackerProAPI
+        local n = self.need
+        if not (n and type(qtp) == "table") then
+            return
+        end
+        if IsAltKeyDown and IsAltKeyDown() and type(qtp.PointToQuestItem) == "function" then
+            pcall(qtp.PointToQuestItem, n.itemID, self.npc)
+        elseif type(qtp.OpenQuestDetails) == "function" then
+            pcall(qtp.OpenQuestDetails, n.questID)
+        end
+    end)
+    b:SetScript("OnEnter", function(self)
+        local n = self.need
+        if not (n and GameTooltip) then
+            return
+        end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. n.itemID)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(ns.L("quest_needed", n.questName or "?"), 1, 0.82, 0, true)
+        GameTooltip:AddLine(ns.L("book_need_tip_click"), 0.4, 1, 0.4, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function()
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+    end)
+    return b
+end
+
+local function NeedRow(q, npc, y, i)
+    Zebra(y, ITEM_ROW, i)
+    local row = Take("needRow", MakeNeedRow)
+    row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+    row:SetSize(INNER_WIDTH, ITEM_ROW)
+    row.need, row.npc = q.need, npc
+    row.icon:SetTexture(ItemTexture("item:" .. q.need.itemID))
+    local rate = q.source and type(q.source.rateText) == "string" and ("  " .. ns.CODES.dim .. q.source.rateText .. "|r")
+        or ""
+    row.text:SetText(QUEST_ICON .. " " .. ns.CODES.caution .. NeedText(q.need) .. "|r" .. rate .. SUMMARY_DOT
+        .. ns.L("book_need_for", q.need.questName or "?"))
+    return y + ITEM_ROW
+end
+
 local function RenderBoss(e)
     local items, npc, look = {}, nil, nil
     for _, boss in ipairs(BossList(e)) do
@@ -1086,6 +1203,17 @@ local function RenderBoss(e)
     head.note:SetText(ns.L("book_killed_in", stats.kills, #e.runs))
     head.open = nil
     local y = BOSS_ROW + 2
+    -- first what your quests need from this boss
+    local questItems = BossQuestItems({ name = view.boss, npc = npc })
+    if #questItems > 0 then
+        Band(y, HEAD_ROW, 0, 0, 0, 0.4)
+        Label(ns.L("book_need_head"), 8, y + 5, INNER_WIDTH - 16):SetTextColor(ns.RGB("caution"))
+        y = y + HEAD_ROW
+        for i, q in ipairs(questItems) do
+            y = NeedRow(q, npc, y, i)
+        end
+        y = y + 6
+    end
     Label(ns.L("book_col_item"), 32, y + 5, 200)
     Label(ns.L("book_col_won"), WON_X, y + 5, 150)
     Label(ns.L("book_col_dropped"), INNER_WIDTH - 96, y + 5, 90, "RIGHT")
@@ -1157,6 +1285,10 @@ local function MakeQuestRow()
         if q.upgradeText then
             GameTooltip:AddLine(q.upgradeText, 0.40, 1, 0.45)
         end
+        for _, n in ipairs(type(q.needItems) == "table" and q.needItems or {}) do
+            GameTooltip:AddLine(NeedText(n) .. (n.from and (" - " .. ns.L("book_need_from", n.from)) or ""),
+                1, 0.82, 0.30, true)
+        end
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(ns.L("book_quest_tip_click"), 0.4, 1, 0.4, true)
         GameTooltip:Show()
@@ -1184,7 +1316,51 @@ local function QuestStatusText(q)
     return ns.CODES.dim .. ns.L("book_quest_done") .. "|r"
 end
 
+-- The Quests tab's groups, in this order: what to do first on top, what is out of reach or done at the bottom.
+local QUEST_GROUPS = {
+    { status = "complete", text = "book_qgroup_complete", color = "good" },
+    { status = "in_log", text = "book_qgroup_in_log", color = "text" },
+    { status = "available", text = "book_qgroup_available", color = "caution" },
+    { status = "prereq", text = "book_qgroup_prereq", color = "near" },
+    { status = "locked", text = "book_qgroup_locked", color = "bad" },
+    { status = "done", text = "book_qgroup_done", color = "dim" },
+}
+
+-- Without Quest Tracker Pro: what the tab would show, and where to get it.
+local function RenderQuestsAd()
+    local r, g, b = Accent()
+    Band(0, 96, r, g, b, 0.08)
+    local head = Label(ns.L("book_qtp_ad_title"), 12, 12, INNER_WIDTH - 24)
+    head:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+    local body = Label(ns.L("book_qtp_ad"), 12, 34, INNER_WIDTH - 24)
+    body:SetWordWrap(true)
+    body:SetTextColor(SOFT_R, SOFT_G, SOFT_B)
+    return 104
+end
+
+-- A quest's second line: its state, and for one in your log the items still to get and who drops them.
+local function QuestSubText(q)
+    local parts = { QuestStatusText(q) }
+    if q.status == "in_log" and type(q.needItems) == "table" and #q.needItems > 0 then
+        for _, n in ipairs(q.needItems) do
+            parts[#parts + 1] = ns.CODES.caution .. NeedText(n) .. "|r"
+                .. (n.from and (" " .. ns.L("book_need_from", n.from)) or "")
+        end
+    elseif q.giverName and q.status ~= "done" then
+        parts[#parts + 1] = ns.L("book_quest_giver", q.giverName)
+    end
+    if q.turnInInside and q.status ~= "done" then
+        parts[#parts + 1] = ns.CODES.good .. ns.L("book_quest_inside") .. "|r"
+    end
+    return table.concat(parts, SUMMARY_DOT)
+end
+
+local RenderQuestRow
+
 local function RenderQuests(e)
+    if not QTPReady() then
+        return RenderQuestsAd()
+    end
     local qd = DungeonQuests(e)
     local list = qd and qd.quests or {}
     if #list == 0 then
@@ -1193,7 +1369,29 @@ local function RenderQuests(e)
         return 48
     end
     local y = 0
-    for i, q in ipairs(list) do
+    for _, group in ipairs(QUEST_GROUPS) do
+        local members = {}
+        for _, q in ipairs(list) do
+            if q.status == group.status then
+                members[#members + 1] = q
+            end
+        end
+        if #members > 0 then
+            local cr, cg, cb = ns.RGB(group.color)
+            Band(y + (y > 0 and 4 or 0), HEAD_ROW, cr, cg, cb, 0.12)
+            y = y + (y > 0 and 4 or 0)
+            Label(ns.L(group.text, #members), 8, y + 5, INNER_WIDTH - 16):SetTextColor(cr, cg, cb)
+            y = y + HEAD_ROW
+            for i, q in ipairs(members) do
+                y = RenderQuestRow(q, y, i)
+            end
+        end
+    end
+    return y
+end
+
+RenderQuestRow = function(q, y, i)
+    do
         Zebra(y, QUEST_ROW, i)
         local row = Take("questRow", MakeQuestRow)
         row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
@@ -1230,17 +1428,12 @@ local function RenderQuests(e)
         end
         local rightEdge = INNER_WIDTH - 8 - shown * (TILE + TILE_GAP)
         row.name:SetPoint("RIGHT", row, "LEFT", rightEdge - 8, 0)
-        row.name:SetText((q.name or ("#" .. q.id))
+        local icon = (q.status == "available" and (QUEST_AVAIL_ICON .. " "))
+            or ((q.status == "in_log" or q.status == "complete") and (QUEST_ICON .. " ")) or ""
+        row.name:SetText(icon .. (q.name or ("#" .. q.id))
             .. (q.upgradeText and ("  " .. UPGRADE_GREEN .. q.upgradeText .. "|r") or ""))
-        local subParts = { QuestStatusText(q) }
-        if q.giverName then
-            subParts[#subParts + 1] = ns.L("book_quest_giver", q.giverName)
-        end
-        if q.turnInInside then
-            subParts[#subParts + 1] = ns.CODES.good .. ns.L("book_quest_inside") .. "|r"
-        end
         row.sub:SetPoint("RIGHT", row, "LEFT", rightEdge - 8, 0)
-        row.sub:SetText(table.concat(subParts, SUMMARY_DOT))
+        row.sub:SetText(QuestSubText(q))
         y = y + QUEST_ROW
     end
     return y
@@ -1401,14 +1594,12 @@ Render = function(keepScroll)
     book.info:SetText((levels and (levels .. SUMMARY_DOT) or "") .. ns.L("book_info", #BossList(e), #e.runs,
         MyWins(e.runs)))
     book.tabRuns.label:SetText(ns.L("book_tab_runs", #e.runs))
-    book.tabQuests:SetShown(qtp)
-    if qtp then
-        local qc = qd and qd.counts
-        local openQ = qc and ((qc.inLog or 0) + (qc.available or 0)) or 0
-        book.tabQuests.label:SetText(openQ > 0 and ns.L("book_tab_quests_n", openQ) or ns.L("book_tab_quests"))
-    end
+    -- the Quests tab is always there: without Quest Tracker Pro it says what that addon would add here
+    local qc = qd and qd.counts
+    local openQ = qc and ((qc.inLog or 0) + (qc.available or 0)) or 0
+    book.tabQuests.label:SetText(openQ > 0 and ns.L("book_tab_quests_n", openQ) or ns.L("book_tab_quests"))
     local onBosses = view.level == "bosses" or view.level == "boss"
-    local onQuests = qtp and view.level == "quests"
+    local onQuests = view.level == "quests"
     SetTab(book.tabBosses, onBosses)
     SetTab(book.tabRuns, not onBosses and not onQuests)
     SetTab(book.tabQuests, onQuests)
@@ -1874,6 +2065,42 @@ local function CreateBook()
     return fr
 end
 
+-- Quest Tracker Pro's windows the book must not cover: its tracker and its quest details.
+local QTP_WINDOWS = { "QuestTrackerProDetailsFrame", "QuestTrackerProFrame" }
+
+-- Whether two frames overlap on screen.
+local function Overlap(a, b)
+    local as, bs = a:GetEffectiveScale(), b:GetEffectiveScale()
+    local al, ar, ab, at = a:GetLeft(), a:GetRight(), a:GetBottom(), a:GetTop()
+    local bl, br, bb, bt = b:GetLeft(), b:GetRight(), b:GetBottom(), b:GetTop()
+    if not (al and ar and ab and at and bl and br and bb and bt) then
+        return false
+    end
+    return al * as < br * bs and ar * as > bl * bs and ab * as < bt * bs and at * as > bb * bs
+end
+
+-- On opening, the book moves beside an open Quest Tracker Pro window it would cover, on the side with more room
+-- (the screen edge keeps it on screen). Only when that window is shown; a book dragged elsewhere stays there.
+local function AvoidQTP()
+    for _, name in ipairs(QTP_WINDOWS) do
+        local other = _G[name]
+        if type(other) == "table" and other.IsShown and other:IsShown() and Overlap(book, other) then
+            -- everything in the book's own units (offsets of SetPoint are in them)
+            local toBook = other:GetEffectiveScale() / book:GetEffectiveScale()
+            local screenW = UIParent:GetWidth() * UIParent:GetEffectiveScale() / book:GetEffectiveScale()
+            local left, right = other:GetLeft() * toBook, other:GetRight() * toBook
+            local _, cy = book:GetCenter()
+            book:ClearAllPoints()
+            if left >= screenW - right then
+                book:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", left - 8, cy)
+            else
+                book:SetPoint("LEFT", UIParent, "BOTTOMLEFT", right + 8, cy)
+            end
+            return
+        end
+    end
+end
+
 local function Show()
     if not book then
         local ok, fr = pcall(CreateBook)
@@ -1887,6 +2114,7 @@ local function Show()
     end
     Render()
     book:Show()
+    AvoidQTP()
 end
 
 -- Opens the book on one run's page (the end-of-dungeon pop-up); Back leads to that dungeon's runs.
@@ -1916,8 +2144,26 @@ local function OpenDungeon(instanceName)
     Show()
 end
 
+-- Opens the book on one boss's page (a quest item it drops, from Quest Tracker Pro); Back leads to its dungeon.
+-- Without that boss in the book: the dungeon's Bosses page.
+local function OpenBoss(instanceName, bossName, npcID)
+    OpenDungeon(instanceName)
+    local e = view.level == "bosses" and Find(Dungeons(), view.dungeon)
+    if not e then
+        return
+    end
+    local target = type(bossName) == "string" and Simple(bossName)
+    for _, boss in ipairs(BossList(e)) do
+        if (npcID and boss.npc == npcID) or (target and Simple(boss.name) == target) then
+            Go("boss", boss.name)
+            return
+        end
+    end
+end
+
 local function OnQuestChanged()
     wipe(questCache)
+    needCache = nil
     if book and book:IsShown() then
         Render(true)
     end
@@ -1934,5 +2180,5 @@ end
 
 -- ===== shared with the other files =====
 ns.BookHeader, ns.BOOK_HEADER = MakeHeader, HEADER -- the setup guide wears the book's header
-ns.LootBook = { Toggle = Toggle, Show = Show, ShowRun = ShowRun, OpenDungeon = OpenDungeon,
+ns.LootBook = { Toggle = Toggle, Show = Show, ShowRun = ShowRun, OpenDungeon = OpenDungeon, OpenBoss = OpenBoss,
     OnQuestChanged = OnQuestChanged, Refresh = function() if book and book:IsShown() then Render(true) end end }

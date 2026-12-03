@@ -295,6 +295,14 @@ _G.WhoWonThatAPI = {
             SummaryCall(ns.LootBook.Show)
         end
     end,
+    -- The Loot Book on a boss's page (or its dungeon's, when the book does not know that boss).
+    OpenBoss = function(instanceName, bossName, npcID)
+        if ns.LootBook and ns.LootBook.OpenBoss then
+            SummaryCall(ns.LootBook.OpenBoss, instanceName, bossName, npcID)
+        elseif ns.LootBook and ns.LootBook.Show then
+            SummaryCall(ns.LootBook.Show)
+        end
+    end,
     GetItemValue = function(link)
         if ns.ItemPrice then
             return ns.ItemPrice(link, true)
