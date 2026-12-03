@@ -153,3 +153,6 @@ jobs:
           path: .release/*.zip
           retention-days: 7
           if-no-files-found: error
+          # The packager writes to .release/, a hidden folder that newer
+          # upload-artifact versions skip unless told otherwise.
+          include-hidden-files: true
