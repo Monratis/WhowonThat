@@ -51,6 +51,12 @@ local function attachQTP(c, opts)
             end
             return { counts = { total = 0, inLog = 0, available = 0, done = 0, upgrades = 0 }, quests = {} }
         end,
+        GetQuestItemNeeds = function()
+            return { { itemID = QUEST_OBJ_ITEM, name = "Head of Kelris", questID = 1201,
+                questName = "Blackfathom Villainy", ful = 0, req = 1,
+                sources = { { id = 639, name = "Edwin VanCleef", boss = true, rateText = "100%" } }, objects = {} } }
+        end,
+        PointToQuestItem = function(itemID, npcID) state.pointedItem, state.pointedNpc = itemID, npcID end,
         OpenQuestDetails = function(qid) state.openedQuest = qid end,
         PointToQuest = function(qid) state.pointedQuest = qid end,
         GetTheme = function() return { id = "slate", accent = { 0.25, 0.85, 0.45, 1 } } end,
@@ -152,7 +158,8 @@ return {
         me.slash("/wwt book")
         w:advance(0.2)
         local home = World.screen(me)
-        t.has(home, "2 quests", "Dungeon card shows open quest count from QTP")
+        t.has(home, "1 to take", "Dungeon card shows how many quests you can still take")
+        t.has(home, "1 in log", "Dungeon card shows how many of its quests are in your log")
         t.has(home, "1 upgrades", "Dungeon card shows quest reward upgrade count")
 
         -- Open Deadmines directly via WhoWonThatAPI.OpenDungeon
@@ -174,6 +181,56 @@ return {
             end
         end
         t.eq(qstate.openedQuest, 166, "Clicking quest row opens QTP Quest Details")
+        t.has(qscreen, "In your log (1)", "Quests tab groups the quests in your log under a heading")
+        t.has(qscreen, "You can take (1)", "Quests tab groups the quests you can take under a heading")
+        t.ok(qscreen:find("In your log %(1%)") < qscreen:find("You can take %(1%)"), "Quests in the log come first")
+        t.eq(#me.errors, 0)
+    end },
+
+    { "Loot Book marks bosses that drop a quest item you need and opens them from QTP", function(w, t)
+        local me = w:addClient({ name = "Monra", class = "MAGE", items = ITEMS })
+        local qstate = attachQTP(me)
+        w:advance(1)
+        me.env.WhoWonThatAPI.OpenDungeon("The Deadmines")
+        w:advance(0.2)
+        local bosses = World.screen(me)
+        t.has(bosses, "Quest: Head of Kelris 0/1", "Boss row names the quest item it drops for you")
+
+        me.env.WhoWonThatAPI.OpenBoss("The Deadmines", "Edwin VanCleef", 639)
+        w:advance(0.2)
+        local page = World.screen(me)
+        t.has(page, "Your quests need from this boss", "Boss page has a quest item section")
+        t.has(page, "for: Blackfathom Villainy", "Quest item row names its quest")
+        local row
+        for _, f in ipairs(me.frames) do
+            if f._kind == "Button" and f:IsVisible() and f.need then
+                row = f
+                break
+            end
+        end
+        t.ok(row ~= nil, "Found the quest item row")
+        if row then
+            row:GetScript("OnClick")(row, "LeftButton")
+            t.eq(qstate.openedQuest, 1201, "Click opens the quest in QTP")
+            me.env.IsAltKeyDown = function() return true end
+            row:GetScript("OnClick")(row, "LeftButton")
+            me.env.IsAltKeyDown = function() return false end
+            t.eq(qstate.pointedItem, QUEST_OBJ_ITEM, "Alt-click asks QTP for a waypoint to the item")
+            t.eq(qstate.pointedNpc, 639, "... to this boss")
+        end
+        t.eq(#me.errors, 0)
+    end },
+
+    { "Without QTP the Quests tab suggests installing it", function(w, t)
+        local me = w:addClient({ name = "Monra", class = "MAGE", items = ITEMS })
+        w:advance(1)
+        me.env.WhoWonThatAPI.OpenDungeon("The Deadmines")
+        w:advance(0.2)
+        local book = me.env.WhoWonThatLootBook
+        t.ok(book and book.tabQuests and book.tabQuests:IsVisible(), "Quests tab is there without QTP too")
+        book.tabQuests:GetScript("OnClick")(book.tabQuests, "LeftButton")
+        w:advance(0.2)
+        t.has(World.screen(me), "install Quest Tracker Pro", "Quests tab suggests Quest Tracker Pro")
         t.eq(#me.errors, 0)
     end },
 

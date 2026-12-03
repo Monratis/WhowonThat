@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.22.3
+
+- **Quests tab you can read at a glance**: a dungeon's quests are grouped under headings: ready to turn in, in your log, you can take, needs an earlier quest, level too low, done. Each one has the game's quest mark, and quests in your log show the items still to get and who drops them.
+- **Dungeon cards** say how many quests you can still take there and how many are in your log.
+- **Quest items from bosses** (with Quest Tracker Pro): a boss that drops an item one of your quests needs is marked in the boss list, and its page lists those items first (click: the quest in Quest Tracker Pro, where and from what; Alt-click: waypoint).
+- Quest Tracker Pro can open the Loot Book right on a boss's page.
+- Without Quest Tracker Pro the Quests tab is still there and says what that addon adds.
+- The Loot Book opens beside Quest Tracker Pro's tracker or quest details instead of covering them.
+
 ## 4.22.2
 
 - "Would not use" is smarter: an item is only yours when it has a stat your spec picks it for. A caster orb or staff with intellect and spell power is no longer a hunter's item just because hunters can use intellect; the stat lists follow the WoW Forever stat priorities (hunters, enhancement shamans, protection and retribution paladins, feral druids and others).
