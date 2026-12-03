@@ -1,5 +1,4 @@
--- The end-of-run button: the item you won shows on its tile (not covered by the dungeon picture) and a long item
--- name widens the button instead of being cut.
+-- The end-of-run button: text only (no icon tile), and a long item name widens the button instead of being cut.
 local World = require("world")
 local item = World.item
 
@@ -19,7 +18,7 @@ local function winAndEnd(w, me, b, name)
 end
 
 return {
-    { "the won item's icon shows on the button, not covered by the dungeon picture", function(w, t)
+    { "the button is text only: the dungeon and the item you won, no icon tile", function(w, t)
         local me = w:addClient({ name = "Monra", class = "MAGE", savedVariables = { summary = "everyone" },
             textures = { "Interface\\LFGFrame\\LFGIcon-Deadmines" } })
         local b = w:addClient({ name = "Brakk", class = "WARRIOR" })
@@ -27,8 +26,10 @@ return {
             sellPrice = 100, icon = PATTERN_ICON }
         local sb = winAndEnd(w, me, b, "Pattern: Wisdom's Leather Armor")
         t.ok(sb and sb:IsShown(), "summary button visible")
-        t.eq(sb.iconUnder:GetTexture(), PATTERN_ICON, "the item icon")
-        t.eq(sb.icon:GetTexture(), nil, "no dungeon picture over it")
+        t.eq(sb.text:GetText(), "Deadmines")
+        t.has(sb.hint:GetText(), "Pattern: Wisdom's Leather Armor")
+        t.eq(sb.icon, nil, "no icon tile")
+        t.eq(sb.iconUnder, nil, "no bag under it")
         t.eq(#me.errors, 0)
     end },
 

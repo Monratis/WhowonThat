@@ -35,31 +35,6 @@ local LFG_PART = { 0, 1, 0, 1, 512, 256 }                  -- the group finder's
 local BUTTON_PART = { 0, 0.68, 0, 0.75, 174, 96 }          -- the journal's dungeon button picture
 local LORE_PART = { 0, 1, 0, 1, 512, 256 }                 -- the journal's dungeon lore picture
 local LFG_BACKGROUND = "Interface\\LFGFrame\\UI-LFG-BACKGROUND-"
-local LFG_ICON = "Interface\\LFGFrame\\LFGIcon-"
-
--- The group finder's small round icon of each classic dungeon, by loot table key: names to try after the one the
--- group finder itself gives (the first one the game has wins). Made for a small tile, unlike the big pictures above.
-local ICONS = {
-    ["ragefire chasm"] = { "RagefireChasm" },
-    ["wailing caverns"] = { "WailingCaverns" },
-    ["deadmines"] = { "Deadmines" },
-    ["shadowfang keep"] = { "ShadowfangKeep" },
-    ["stockade"] = { "StormwindStockades", "Stockades" },
-    ["blackfathom deeps"] = { "BlackfathomDeeps" },
-    ["gnomeregan"] = { "Gnomeregan" },
-    ["razorfen kraul"] = { "RazorfenKraul" },
-    ["scarlet monastery"] = { "ScarletMonastery" },
-    ["razorfen downs"] = { "RazorfenDowns" },
-    ["uldaman"] = { "Uldaman" },
-    ["zulfarrak"] = { "ZulFarak", "ZulFarrak" },
-    ["maraudon"] = { "Maraudon" },
-    ["sunken temple"] = { "SunkenTemple" },
-    ["blackrock depths"] = { "BlackrockDepths" },
-    ["blackrock spire"] = { "BlackrockSpire", "LowerBlackrockSpire", "UpperBlackrockSpire" },
-    ["dire maul"] = { "DireMaul" }, -- wings: by the key they share (LootTable.Family)
-    ["scholomance"] = { "Scholomance" },
-    ["stratholme"] = { "Stratholme" },
-}
 
 -- Game pictures named outright, for dungeons whose loading screen the client may not have and whose group finder or
 -- journal entry gives none (Stratholme on WoW Forever); tried in turn when nothing else gave a picture.
@@ -329,26 +304,6 @@ local function SetDungeonArt(tex, name, key, ratio)
     return true
 end
 
--- Puts the dungeon's small group finder icon on a texture; false when the game has none for it. Better than a
--- picture for a small square: a big picture cut down to an icon is only a dark blur.
-local function SetDungeonIcon(tex, name, key)
-    local file = LfgFile(LFG_ICON, name, key)
-    if not file then
-        local k = key or ns.LootTable.FamilyOf(name) or ""
-        for _, f in ipairs(ICONS[k] or ICONS[ns.LootTable.Family(k)] or {}) do
-            if Exists(LFG_ICON .. f) then
-                file = LFG_ICON .. f
-                break
-            end
-        end
-    end
-    if not file or not pcall(tex.SetTexture, tex, file) then
-        return false
-    end
-    tex:SetTexCoord(0, 1, 0, 1)
-    return true
-end
-
 -- ----- boss faces -----
 -- A boss's look (display ID) comes from the loot table, the journal, or is learned from its NPC ID: a hidden model
 -- is given the creature, and once the game has loaded it the model tells its display ID. Learned looks are kept in
@@ -510,5 +465,5 @@ starter:SetScript("OnEvent", function(self)
 end)
 
 -- ===== shared with the other files =====
-ns.BookArt = { SetDungeonArt = SetDungeonArt, SetDungeonIcon = SetDungeonIcon, SetBossFace = SetBossFace,
+ns.BookArt = { SetDungeonArt = SetDungeonArt, SetBossFace = SetBossFace,
     OnFaceLearned = OnFaceLearned, Exists = Exists }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.22.4
+
+- The end-of-dungeon pop-up is text only: the dungeon's name and what you won, without the icon tile.
+
 ## 4.22.3
 
 - **Quests tab you can read at a glance**: a dungeon's quests are grouped under headings: ready to turn in, in your log, you can take, needs an earlier quest, level too low, done. Each one has the game's quest mark, and quests in your log show the items still to get and who drops them.

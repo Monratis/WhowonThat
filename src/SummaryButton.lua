@@ -4,7 +4,7 @@ local _, ns = ...
 local ART, AddEdges, ClassColor, GOLD_B = ns.ART, ns.AddEdges, ns.ClassColor, ns.GOLD_B
 local GOLD_G, GOLD_R, Gradient, MUTED_B = ns.GOLD_G, ns.GOLD_R, ns.Gradient, ns.MUTED_B
 local MUTED_G, MUTED_R, OpenSummary, Print = ns.MUTED_G, ns.MUTED_R, ns.OpenSummary, ns.Print
-local SUMMARY_DOT, TrySetFile, VisibleCount = ns.SUMMARY_DOT, ns.TrySetFile, ns.VisibleCount
+local SUMMARY_DOT, VisibleCount = ns.SUMMARY_DOT, ns.VisibleCount
 local SummaryAccent, MatchFont = ns.SummaryAccent, ns.MatchFont
 
 -- ----- the pop-up button -----
@@ -12,10 +12,10 @@ local SummaryAccent, MatchFont = ns.SummaryAccent, ns.MatchFont
 -- a click opens the summary, right-click dismisses it. Draggable (position remembered), gone after 10 minutes.
 local SUMMARY_BTN_W, SUMMARY_BTN_H = 290, 58
 local SUMMARY_BTN_MAX_W = 430 -- the button grows up to this for a long item name
-local TEXT_SIDE = 84         -- room left of and right of the two text lines (icon tile, margins)
+local TEXT_LEFT = 18         -- margin left of the two text lines
+local TEXT_SIDE = TEXT_LEFT + 24 -- room left of and right of the two text lines
 local SUMMARY_BTN_SHOW = 25 -- seconds the pop-up stays (longer while the mouse is on it)
 local summaryBtnToken = 0
-local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 
 local function StoreSummaryBtnPos(point, relPoint, x, y)
     if ns.db and type(point) == "string" and type(x) == "number" and type(y) == "number" then
@@ -90,59 +90,11 @@ local function BuildSummaryButton()
     sheen:SetHeight(SUMMARY_BTN_H / 2)
     Gradient(sheen, "VERTICAL", ar, ag, ab, 0, ar, ag, ab, themed and 0.08 or 0.14)
 
-    -- icon tile with a gold ring (a 1 pixel edge under a flat UI); a soft glow behind it pulses
-    -- Two layers: the dungeon picture on top of the bag icon (a won item is shown alone, see SetButtonInfo). A file
-    -- the client lacks draws nothing (and a file ID cannot be checked beforehand), so the bag always shows through
-    -- instead of an empty square.
-    local under = b:CreateTexture(nil, "ARTWORK", nil, 0)
-    under:SetSize(34, 34)
-    under:SetPoint("LEFT", 14, 0)
-    if not TrySetFile(under, BAG_ICON) then
-        under:SetColorTexture(0.3, 0.22, 0.08, 1)
-    else
-        under:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    end
-    local icon = b:CreateTexture(nil, "ARTWORK", nil, 1)
-    icon:SetAllPoints(under)
-    local ring = b:CreateTexture(nil, "OVERLAY")
-    if themed then
-        ring:Hide()
-        local rim = CreateFrame("Frame", nil, b)
-        rim:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
-        rim:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
-        AddEdges(rim, "OVERLAY", 0, 0, 0, 1)
-    elseif TrySetFile(ring, ART.iconFrame) then
-        ring:SetPoint("TOPLEFT", icon, "TOPLEFT", -2, 2)
-        ring:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 2, -2)
-        ring:SetVertexColor(GOLD_R, GOLD_G, GOLD_B, 1)
-    else
-        ring:Hide()
-    end
-    local glow = b:CreateTexture(nil, "BACKGROUND", nil, 3)
-    if TrySetFile(glow, ART.glow) then
-        glow:SetPoint("CENTER", icon, "CENTER")
-        glow:SetSize(72, 72)
-        glow:SetBlendMode("ADD")
-        glow:SetVertexColor(ar, ag, ab, 0.9)
-        local pulse = glow:CreateAnimationGroup()
-        pulse:SetLooping("BOUNCE")
-        local pa = pulse:CreateAnimation("Alpha")
-        pa:SetFromAlpha(0.25)
-        pa:SetToAlpha(0.95)
-        pa:SetDuration(1)
-        pa:SetSmoothing("IN_OUT")
-        b.pulse = pulse
-    else
-        glow:Hide()
-        b.pulse = b:CreateAnimationGroup()
-    end
-
-    -- text
+    -- text only: no icon tile (it added nothing the two lines do not say)
     b.text = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
-    b.text:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 1)
+    b.text:SetPoint("TOPLEFT", b, "LEFT", TEXT_LEFT, 18)
     b.text:SetJustifyH("LEFT")
     b.text:SetText(ns.L("loot_summary"))
-    b.icon, b.iconUnder = icon, under
     if themed then
         b.text:SetTextColor(ar, ag, ab)
     else
@@ -291,16 +243,6 @@ local function SummaryLeaders(run, mineOnly)
     return list
 end
 
--- Texture of an item for the icon tile; nil when the client does not know it yet.
-local function ItemIcon(link)
-    local getInfo = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-    if not getInfo then
-        return nil
-    end
-    local ok, _, _, _, _, icon = pcall(getInfo, link)
-    return ok and icon or nil
-end
-
 -- Widens the button (up to SUMMARY_BTN_MAX_W) so a long item name is not cut ("You won [Pattern: Wisdom's Le...").
 local function FitButtonWidth(b)
     local need = 0
@@ -318,7 +260,7 @@ local function FitButtonWidth(b)
 end
 
 -- What the button says: the dungeon as title and, under it, what matters to the player: the item they won
--- (its icon replaces the bag) or, when they won nothing, how much dropped in the run.
+-- or, when they won nothing, how much dropped in the run.
 local function SetButtonInfo(b, run, count)
     b.text:SetText(run.name or ns.L("loot_summary"))
     local mine = {}
@@ -328,8 +270,6 @@ local function SetButtonInfo(b, run, count)
         end
     end
     local hint
-    local dungeon = ns.RunLog.EnsureIcon(run)
-    local icon = #mine > 0 and ItemIcon(mine[#mine].item) or nil
     if #mine > 0 then
         hint = ns.L("you_won", mine[#mine].item)
         if #mine > 1 then
@@ -340,29 +280,6 @@ local function SetButtonInfo(b, run, count)
     end
     b.hint:SetText(hint)
     FitButtonWidth(b)
-    -- below: the item you won, else the loot bag; on top: the dungeon's small group finder icon (its files are
-    -- checked to exist), else the dungeon's own icon, else nothing. Not the loot book's big picture: cut down to
-    -- this tile it was a dark blur that hid the icon below.
-    local showsItem = icon ~= nil and TrySetFile(b.iconUnder, icon)
-    if not showsItem then
-        TrySetFile(b.iconUnder, BAG_ICON)
-    end
-    b.iconUnder:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    -- the item you won is what the line under the title is about: the dungeon picture must not cover it (where
-    -- that picture drew dark, the tile looked empty)
-    if showsItem then
-        b.icon:SetTexture(nil)
-        return
-    end
-    if ns.BookArt.SetDungeonIcon(b.icon, run.name, run.artKey or ns.LootTable.KeyOfRun(run)) then
-        return
-    end
-    if dungeon and ns.BookArt.Exists(dungeon.file) and TrySetFile(b.icon, dungeon.file) then
-        local c = dungeon.coords
-        b.icon:SetTexCoord(c and c[1] or 0, c and c[2] or 1, c and c[3] or 0, c and c[4] or 1)
-        return
-    end
-    b.icon:SetTexture(nil)
 end
 
 ns.ShowSummaryButton = function(run)
@@ -389,7 +306,6 @@ ns.ShowSummaryButton = function(run)
     if type(_G.QuestTrackerProAPI) == "table" and type(_G.QuestTrackerProAPI.RepositionToasts) == "function" then
         pcall(_G.QuestTrackerProAPI.RepositionToasts)
     end
-    ns.summaryBtn.pulse:Play()
     ns.summaryBtn.shine:Play()
     if PlaySound and SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST then
         pcall(PlaySound, SOUNDKIT.UI_EPICLOOT_TOAST)
@@ -422,12 +338,8 @@ local function ShowPlacementPreview()
     b.placing, b.run, b.leaders = true, nil, nil
     b.text:SetText(ns.L("loot_summary"))
     b.hint:SetText(ns.L("btn_placing_hint"))
-    TrySetFile(b.iconUnder, BAG_ICON)
-    b.iconUnder:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    b.icon:SetTexture(nil)
     b:Show()
     b:Raise()
-    b.pulse:Play()
     b.shine:Play()
     return b
 end
