@@ -279,6 +279,9 @@ _G.WhoWonThatAPI = {
             if ns.Wishlist.Has(id) then
                 local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
                 local ok, name, link = pcall(getInfo or function() end, id)
+                if not (ok and type(name) == "string") and C_Item and C_Item.RequestLoadItemDataByID then
+                    pcall(C_Item.RequestLoadItemDataByID, id)
+                end
                 out = out or {}
                 out[#out + 1] = { id = id, name = ok and name or nil, link = ok and link or nil }
             end

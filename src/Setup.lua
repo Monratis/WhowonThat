@@ -142,7 +142,7 @@ end
 -- enabled: when it is greyed out (a setting that needs another one).
 local function Check(p, key, label, tip, enabled)
     local b
-    if ns.summaryStyled then
+    if p.styled then
         local ok, made = pcall(CreateFrame, "CheckButton", nil, p, "UICheckButtonTemplate")
         if ok and made then
             b = made
@@ -476,14 +476,14 @@ function Pages.buttons(p)
         end
     end)
     p.paints[#p.paints + 1] = function()
-        local auto = ns.db.autoJunk == true or (ns.db.autoGreedBelow or 0) > 0
+        local on = ns.db.rollButtons == true
+        local auto = on and (ns.db.autoJunk == true or (ns.db.autoGreedBelow or 0) > 0)
         if auto and not box.auto then
             box.t = 0 -- just turned on: the countdown starts from the top
         end
         box.auto = auto
         upgrade:Sample(ARMOR, nil, nil, ns.UpgradeSample())
         junk:Sample(CLOTH)
-        local on = ns.db.rollButtons == true
         upgrade:SetAlpha(on and 1 or 0.3)
         junk:SetAlpha(on and 1 or 0.3)
         if not on then
@@ -745,6 +745,7 @@ local function MakePage(f, s)
     local p = CreateFrame("Frame", nil, f)
     p:SetPoint("TOPLEFT", 0, -TOP)
     p:SetSize(W, 10)
+    p.styled = f.styled
     p.paints, p.y = {}, 0
     Para(p, L(s[2]), "GameFontNormalLarge", GOLD_R, GOLD_G, GOLD_B, 6)
     Para(p, L(s[3]), "GameFontHighlight", MUTED_R, MUTED_G, MUTED_B, 14)
@@ -787,13 +788,13 @@ local function Build()
 
     -- the loot book's look and header: the dialog under Blizzard's UI, the UI addon's panel under a flat one
     local themed = ns.Theme ~= nil and ns.Theme.IsFlat()
-    ns.summaryStyled = not themed and f.SetBackdrop ~= nil and chrome.DecorateDialog(f) ~= nil
-    if not ns.summaryStyled then
+    f.styled = not themed and f.SetBackdrop ~= nil and chrome.DecorateDialog(f) ~= nil
+    if not f.styled then
         chrome.DecorateFlat(f, themed)
     end
     ns.BookHeader(f, L("setup_title"))
     local close
-    if ns.summaryStyled then
+    if f.styled then
         local ok, x = pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton")
         close = ok and x or nil
     else
@@ -902,12 +903,17 @@ function Rebuild()
         return
     end
     local shown = win:IsShown()
+    local point, rel, relPoint, x, y = win:GetPoint(1)
     win.rebuilding = true
     win:Hide()
     ns.Theme.ClearRestyle("setup")
     win = nil -- the old frame stays hidden; a new one is built in the new language, on the same step
     if shown then
         Show()
+        if win and type(point) == "string" and type(x) == "number" and type(y) == "number" then
+            win:ClearAllPoints()
+            pcall(win.SetPoint, win, point, rel or UIParent, relPoint or point, x, y)
+        end
     end
 end
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.22.5
+
+- Live accent and font updates now apply immediately to the end-of-dungeon pop-up button, roll buttons, loot toast, and flat summary frame borders.
+- The end-of-dungeon pop-up placement preview returns to its normal width after a long item name, and the setup guide keeps its window position when switching languages and hides the auto-roll countdown when roll buttons are off.
+- Dungeon end detection now resolves localized boss names from loot history against the Encounter Journal ID when encounter-end events do not fire.
+- Improved WoW Forever character name matching when both names include surnames, roll-line number parsing, item preloading for boss wishlist lookups, and Encounter Journal state restoration.
+
 ## 4.22.4
 
 - The end-of-dungeon pop-up is text only: the dungeon's name and what you won, without the icon tile.

@@ -74,6 +74,7 @@ local function BuildSummaryButton()
             insets = { left = 5, right = 5, top = 5, bottom = 5 },
         })
     end
+    local edges
     if styled then
         pcall(b.SetBackdropColor, b, 1, 1, 1, 0.97)
         pcall(b.SetBackdropBorderColor, b, 1, 0.93, 0.8, 1)
@@ -81,25 +82,19 @@ local function BuildSummaryButton()
         local bg = b:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints()
         bg:SetColorTexture(0.06, 0.05, 0.04, 0.96)
-        AddEdges(b, "BORDER", GOLD_R, GOLD_G, GOLD_B, 0.85)
+        edges = AddEdges(b, "BORDER", GOLD_R, GOLD_G, GOLD_B, 0.85)
     end
     local inset = styled and 5 or 1
     local sheen = b:CreateTexture(nil, "BACKGROUND", nil, 2)
     sheen:SetPoint("TOPLEFT", inset, -inset)
     sheen:SetPoint("TOPRIGHT", -inset, -inset)
     sheen:SetHeight(SUMMARY_BTN_H / 2)
-    Gradient(sheen, "VERTICAL", ar, ag, ab, 0, ar, ag, ab, themed and 0.08 or 0.14)
 
     -- text only: no icon tile (it added nothing the two lines do not say)
     b.text = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
     b.text:SetPoint("TOPLEFT", b, "LEFT", TEXT_LEFT, 18)
     b.text:SetJustifyH("LEFT")
     b.text:SetText(ns.L("loot_summary"))
-    if themed then
-        b.text:SetTextColor(ar, ag, ab)
-    else
-        b.text:SetTextColor(1, 0.86, 0.4)
-    end
     b.hint = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     b.hint:SetPoint("TOPLEFT", b.text, "BOTTOMLEFT", 0, -3)
     b.hint:SetJustifyH("LEFT")
@@ -113,7 +108,27 @@ local function BuildSummaryButton()
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetPoint("TOPLEFT", inset, -inset)
     hl:SetPoint("BOTTOMRIGHT", -inset, inset)
-    hl:SetColorTexture(ar, ag, ab, 0.12)
+    local function Paint()
+        local r, g, bl = SummaryAccent()
+        Gradient(sheen, "VERTICAL", r, g, bl, 0, r, g, bl, themed and 0.08 or 0.14)
+        hl:SetColorTexture(r, g, bl, 0.12)
+        if themed then
+            b.text:SetTextColor(r, g, bl)
+        else
+            b.text:SetTextColor(1, 0.86, 0.4)
+        end
+        if edges then
+            for _, e in ipairs(edges) do
+                e:SetColorTexture(r, g, bl, 0.85)
+            end
+        end
+        MatchFont(b.text)
+        MatchFont(b.hint)
+    end
+    Paint()
+    if ns.Theme then
+        ns.Theme.OnRestyle(Paint)
+    end
     local holder = CreateFrame("Frame", nil, b)
     holder:SetPoint("TOPLEFT", inset, -inset)
     holder:SetPoint("BOTTOMRIGHT", -inset, inset)
@@ -338,6 +353,7 @@ local function ShowPlacementPreview()
     b.placing, b.run, b.leaders = true, nil, nil
     b.text:SetText(ns.L("loot_summary"))
     b.hint:SetText(ns.L("btn_placing_hint"))
+    FitButtonWidth(b)
     b:Show()
     b:Raise()
     b.shine:Play()
@@ -381,6 +397,8 @@ local function InLockdown()
     return (InCombatLockdown and InCombatLockdown()) or (IsEncounterInProgress and IsEncounterInProgress()) or false
 end
 
+local waitingRun, waitingAuto
+
 -- Opens the window now, or once combat / the encounter is over. auto = opened by the end of the dungeon
 -- (respects the option and needs at least one item); otherwise asked for with /wwt summary.
 local function ShowSummaryWhenSafe(run, auto)
@@ -391,19 +409,19 @@ local function ShowSummaryWhenSafe(run, auto)
         return
     end
     if InLockdown() then
-        local first = ns.summaryWaiting == nil
-        ns.summaryWaiting, ns.summaryWaitingAuto = run, auto
+        local first = waitingRun == nil
+        waitingRun, waitingAuto = run, auto
         if first and C_Timer and C_Timer.After then
             local function Retry()
-                if not ns.summaryWaiting then
+                if not waitingRun then
                     return
                 end
                 if InLockdown() then
                     C_Timer.After(2, Retry)
                     return
                 end
-                local r, a = ns.summaryWaiting, ns.summaryWaitingAuto
-                ns.summaryWaiting, ns.summaryWaitingAuto = nil, nil
+                local r, a = waitingRun, waitingAuto
+                waitingRun, waitingAuto = nil, nil
                 ShowSummaryWhenSafe(r, a)
             end
             C_Timer.After(2, Retry)

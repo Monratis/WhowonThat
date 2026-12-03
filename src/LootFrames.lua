@@ -1114,6 +1114,36 @@ local function RefreshEntry(e)
     end
 end
 
+local function RestyleRow(row)
+    Theme.SetFont(row.name, 15)
+    Theme.SetFont(row.value, 13, true)
+    Theme.SetFont(row.chosen, 14)
+    for _, b in ipairs(row.buttons) do
+        Theme.SetFont(b.count, 18, true)
+        Theme.SetFont(b.letter, 26, true)
+    end
+    row.bar.r = nil
+end
+
+local function Restyle()
+    for _, row in ipairs(rowPool) do
+        RestyleRow(row)
+    end
+    for _, e in ipairs(entries) do
+        if e.row then
+            RestyleRow(e.row)
+            RefreshEntry(e)
+        end
+    end
+    if toast then
+        Theme.SetFont(toast.title, 11)
+        Theme.SetFont(toast.name, 13)
+        Theme.SetFont(toast.sub, 11)
+    end
+end
+
+Theme.OnRestyle(Restyle)
+
 local events = CreateFrame and CreateFrame("Frame")
 if events then
     for _, ev in ipairs({ "PLAYER_LOGIN", "START_LOOT_ROLL", "CANCEL_LOOT_ROLL", "CANCEL_ALL_LOOT_ROLLS",

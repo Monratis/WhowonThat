@@ -302,8 +302,9 @@ end
 
 -- The game's red panel button with the dialog look; otherwise a dark button with an accent edge, skinned by
 -- ElvUI / TukUI when they offer it. b.minWidth is the width a later SetText may grow from.
-local function MakeButton(parent, text, width)
-    if ns.summaryStyled then
+local function MakeButton(parent, text, width, styled)
+    local dialog = styled ~= nil and styled or (parent and parent.styled == true)
+    if dialog then
         local ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelButtonTemplate")
         if ok and b then
             b:SetSize(width, 22)
@@ -401,7 +402,17 @@ local function DecorateFlat(fr, themed)
         local bg = fr:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints()
         bg:SetColorTexture(0.06, 0.07, 0.09, 0.95)
-        AddEdges(fr, "BORDER", GOLD_R, GOLD_G, GOLD_B, 0.8)
+        local edges = AddEdges(fr, "BORDER", GOLD_R, GOLD_G, GOLD_B, 0.8)
+        local function Paint()
+            local r, g, b = Accent()
+            for _, e in ipairs(edges) do
+                e:SetColorTexture(r, g, b, 0.8)
+            end
+        end
+        Paint()
+        if ns.Theme then
+            ns.Theme.OnRestyle(Paint)
+        end
     end
 end
 
@@ -413,7 +424,7 @@ local function MakeListPanel(fr)
     panel:SetPoint("BOTTOMRIGHT", -SUMMARY_PAD, SUMMARY_FOOT)
     local fill = panel:CreateTexture(nil, "BACKGROUND")
     fill:SetAllPoints()
-    fill:SetColorTexture(0, 0, 0, ns.summaryStyled and 0.42 or 0.22)
+    fill:SetColorTexture(0, 0, 0, fr.styled and 0.42 or 0.22)
     local shadow = panel:CreateTexture(nil, "BACKGROUND", nil, 1)
     shadow:SetPoint("TOPLEFT")
     shadow:SetPoint("TOPRIGHT")
@@ -518,8 +529,8 @@ local function CreateSummaryFrame()
 
     -- the Blizzard dialog look only under Blizzard's own UI: a flat UI gets its own panel, font and accent
     local themed = ns.Theme ~= nil and ns.Theme.IsFlat()
-    ns.summaryStyled = not themed and fr.SetBackdrop ~= nil and DecorateDialog(fr) ~= nil
-    if not ns.summaryStyled then
+    fr.styled = not themed and fr.SetBackdrop ~= nil and DecorateDialog(fr) ~= nil
+    if not fr.styled then
         DecorateFlat(fr, themed)
     end
     ns.BookHeader(fr, ns.L("loot_summary")) -- the loot book's header: emblem, title, the addon's name, a rule
@@ -573,7 +584,7 @@ local function CreateSummaryFrame()
         ns.RenderSummary()
     end)
     local x
-    if ns.summaryStyled then
+    if fr.styled then
         local ok, b = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
         x = ok and b or nil
     else
@@ -665,8 +676,11 @@ local function OpenSummary(run, origin)
     end
     local fr = ns.summaryFrame
     ns.summaryShowing = run
-    if run.id ~= "sample" and not run.archived then
-        ns.summaryLast = run -- neither the /wwt test sample nor an old run from the loot book replaces the last dungeon
+    if run.id ~= "sample" then
+        fr.setupSample = nil
+        if not run.archived then
+            ns.summaryLast = run -- neither the /wwt test sample nor an old run from the loot book replaces the last dungeon
+        end
     end
     StopSlide(fr)
     fr.drawnRun = nil -- opened (again): from the top

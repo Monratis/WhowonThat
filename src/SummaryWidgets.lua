@@ -33,7 +33,6 @@ local ART = {
     starAtlas = "auctionhouse-icon-favorite",
     star = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1",
 }
-ns.summaryStyled = false -- the frame got the dialog look (backdrop API available)
 
 -- The UI's highlight color (EllesmereUI's accent, ElvUI's value color) or the addon's gold. src/Theme.lua loads
 -- later; these only run once the summary is drawn.
@@ -251,13 +250,14 @@ end
 
 -- Icon slot on a widget: dark rim (depth), icon, quality frame. Returns true with the game's icon frame art,
 -- false for the flat look (a colored square behind a slightly smaller icon). size = edge length of the slot.
-local function MakeSlot(w, anchor, size)
+local function MakeSlot(w, anchor, size, styled)
     w.icon = w:CreateTexture(nil, "ARTWORK")
     w.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     w.border = w:CreateTexture(nil, "OVERLAY")
     w.border:SetSize(size, size)
     anchor(w.border)
-    w.styled = ns.summaryStyled and TrySetFile(w.border, ART.iconFrame)
+    local dialog = styled ~= nil and styled or (ns.summaryFrame and ns.summaryFrame.styled == true)
+    w.styled = dialog and TrySetFile(w.border, ART.iconFrame)
     if w.styled then
         w.icon:SetAllPoints(w.border)
         local rim = w:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -438,11 +438,11 @@ local function PlaceBand(y, h, kind)
 end
 
 -- an item tile (icon in a quality frame, tooltip, shift-click); by default for the summary window's board
-local function MakeTile(parent, size)
+local function MakeTile(parent, size, styled)
     size = size or SUMMARY_TILE
     local b = CreateFrame("Button", nil, parent or ns.summaryContent)
     b:SetSize(size, size)
-    if MakeSlot(b, function(t) t:SetPoint("CENTER") end, size) then
+    if MakeSlot(b, function(t) t:SetPoint("CENTER") end, size, styled) then
         b.glow = b:CreateTexture(nil, "OVERLAY", nil, 1)
         b.glow:SetSize(size * 1.8, size * 1.8)
         b.glow:SetPoint("CENTER")
@@ -497,7 +497,7 @@ local function MakeStar()
 end
 
 -- parent: the summary window's list unless given (the loot book has its own)
-local function MakeDetailRow(parent)
+local function MakeDetailRow(parent, styled)
     local b = CreateFrame("Button", nil, parent or ns.summaryContent)
     b:SetHeight(DETAIL_ROW)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
@@ -510,7 +510,7 @@ local function MakeDetailRow(parent)
     if ns.Theme then
         ns.Theme.OnRestyle(PaintHL)
     end
-    MakeSlot(b, function(t) t:SetPoint("LEFT", 4, 0) end, 20)
+    MakeSlot(b, function(t) t:SetPoint("LEFT", 4, 0) end, 20, styled)
     b.item = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     b.item:SetPoint("LEFT", 32, 0)
     b.item:SetWidth(204)

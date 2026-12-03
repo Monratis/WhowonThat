@@ -21,3 +21,5 @@ ignore:
   - "profil_questbang.txt"
   - "check.ps1"
   - "tools"
+  - "*.gif"
+  - "*.zip"

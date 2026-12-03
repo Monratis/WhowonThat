@@ -104,7 +104,8 @@ local function RunTest()
                     .. " | text: " .. fmt:gsub("|", "||"))
             else
                 local parsed = Parse(msg)
-                if parsed then
+                local rollOK = type(args[1]) ~= "number" or (parsed and parsed.roll == args[1])
+                if parsed and parsed.item and rollOK then
                     Print(string.format(ns.CODES.good .. "OK|r %s -> %s", name, parsed.kind))
                 else
                     problems = problems + 1
@@ -187,5 +188,5 @@ local function HandleSlash(input)
 end
 
 -- ===== shared with the other files =====
-ns.HandleSlash, ns.RunTest = HandleSlash, RunTest
+ns.HandleSlash = HandleSlash
 ns.WindowIntro, ns.OpenPanel = WindowIntro, OpenPanel
