@@ -142,6 +142,7 @@ ns.locales.esES = {
     window_opt_tip = "Una pequeña ventana que muestra cada tirada de botín en directo: quién eligió Necesidad, Codicia o Pasar, los números girando uno tras otro (el mejor al final) y el ganador. Entre tiradas muestra lo que ha ganado cada miembro del grupo. Se abre en mazmorras y bandas y cada vez que empieza una tirada. Arrástrala para moverla, tira de la esquina para ensancharla, Ctrl + rueda del ratón para escalarla.",
     rw_no_loot = "Aún no hay botín: las tiradas aparecerán aquí.",
     rw_choosing = "Eligiendo... %d de %d",
+    rw_away = "Ausente",
     rw_rolling = "Tirando...",
     rw_wins = "¡%s gana!",
     rw_you_won = "¡Lo has ganado!",

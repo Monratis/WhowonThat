@@ -142,6 +142,7 @@ ns.locales.itIT = {
     window_opt_tip = "Una piccola finestra che mostra ogni tiro sul bottino in diretta: chi ha scelto Necessità, Avidità o Passa, i numeri che girano uno dopo l'altro (il migliore per ultimo) e il vincitore. Tra un tiro e l'altro mostra cosa ha vinto ognuno nel gruppo. Si apre nelle spedizioni e nelle incursioni e a ogni tiro. Trascinala per spostarla, tira l'angolo per allargarla, Ctrl + rotellina per ridimensionarla.",
     rw_no_loot = "Ancora nessun bottino: i tiri appariranno qui.",
     rw_choosing = "Scelta... %d di %d",
+    rw_away = "Assente",
     rw_rolling = "Si tira...",
     rw_wins = "%s vince!",
     rw_you_won = "L'hai vinto tu!",

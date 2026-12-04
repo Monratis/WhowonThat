@@ -142,6 +142,7 @@ ns.locales.frFR = {
     window_opt_tip = "Une petite fenêtre qui montre chaque jet de butin en direct : qui a choisi Besoin, Cupidité ou Passer, les nombres qui défilent l'un après l'autre (le meilleur en dernier) et le gagnant. Entre les jets, elle montre ce que chacun de votre groupe a gagné. Elle s'ouvre en donjon et en raid et à chaque jet. Faites-la glisser pour la déplacer, tirez son coin pour l'élargir, Ctrl + molette pour la mettre à l'échelle.",
     rw_no_loot = "Pas encore de butin - les jets apparaîtront ici.",
     rw_choosing = "Choix... %d sur %d",
+    rw_away = "Absent",
     rw_rolling = "Jet en cours...",
     rw_wins = "%s gagne !",
     rw_you_won = "Vous l'avez gagné !",

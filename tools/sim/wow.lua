@@ -342,7 +342,9 @@ function Wow.new(opts)
     env.UnitName = function(unit)
         local m = client.unitMember(unit)
         if not m then return nil end
-        return m.name, m.realm ~= client.realm and m.realm or nil
+        -- WoW Forever: the second return is the character's surname (Forever realms have no names)
+        if m == client.me then return m.name, client.surname end
+        return m.name, m.surname
     end
     env.UnitClass = function(unit)
         local m = client.unitMember(unit)
@@ -416,7 +418,20 @@ function Wow.new(opts)
         if not i then return "Azeroth", "none", 0, "", 0, 0, false, 1, 0 end
         return i.name, i.type or "party", i.difficulty or 1, "", 5, 0, false, i.id, 5
     end
-    env.C_Map = { GetBestMapForUnit = function() return client.instance and client.instance.mapID or 1 end }
+    -- a group member may stand on another map (m.mapID, e.g. outside the dungeon) or be offline (m.offline)
+    env.IsInInstance = function() return client.instance ~= nil, client.instance and (client.instance.type or "party") or "none" end
+    env.UnitIsConnected = function(unit)
+        local m = client.unitMember(unit)
+        return m ~= nil and not m.offline
+    end
+    env.C_Map = {
+        GetBestMapForUnit = function(unit)
+            local m = client.unitMember(unit)
+            if m and m.mapID then return m.mapID end
+            return client.instance and client.instance.mapID or 1
+        end,
+        GetMapGroupID = function() return nil end,
+    }
     env.EJ_GetInstanceForMap = function() return client.instance and client.instance.journalID or 0 end
     env.EJ_GetEncounterInfoByIndex = function(i, journalID)
         local inst = client.instance

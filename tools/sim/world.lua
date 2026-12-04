@@ -70,7 +70,7 @@ function World:formGroup(list, kind)
     for _, c in ipairs(list) do
         local members = {}
         for _, o in ipairs(list) do
-            if o ~= c then members[#members + 1] = { name = o.name, realm = o.realm, class = o.class } end
+            if o ~= c then members[#members + 1] = { name = o.name, realm = o.realm, class = o.class, surname = o.surname } end
         end
         c.group = { members = members, raid = kind == "raid", instance = kind == "instance", list = list }
     end
@@ -192,7 +192,7 @@ function World:syncDrop(d, what, who, kind, value)
         for _, name in ipairs(d.order) do
             local r = d.rolls[name]
             local other = self.byName[name]
-            -- WoW Forever's loot history adds the character's surname (spec.surname) that UnitName leaves out
+            -- WoW Forever's loot history names the character with the surname (spec.surname)
             local surname = other and other.surname and (" " .. other.surname) or ""
             local info = { playerName = name .. surname .. "-" .. (other and other.realm or "Testrealm"):gsub("%s", ""),
                 playerGUID = name, playerClass = other and other.class or "WARRIOR", isSelf = (name == c.name),

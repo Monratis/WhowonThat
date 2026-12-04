@@ -31,6 +31,35 @@ local function UsableName(v)
     return type(v) == "string" and v ~= "" and not (issecretvalue and issecretvalue(v))
 end
 
+-- The name shown for a player: WoW Forever's whole "First Surname", without the "-Realm".
+local function DisplayName(full)
+    return UsableName(full) and ShortName(full) or ""
+end
+
+-- A group member's whole name: on WoW Forever UnitName's second return is the character's surname (Forever realms
+-- have no names). Returns the full name and the first name, or nil.
+local function UnitFullName(unit)
+    local ok, name, surname = pcall(UnitName, unit)
+    if not (ok and UsableName(name)) then
+        return nil
+    end
+    if UsableName(surname) then
+        return name .. " " .. surname, name
+    end
+    return name, name
+end
+
+-- Of two names of one player, the one that says more: a surname first, then a realm.
+local function FullerName(old, new)
+    local function Score(n)
+        if not UsableName(n) then
+            return -1
+        end
+        return (ShortName(n):find(" ", 1, true) and 2 or 0) + (n:find("-", 1, true) and 1 or 0)
+    end
+    return Score(new) > Score(old) and new or old
+end
+
 -- Client icons
 local KIND_ICON = {
     need = "|TInterface\\Buttons\\UI-GroupLoot-Dice-Up:14:14:0:0|t",
@@ -325,3 +354,4 @@ ns.CanClassUse, ns.FitsSpec, ns.EncounterName, ns.LABEL_COLOR = CanClassUse, Fit
 ns.KindIcon, ns.KindLetter = KindIcon, KindLetter
 ns.ICON_NINJA, ns.ICON_OFFSPEC, ns.NINJA_ICON_PATH, ns.ROLL_STATE, ns.RollOrder = ICON_NINJA, ICON_OFFSPEC, NINJA_ICON_PATH, ROLL_STATE, RollOrder
 ns.STATE_INFO, ns.ShortName, ns.UsableName, ns.printedDrops = STATE_INFO, ShortName, UsableName, printedDrops
+ns.DisplayName, ns.FullerName, ns.UnitFullName = DisplayName, FullerName, UnitFullName

@@ -147,6 +147,7 @@ ns.locales.enUS = {
     window_opt_tip = "A small window that plays every loot roll live: who chose Need, Greed or Pass, the numbers spinning in one after another (the best one lands last) and the winner. Between rolls it shows what everyone in your group has won. It opens in dungeons and raids and whenever a roll starts. Drag it to move it, drag its corner to make it wider, Ctrl + mouse wheel to scale it.",
     rw_no_loot = "No loot yet - rolls will show up here.",
     rw_choosing = "Choosing... %d of %d",
+    rw_away = "Not here",
     rw_rolling = "Rolling...",
     rw_wins = "%s wins!",
     rw_you_won = "You won it!",
