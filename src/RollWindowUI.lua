@@ -17,7 +17,7 @@ local ROLL_HEAD = 70        -- item icon, item name, item details, status line a
 local ICON = 40
 local BOARD_HEAD = 30
 local ROW_H = 22
-local BOARD_ROW_H = 34       -- name over the luck line, item icons beside them
+local BOARD_ROW_H = 34       -- name over the surname, item icons beside them
 local TILE, TILE_GAP = 20, 4
 local NAME_COL_MIN, NAME_COL_MAX = 104, 160 -- class icon + name column of the board (grows with the width)
 local MAX_BOARD_ROWS = 12
@@ -36,8 +36,6 @@ local TIMER_SPARK = "Interface\\CastingBar\\UI-CastingBar-Spark"
 local SPARK = "Interface\\Cooldown\\star4"
 local DOTS = { ".", "..", "..." }
 local MUTED = ns.CODES.muted
-local LUCKY_ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"   -- star
-local UNLUCKY_ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" -- skull
 
 local W = DEFAULT_W
 local INNER = W - 2 * PAD
@@ -56,7 +54,6 @@ local Rarity = {} -- rarity effects of the drop on screen (src/RollFX.lua decide
 local RW = {
     queue = {},
     results = {},
-    luck = {},
     rollTimers = {},
     TieArrow = " \194\187",
 }
@@ -299,17 +296,6 @@ local function MakeRollRow()
     return row
 end
 
--- lucky / unlucky badge: what it means, with the average that earned it
-local function BadgeEnter(self)
-    if GameTooltip then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(L(self.lucky and "rw_lucky" or "rw_unlucky"),
-            self.lucky and 0.4 or 1, self.lucky and 1 or 0.35, self.lucky and 0.55 or 0.3)
-        GameTooltip:AddLine(L(self.lucky and "rw_lucky_tip" or "rw_unlucky_tip", self.avg), 1, 1, 1, true)
-        GameTooltip:Show()
-    end
-end
-
 local function MakeBoardRow()
     local row = CreateFrame("Frame", nil, win.boardPane)
     row:SetSize(INNER, BOARD_ROW_H - 2)
@@ -323,12 +309,6 @@ local function MakeBoardRow()
     row.cls:SetSize(14, 14)
     row.cls:SetPoint("LEFT", 6, 0)
     MakeName(row, 26, 5)
-    row.badge = CreateFrame("Button", nil, row)
-    row.badge:SetSize(12, 12)
-    row.badge.tex = row.badge:CreateTexture(nil, "ARTWORK")
-    row.badge.tex:SetAllPoints()
-    row.badge:SetScript("OnEnter", BadgeEnter)
-    row.badge:SetScript("OnLeave", ns.ItemButtonLeave)
     row.none = Text(row, 12)
     row.none:SetText(MUTED .. "-|r")
     row.more = Text(row, 11)
@@ -1454,7 +1434,6 @@ function RenderBoard()
     bp.sub:SetText(MUTED .. sub .. "|r")
     local players, hidden = BoardPlayers()
     local nameCol = math.max(NAME_COL_MIN, math.min(NAME_COL_MAX, math.floor(INNER * 0.38)))
-    local lucky, unlucky = RW.LuckBadges()
     local y = BOARD_HEAD
     for i, e in ipairs(players) do
         local row = Take(boardRows)
@@ -1472,15 +1451,6 @@ function RenderBoard()
         row.none:ClearAllPoints()
         row.none:SetPoint("LEFT", nameCol + 2, 0)
         SetName(row, e.full, e.class, nameCol - 30)
-        local badge = (lucky and lucky.short == e.short and lucky) or (unlucky and unlucky.short == e.short and unlucky)
-        row.badge:SetShown(badge ~= nil and badge ~= false)
-        if badge then
-            row.badge.lucky = badge == lucky
-            row.badge.avg = math.floor(badge.avg + 0.5)
-            TrySetFile(row.badge.tex, row.badge.lucky and LUCKY_ICON or UNLUCKY_ICON)
-            row.badge:ClearAllPoints()
-            row.badge:SetPoint("LEFT", row.name, "LEFT", math.min(row.name:GetStringWidth() or 0, nameCol - 44) + 4, 0)
-        end
         local value = PlayerValue(e)
         if value then
             ns.FitMoney(row.value, value, math.floor((INNER - nameCol) * 0.25))
