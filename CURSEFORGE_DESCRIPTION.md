@@ -4,6 +4,18 @@
 
 Made for WoW Forever.
 
+## Screenshots
+
+![Who Won That](https://raw.githubusercontent.com/Monratis/WhowonThat/main/images/01-hero.png)
+
+![Live rolls](https://raw.githubusercontent.com/Monratis/WhowonThat/main/images/02-live.png)
+
+![After the run](https://raw.githubusercontent.com/Monratis/WhowonThat/main/images/03-summary.png)
+
+![Loot Book](https://raw.githubusercontent.com/Monratis/WhowonThat/main/images/04-book.png)
+
+![Smart rolls](https://raw.githubusercontent.com/Monratis/WhowonThat/main/images/05-smart.png)
+
 ## What it does
 
 When something drops, the window pops up above your chat. You see the item, who picks Need, Greed or Pass as they pick it, and then the numbers come in one by one, lowest first, so the winner is always the last to land. The bars are in class colors and every class has its own little animation when its number comes in.
