@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.24.3
+
+- "Auto Greed on items worth less than" now limits every auto Greed rule: an item worth that much or more never gets an auto Greed, not even a material, a gem, much lower gear or gear your class cannot use. Items with no known value are not affected.
+
 ## 4.24.2
 
 - New option "Auto roll delay" (Roll buttons settings and the setup guide): how long the countdown on a button runs before an auto roll is made. The default is now 20 seconds instead of 10.
