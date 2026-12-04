@@ -237,12 +237,13 @@ local function SummaryLeaders(run, mineOnly)
             local e = byPlayer[p]
             if not e then
                 local c = p.class and ClassColor(p.class)
-                local colored = p.short
+                local shown = ns.DisplayName(p.full)
+                local colored = shown
                 if c then
                     colored = string.format("|cff%02x%02x%02x%s|r", math.floor(c.r * 255 + 0.5),
-                        math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5), p.short)
+                        math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5), shown)
                 end
-                e = { name = p.short, colored = colored, count = 0, order = p.order or 0 }
+                e = { name = shown, colored = colored, count = 0, order = p.order or 0 }
                 byPlayer[p] = e
                 list[#list + 1] = e
             end

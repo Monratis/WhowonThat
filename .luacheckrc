@@ -104,6 +104,8 @@ globals = {
     "UnitIsUnit",
     "UnitLevel",
     "UnitName",
+    "IsInInstance",
+    "UnitIsConnected",
     "date",
     "geterrorhandler",
     "hooksecurefunc",

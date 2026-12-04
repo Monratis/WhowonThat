@@ -191,9 +191,7 @@ return {
         w:drop(100, item(25, "Worn Shortsword")):roll("Anton", "need", 77):roll("Monra", "need", 20):finish("Anton")
         w:advance(30)
         local screen = World.screen(me)
-        t.has(screen, "Anton")
-        t.lacks(screen, "Paladin", "the surname is left out")
-        t.lacks(screen, "Greytusk")
+        t.has(screen, "Anton | Paladin", "the surname under the first name")
         t.eq(select(2, screen:gsub("Anton", "")), 1, "one row for Anton")
         t.eq(select(2, screen:gsub("Monra", "")), 1, "one row for Monra")
     end },

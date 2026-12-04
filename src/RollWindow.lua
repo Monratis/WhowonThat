@@ -91,9 +91,9 @@ local function CheckRun()
     end
 end
 
--- One player, one name: WoW Forever characters carry a surname that the loot history adds ("Monra Greytusk") but
--- UnitName leaves out ("Monra"), and other realms add "-Realm". The first word is the name shown and the key that
--- joins the group, the rolls, the wins and the luck of one player.
+-- One player, one key: WoW Forever characters carry a surname ("Monra Greytusk"), and names may carry "-Realm".
+-- The first word is the key that joins the group, the rolls, the wins and the luck of one player; the whole name
+-- (p.full) is what is shown.
 local function ShortName(full)
     local name = ns.ShortName(full)
     return name:match("^(%S+)") or name
@@ -190,7 +190,7 @@ end
 local function Group(p)
     if p.shown and Rolls(p) then
         return 1
-    elseif p.st and (p.st.kind == "pass" or p.out) then
+    elseif p.away or (p.st and (p.st.kind == "pass" or p.out)) then
         return 4
     elseif p.st then
         return 2
@@ -280,7 +280,7 @@ local function ChatLine(d)
     if d.allPassed or not w then
         text = L("chat_passed", d.item)
     else
-        text = w.isSelf and L("chat_you_won", d.item) or L("chat_won", d.item, ClassText(w.short, w.class))
+        text = w.isSelf and L("chat_you_won", d.item) or L("chat_won", d.item, ClassText(ns.DisplayName(w.full), w.class))
         if w.st and w.roll then
             local kind = w.st.kind == "greed" and L("chat_greed") or (w.st.tag and L("chat_need_os") or L("chat_need"))
             local roll = w.tieRoll and (w.roll .. Tie.ARROW .. " " .. w.tieRoll) or w.roll
@@ -375,7 +375,7 @@ function Follow.AllIn(d)
         return true
     end
     for _, p in ipairs(d.list) do
-        if not p.st or (p.st.kind ~= "pass" and not p.out and not p.roll) then
+        if (not p.st and not p.away) or (p.st and p.st.kind ~= "pass" and not p.out and not p.roll) then
             return false
         end
     end
@@ -685,6 +685,57 @@ local function NewDrop(key, item, demo)
     return d
 end
 
+-- A group member who cannot roll on this drop: offline, or outside the instance we are in (the game gives such a
+-- player no roll). Unknown positions count as here, so nobody is greyed out on a guess.
+local function UnitAway(unit)
+    local okc, online = pcall(UnitIsConnected, unit)
+    if okc and online == false then
+        return true
+    end
+    local oki, inside = pcall(IsInInstance)
+    if not (oki and inside == true and C_Map and C_Map.GetBestMapForUnit) then
+        return false
+    end
+    local okm, mine = pcall(C_Map.GetBestMapForUnit, "player")
+    local oko, theirs = pcall(C_Map.GetBestMapForUnit, unit)
+    if not (okm and oko and PlainNumber(mine) and PlainNumber(theirs)) or mine == theirs then
+        return false
+    end
+    -- another floor of the same dungeon is a different map of the same map group
+    if C_Map.GetMapGroupID then
+        local okg, g1 = pcall(C_Map.GetMapGroupID, mine)
+        local okh, g2 = pcall(C_Map.GetMapGroupID, theirs)
+        if okg and okh and PlainNumber(g1) and g1 == g2 then
+            return false
+        end
+    end
+    return true
+end
+
+local function AwayNames()
+    local away = {}
+    for _, unit in ipairs(RW.GroupUnits()) do
+        if unit ~= "player" and (not UnitExists or UnitExists(unit)) then
+            local ok, name = pcall(UnitName, unit)
+            if ok and UsableName(name) and UnitAway(unit) then
+                away[name] = true
+            end
+        end
+    end
+    return away
+end
+
+-- A player who has not chosen and is not here is greyed out and does not hold the roll up; a pick clears it.
+local function MarkAway(d)
+    if d.demo or d.replay then
+        return
+    end
+    local away = AwayNames()
+    for _, p in ipairs(d.list) do
+        p.away = not p.st and away[p.short] == true or nil
+    end
+end
+
 local function Merge(d, info, finished)
     for _, r in ipairs(type(info.rollInfos) == "table" and info.rollInfos or {}) do
         if type(r) == "table" and UsableName(r.playerName) and #r.playerName <= 64 then
@@ -697,6 +748,7 @@ local function Merge(d, info, finished)
             end
             if p then
                 p.guess = nil
+                p.full = ns.FullerName(p.full, r.playerName)
                 if not p.class and UsableName(r.playerClass) then
                     p.class = r.playerClass
                 end
@@ -740,6 +792,7 @@ local function Merge(d, info, finished)
     for _, p in ipairs(d.list) do
         p.out = anyNeed and p.st ~= nil and p.st.kind == "greed" and p ~= d.winner
     end
+    MarkAway(d)
     Tie.Join(d)
 end
 
@@ -1033,15 +1086,16 @@ function Early.OpenFromRoll(rollID, link)
     local d = NewDrop(key, link)
     d.provisional = true
     for _, unit in ipairs(RW.GroupUnits()) do
-        local okn, name = pcall(UnitName, unit)
+        local full, name = ns.UnitFullName(unit)
         local okc, _, class = pcall(UnitClass, unit)
-        if okn and UsableName(name) and not d.players[name] and #d.list < MAX_ROLLERS then
-            local p = { full = name, short = name, order = #d.list + 1, guess = true,
+        if full and not d.players[name] and #d.list < MAX_ROLLERS then
+            local p = { full = full, short = name, order = #d.list + 1, guess = true,
                 class = okc and UsableName(class) and class or nil, isSelf = unit == "player" }
             d.players[name] = p
             d.list[#d.list + 1] = p
         end
     end
+    MarkAway(d)
     if current then
         RenderRoll() -- the "+N" counter
     else

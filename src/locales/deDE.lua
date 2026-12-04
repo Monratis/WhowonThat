@@ -142,6 +142,7 @@ ns.locales.deDE = {
     window_opt_tip = "Ein kleines Fenster, das jeden Beutewurf live zeigt: wer Bedarf, Gier oder Passen gewählt hat, die Zahlen, die nacheinander einrollen (die beste zuletzt), und den Gewinner. Zwischen den Würfen zeigt es, was jeder in deiner Gruppe gewonnen hat. Es öffnet sich in Dungeons und Schlachtzügen und bei jedem Wurf. Ziehen zum Verschieben, an der Ecke ziehen für mehr Breite, Strg + Mausrad zum Skalieren.",
     rw_no_loot = "Noch keine Beute - Würfe erscheinen hier.",
     rw_choosing = "Wählen... %d von %d",
+    rw_away = "Nicht da",
     rw_rolling = "Würfeln...",
     rw_wins = "%s gewinnt!",
     rw_you_won = "Du hast es gewonnen!",

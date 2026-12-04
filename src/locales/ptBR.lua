@@ -142,6 +142,7 @@ ns.locales.ptBR = {
     window_opt_tip = "Uma pequena janela que mostra cada rolagem de saque ao vivo: quem escolheu Necessidade, Ganância ou Passar, os números girando um após o outro (o melhor por último) e o vencedor. Entre as rolagens mostra o que cada um do grupo ganhou. Abre em masmorras e raides e sempre que uma rolagem começa. Arraste para mover, puxe o canto para alargar, Ctrl + roda do mouse para mudar a escala.",
     rw_no_loot = "Nenhum saque ainda - as rolagens aparecerão aqui.",
     rw_choosing = "Escolhendo... %d de %d",
+    rw_away = "Ausente",
     rw_rolling = "Rolando...",
     rw_wins = "%s venceu!",
     rw_you_won = "Você ganhou!",

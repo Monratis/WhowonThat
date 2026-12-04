@@ -58,8 +58,8 @@ local function AddRosterName(run, full, class)
         run.rosterCount = run.rosterCount + 1
         p = { full = full, short = key, order = run.rosterCount }
         run.roster[key] = p
-    elseif full:find("-", 1, true) and not p.full:find("-", 1, true) then
-        p.full = full
+    else
+        p.full = ns.FullerName(p.full, full)
     end
     if not p.class and UsableName(class) then
         p.class = class
@@ -85,9 +85,8 @@ local function SnapshotRoster(run)
     end
     for _, unit in ipairs(units) do
         if not UnitExists or UnitExists(unit) then
-            local ok, name, realm = pcall(UnitName, unit)
-            if ok and UsableName(name) then
-                local full = UsableName(realm) and (name .. "-" .. realm) or name
+            local full = ns.UnitFullName(unit)
+            if full then
                 local okc, _, class = pcall(UnitClass, unit)
                 local p = AddRosterName(run, full, okc and class or nil)
                 if p and (unit == "player" or (UnitIsUnit and UnitIsUnit(unit, "player"))) then

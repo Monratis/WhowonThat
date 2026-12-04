@@ -139,6 +139,36 @@ local function Text(parent, size, outline)
     return fs
 end
 
+-- A player's name on a row: the first name on top and, when the game gave one, the surname under it a little
+-- fainter. `x` is the name's left edge, `dy` how far apart the two lines sit from the row's middle.
+local SURNAME_ALPHA = 0.6
+local function MakeName(row, x, dy)
+    row.name = Text(row, 12)
+    row.name:SetJustifyH("LEFT")
+    row.surname = Text(row, 9)
+    row.surname:SetJustifyH("LEFT")
+    row.surname:SetAlpha(SURNAME_ALPHA)
+    row.nameX, row.nameDy = x, dy
+end
+
+local function SetName(row, full, class, width)
+    local shown = ns.DisplayName(full)
+    local first, rest = shown:match("^(%S+)%s+(.+)$")
+    row.name:SetWidth(width)
+    row.surname:SetWidth(width)
+    row.name:SetText(first or shown)
+    SetClassColor(row.name, class)
+    row.name:ClearAllPoints()
+    row.name:SetPoint("LEFT", row.nameX, rest and row.nameDy or 0)
+    row.surname:SetShown(rest ~= nil)
+    if rest then
+        row.surname:SetText(rest)
+        SetClassColor(row.surname, class)
+        row.surname:ClearAllPoints()
+        row.surname:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, 0)
+    end
+end
+
 -- item icon with a quality frame: the game's icon frame on the Blizzard look, a 1 pixel edge on flat UIs
 local function MakeSlot(w, size)
     w.icon = w:CreateTexture(nil, "ARTWORK")
@@ -233,10 +263,7 @@ local function MakeRollRow()
         row.crown:SetColorTexture(1, 0.82, 0, 1)
     end
     row.crownPop = MakePop(row.crown, 2.6, 0.45)
-    row.name = Text(row, 12)
-    row.name:SetPoint("LEFT", 26, 0)
-    row.name:SetWidth(132)
-    row.name:SetJustifyH("LEFT")
+    MakeName(row, 26, 4)
     row.ninja = row:CreateTexture(nil, "OVERLAY")
     row.ninja:SetSize(12, 12)
     row.ninja:SetPoint("LEFT", 162, 0)
@@ -295,8 +322,7 @@ local function MakeBoardRow()
     row.cls = row:CreateTexture(nil, "ARTWORK")
     row.cls:SetSize(14, 14)
     row.cls:SetPoint("LEFT", 6, 0)
-    row.name = Text(row, 12)
-    row.name:SetJustifyH("LEFT")
+    MakeName(row, 26, 5)
     row.badge = CreateFrame("Button", nil, row)
     row.badge:SetSize(12, 12)
     row.badge.tex = row.badge:CreateTexture(nil, "ARTWORK")
@@ -317,7 +343,7 @@ local function TileEnter(self)
     local res = self.res
     if res and GameTooltip then
         local st = res.kind and KIND_RGB[res.kind]
-        GameTooltip:AddLine(ClassText(res.short, res.class) .. (res.roll and ("  " .. res.roll) or ""),
+        GameTooltip:AddLine(ClassText(ns.DisplayName(res.full), res.class) .. (res.roll and ("  " .. res.roll) or ""),
             st and st[1] or 1, st and st[2] or 1, st and st[3] or 1)
         GameTooltip:Show()
     end
@@ -1039,7 +1065,7 @@ local function StatusText(d)
         if d.allPassed or not d.winner then
             return MUTED .. L("rw_all_passed") .. "|r"
         end
-        local text = L("rw_wins", ClassText(d.winner.short, d.winner.class))
+        local text = L("rw_wins", ClassText(ns.DisplayName(d.winner.full), d.winner.class))
         if d.winner.isSelf then
             local r, g, b = Theme.Accent()
             text = Hex(r, g, b) .. L("rw_you_won") .. "|r"
@@ -1053,14 +1079,17 @@ local function StatusText(d)
         end
         return text
     end
-    local chosen = 0
+    local chosen, here = 0, 0
     for _, p in ipairs(d.list) do
         if p.st then
             chosen = chosen + 1
         end
+        if not p.away then
+            here = here + 1
+        end
     end
-    if not d.done and chosen < #d.list then
-        return MUTED .. L("rw_choosing", chosen, #d.list) .. "|r"
+    if not d.done and chosen < here then
+        return MUTED .. L("rw_choosing", chosen, here) .. "|r"
     end
     if RW.TiePending(d) then
         return ns.CODES.near .. L("rw_tie_roll") .. "|r"
@@ -1084,7 +1113,8 @@ end
 
 local function PaintRollRow(row, p, d, leader, index)
     local st = p.st
-    local passed = st and (st.kind == "pass" or p.out) -- a pass, or a Greed that cannot win against a Need
+    -- a pass, a Greed that cannot win against a Need, or a player who is not here to roll
+    local passed = p.away or (st and (st.kind == "pass" or p.out))
     local isWinner = d.celebrated and d.winner == p and not d.allPassed
     local ar, ag, ab = Theme.Accent()
     local dimmed = d.suspenseOn and d.look and d.look.tier.dim and not (p.suspense and not p.shown)
@@ -1096,9 +1126,7 @@ local function PaintRollRow(row, p, d, leader, index)
     end
     row:SetWidth(INNER)
     local nameW = INNER - 132
-    row.name:SetWidth(nameW)
-    row.name:SetText(p.short)
-    SetClassColor(row.name, p.class)
+    SetName(row, p.full, p.class, nameW)
     if isWinner then
         row.cls:Hide()
         row.crown:Show()
@@ -1152,9 +1180,11 @@ local function PaintRollRow(row, p, d, leader, index)
         row.shownSt = nil
     end
     local tagColor = st and KIND_RGB[st.kind]
-    row.tag:SetText(st and st.tag or "")
+    row.tag:SetText(st and st.tag or (p.away and L("rw_away")) or "")
     if tagColor then
         row.tag:SetTextColor(tagColor[1], tagColor[2], tagColor[3])
+    elseif p.away then
+        row.tag:SetTextColor(ns.RGB("dim"))
     end
     HideFill(row)
     row.numBg:SetShown(not passed and (p.shown and RW.Rolls(p) or p.revealAt ~= nil or RW.IdleSpin(p, d)))
@@ -1345,6 +1375,7 @@ local function BoardPlayers()
             by[short] = e
             list[#list + 1] = e
         end
+        e.full = ns.FullerName(e.full, full)
         if not e.class and UsableName(class) then
             e.class = class
         end
@@ -1355,10 +1386,9 @@ local function BoardPlayers()
     end
     for _, unit in ipairs(GroupUnits()) do
         if not UnitExists or UnitExists(unit) then
-            local ok, name, realm = pcall(UnitName, unit)
-            if ok and UsableName(name) then
+            local full = ns.UnitFullName(unit)
+            if full then
                 local okc, _, class = pcall(UnitClass, unit)
-                local full = UsableName(realm) and (name .. "-" .. realm) or name
                 Add(full, okc and class or nil, unit == "player")
             end
         end
@@ -1439,13 +1469,9 @@ function RenderBoard()
             row.edge:Hide()
         end
         SetClassIcon(row.cls, e.class)
-        row.name:SetWidth(nameCol - 30)
         row.none:ClearAllPoints()
         row.none:SetPoint("LEFT", nameCol + 2, 0)
-        row.name:SetText(e.short)
-        SetClassColor(row.name, e.class)
-        row.name:ClearAllPoints()
-        row.name:SetPoint("LEFT", 26, 0)
+        SetName(row, e.full, e.class, nameCol - 30)
         local badge = (lucky and lucky.short == e.short and lucky) or (unlucky and unlucky.short == e.short and unlucky)
         row.badge:SetShown(badge ~= nil and badge ~= false)
         if badge then

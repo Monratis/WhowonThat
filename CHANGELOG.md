@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.24.0
+
+- **Full names**: the roll window, the loot board and the dungeon summary show a character's first name and surname. In the roll window and on the board the surname sits under the first name, a little fainter.
+- **Players who are not there are greyed out**: a group member outside the dungeon (or offline) cannot roll, so the roll window greys them out with "Not here", leaves them out of the "Choosing..." count and does not wait for them.
+
 ## 4.23.1
 
 - **Smooth first open of the loot book**: the dungeon pictures load only for the cards you can see (the rest as you scroll), and the upgrade counts of dungeons outside your level range are made in the background after the book opens, instead of all in one go. The first click on the book no longer makes the game stutter.
