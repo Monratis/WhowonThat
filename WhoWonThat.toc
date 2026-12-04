@@ -14,7 +14,7 @@
 ## OptionalDeps: Auctionator, TradeSkillMaster, BootyBayBroker, GearQuestForever, Pawn, EllesmereUI, ElvUI, Tukui, QuestTrackerPro
 ## IconTexture: Interface/AddOns/WhoWonThat/icon.tga
 ## Author: Monratis
-## Version: 4.23.0
+## Version: 4.23.1
 ## X-Curse-Project-ID: 1807384
 ## X-Website: https://github.com/Monratis/WhowonThat
 ## SavedVariables: WhoWonThatDB
