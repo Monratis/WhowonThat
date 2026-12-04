@@ -439,7 +439,6 @@ end
 -- cards that matter are right soonest; the open book redraws now and then while answers come in, and once at the
 -- end (a dungeon is faded only once every item of it has an answer).
 local PAWN_PER_FRAME = 6
-local PAWN_REDRAW_GAP = 1 -- seconds between two redraws of the open book while Pawn is still answering
 local pawnFirst, pawnLater = { head = 1, tail = 0 }, { head = 1, tail = 0 } -- links waiting, oldest first
 local pawnTried = {} -- [link] = true once asked (until new item data or gear)
 local pawnUrgent = {} -- [item ID] = true: an item of a dungeon in your range, still loading when it was counted
@@ -476,9 +475,9 @@ local function PawnStep(self)
     local now = GetTime and GetTime()
     if now and onPawnDone then
         if not pawnRedrawAt then
-            pawnRedrawAt = now + PAWN_REDRAW_GAP
+            pawnRedrawAt = now + 1 -- redraws the open book at most once a second
         elseif now >= pawnRedrawAt then
-            pawnRedrawAt = now + PAWN_REDRAW_GAP
+            pawnRedrawAt = now + 1 -- redraws the open book at most once a second
             onPawnDone()
         end
     end
@@ -790,6 +789,66 @@ local function Match(e, text)
     return nil
 end
 
+-- Upgrade counts of the dungeons outside your level range are made in the background, one dungeon per frame, after
+-- the book has opened: counting every dungeon at once asked the game for some nine hundred items in one frame and
+-- made the first open stutter. The front page shows the last count meanwhile, and redraws when a count changed.
+local Defer = { queue = {}, head = 1, tail = 0, result = {}, changed = false }
+
+function Defer.Count(e)
+    local n, all = CountUpgrades(e, not OutOfRange(e))
+    local k = e.key or e.name
+    local old = Defer.result[k]
+    if not old or old[1] ~= n or old[2] ~= all then
+        Defer.result[k] = { n, all }
+        Defer.changed = true
+    end
+    return n, all
+end
+
+function Defer.Step(self)
+    if InCombatLockdown and InCombatLockdown() then
+        return
+    end
+    if Defer.head > Defer.tail then
+        self:Hide()
+        Defer.queue, Defer.head, Defer.tail = {}, 1, 0
+        if Defer.changed and onPawnDone then
+            Defer.changed = false
+            onPawnDone()
+        end
+        return
+    end
+    local e = Defer.queue[Defer.head]
+    Defer.queue[Defer.head] = nil
+    Defer.head = Defer.head + 1
+    Defer.Count(e)
+end
+
+-- Forgets the dungeons still waiting: each draw of the front page queues its own (Dungeons() builds new entries).
+function Defer.Reset()
+    Defer.queue, Defer.head, Defer.tail = {}, 1, 0
+end
+
+-- The dungeon's upgrade count: at once when `now` (a dungeon in your range, a search, the Upgrades filter), else
+-- the last count while a fresh one is made in the background.
+function Defer.Of(e, now)
+    if now or not PawnOn() or not CreateFrame then
+        return Defer.Count(e)
+    end
+    Defer.tail = Defer.tail + 1
+    Defer.queue[Defer.tail] = e
+    if not Defer.worker then
+        Defer.worker = CreateFrame("Frame")
+        Defer.worker:SetScript("OnUpdate", Defer.Step)
+    end
+    Defer.worker:Show()
+    local r = Defer.result[e.key or e.name]
+    if r then
+        return r[1], r[2]
+    end
+    return 0, false
+end
+
 local function HasFavorite(e)
     for _, run in ipairs(e.runs) do
         if Favorite(run) then
@@ -866,6 +925,7 @@ local function Filtered(list)
     local text = view.search and view.search:lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
     local qtp = QTPReady()
     local out = {}
+    Defer.Reset()
     for _, e in ipairs(list) do
         local filter = view.filter
         if filter == "upgrades" and not PawnOn() then
@@ -873,7 +933,7 @@ local function Filtered(list)
         elseif filter == "quests" and not qtp then
             filter = "all"
         end
-        local upgrades, allAnswered = CountUpgrades(e, not OutOfRange(e))
+        local upgrades, allAnswered = Defer.Of(e, filter == "upgrades" or text ~= "" or not OutOfRange(e))
         local qd = qtp and DungeonQuests(e) or nil
         local qc = qd and qd.counts
         local openQuests = qc and ((qc.inLog or 0) + (qc.available or 0)) or 0
@@ -890,6 +950,35 @@ local function Filtered(list)
     return out
 end
 
+-- The dungeon pictures are big files: on the first open, loading every card's at once made the game stutter. Only
+-- the cards in view (and a row above and below) get theirs; the rest as the list is scrolled to them. A card keeps
+-- its picture while it shows the same dungeon.
+function Defer.ShowArt()
+    local p = pools.card
+    if not (book and p) then
+        return
+    end
+    local scroll = book.homeScroll
+    local top = scroll:GetVerticalScroll() or 0
+    local h = scroll:GetHeight() or 0
+    if h <= 0 then
+        h = BOOK_HEIGHT
+    end
+    local r, g, b = Accent()
+    for i = 1, p.used do
+        local card = p.list[i]
+        local y = math.floor((i - 1) / 2) * (CARD_HEIGHT + CARD_GAP)
+        if card.pictured ~= true and y + 2 * CARD_HEIGHT >= top and y <= top + h + CARD_HEIGHT then
+            local e = card.artOf
+            card.pictured = BookArt.SetDungeonArt(card.art, e.name, e.key, (CARD_WIDTH - 2) / (CARD_HEIGHT - 2))
+            card.art:SetShown(card.pictured)
+            if not card.pictured then
+                card.bg:SetColorTexture(r * 0.25, g * 0.25, b * 0.25, 0.9)
+            end
+        end
+    end
+end
+
 local function RenderHome(list)
     local r, g, b = Accent()
     local shown = Filtered(list)
@@ -898,11 +987,13 @@ local function RenderHome(list)
         local card = Take("card", MakeCard)
         local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
         card:SetPoint("TOPLEFT", cards, "TOPLEFT", col * (CARD_WIDTH + CARD_GAP), -row * (CARD_HEIGHT + CARD_GAP))
-        card.bg:SetColorTexture(0, 0, 0, 0.6)
-        local pictured = BookArt.SetDungeonArt(card.art, e.name, e.key, (CARD_WIDTH - 2) / (CARD_HEIGHT - 2))
-        card.art:SetShown(pictured)
-        if not pictured then
-            card.bg:SetColorTexture(r * 0.25, g * 0.25, b * 0.25, 0.9)
+        if card.artOf == nil or card.artOf.name ~= e.name or card.artOf.key ~= e.key then
+            card.pictured = nil -- another dungeon on this card: its picture comes once the card is in view
+            card.art:Hide()
+        end
+        card.artOf = e
+        if card.pictured ~= false then
+            card.bg:SetColorTexture(0, 0, 0, 0.6)
         end
         local outOfRange = OutOfRange(e)
         -- nothing for you here (wrong level, or Pawn found no upgrade): a grey picture; not played yet: a dimmer one
@@ -1608,6 +1699,7 @@ Render = function(keepScroll)
         if not keepScroll then
             book.homeScroll:SetVerticalScroll(0)
         end
+        Defer.ShowArt()
         return
     end
     if view.level == "run" and not (view.run and Known(view.run)) then
@@ -1978,6 +2070,8 @@ local function CreateBook()
     cards = CreateFrame("Frame", nil, homeScroll)
     cards:SetSize(INNER_WIDTH, 1)
     Scrolling(homeScroll, cards)
+    pcall(homeScroll.HookScript, homeScroll, "OnVerticalScroll", Defer.ShowArt)
+    pcall(homeScroll.HookScript, homeScroll, "OnMouseWheel", Defer.ShowArt)
     fr.home, fr.homeScroll, fr.bar = homeScroll:GetParent(), homeScroll, bar
     fr.noMatch = Text(fr.home)
     fr.noMatch:SetPoint("TOP", fr.home, "TOP", 0, -24)

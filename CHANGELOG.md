@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.23.1
+
+- **Smooth first open of the loot book**: the dungeon pictures load only for the cards you can see (the rest as you scroll), and the upgrade counts of dungeons outside your level range are made in the background after the book opens, instead of all in one go. The first click on the book no longer makes the game stutter.
+
 ## 4.23.0
 
 - **A livelier roll window**: every roll bar has a soft sheen and a bright edge where it ends, each number sits on a dark plate so it stays readable on any class color, a thin line in the item's quality color runs along the top, and the roll timer carries a spark and warms from your accent color to orange before it turns red in the last seconds.
