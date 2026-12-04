@@ -23,6 +23,8 @@ local GLOBAL_STRINGS = {
     LOOT_ROLL_WON = "%s won: %s",
     LOOT_ROLL_YOU_WON = "You won: %s",
     LOOT_ROLL_ALL_PASSED = "Everyone passed on: %s",
+    LOOT_ITEM_SELF = "You receive loot: %s.",
+    LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d.",
     UNITDIESOTHER = "%s dies.",
     SELFKILLOTHER = "You have slain %s!",
     MISCELLANEOUS = "Miscellaneous",
@@ -324,6 +326,7 @@ function Wow.new(opts)
         if i == 2 then env.COMBATLOG = cf end
     end
     env.DEFAULT_CHAT_FRAME = env.ChatFrame1
+    env.SELECTED_CHAT_FRAME = env["ChatFrame" .. (opts.selectedChat or 1)] -- the chat tab the player has open
     env.FCF_GetChatWindowInfo = nil
     env.GetChatWindowInfo = function(i)
         local name = client.chatWindows[i]

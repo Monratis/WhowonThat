@@ -231,7 +231,8 @@ end
 -- One short line in your own chat: the item, who won it and with which roll. Written once the winner is shown in
 -- the window, so the chat never gives the result away before the numbers land.
 local function ChatLine(d)
-    if d.replay or not (ns.db and ns.db.chatLine ~= false) or not DEFAULT_CHAT_FRAME then
+    local chat = ns.OpenChat()
+    if d.replay or not (ns.db and ns.db.chatLine ~= false) or not chat then
         return
     end
     local w = d.winner
@@ -246,7 +247,7 @@ local function ChatLine(d)
             text = text .. " " .. MUTED .. "(" .. kind .. " " .. roll .. ")|r"
         end
     end
-    ns.Emit(DEFAULT_CHAT_FRAME, ns.CODES.brand .. "WWT|r " .. text, "SYSTEM")
+    ns.Emit(chat, ns.CODES.brand .. "WWT|r " .. text, "SYSTEM")
     if #history >= MAX_HISTORY then
         table.remove(history, 1)
     end
@@ -1274,7 +1275,7 @@ end
 -- ===== shared with the other files =====
 ns.RollWindow = {
     OnProgress = OnProgress, OnFinished = OnFinished, OnStartRoll = OnStartRoll, OnRollGone = OnRollGone, OnZone = OnZone,
-    OnChatLoot = Tie.OnChatLoot,
+    OnChatLoot = Tie.OnChatLoot, Skipped = Skipped,
     SetEnabled = SetEnabled, Open = Open, Toggle = Toggle, ResetPos = ResetPos, Demo = Demo,
 }
 -- used by Movers.lua

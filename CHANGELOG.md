@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.24.2
+
+- New option "Auto roll delay" (Roll buttons settings and the setup guide): how long the countdown on a button runs before an auto roll is made. The default is now 20 seconds instead of 10.
+- When you win a roll, the game's "You receive loot" line for that item is hidden: the addon's own result line already says it. Other loot keeps its line.
+- The result line now goes to the chat tab you have open instead of always the first one.
+
 ## 4.24.1
 
 - The star and skull "Lucky" / "Unlucky" badges next to names on the loot board are gone: they only added clutter.

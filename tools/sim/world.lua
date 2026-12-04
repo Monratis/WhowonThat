@@ -48,6 +48,8 @@ function World:addClient(spec)
         spec.savedVariables = spec.savedVariables or {}
         if spec.savedVariables.setupDone == nil then spec.savedVariables.setupDone = true end
         if spec.savedVariables.windowHintSeen == nil then spec.savedVariables.windowHintSeen = true end
+        -- the auto roll scenarios were written for a 10 second countdown; 39_auto_delay checks the real default
+        if spec.savedVariables.autoDelay == nil then spec.savedVariables.autoDelay = 10 end
     end
     local c = Wow.new(spec)
     c.world = self
@@ -222,6 +224,21 @@ function World:blizzardLine(c, who, kind, value, link)
     for i = 1, 10 do
         local cf = g["ChatFrame" .. i]
         if cf._shown and not c.chatHidden("CHAT_MSG_LOOT", cf, text) then
+            cf.lines[#cf.lines + 1] = { text = text, blizzard = true }
+        end
+    end
+    c.fire("CHAT_MSG_LOOT", text)
+end
+
+-- The game's "You receive loot: [item]." line when an item reaches the bags of client c, delivered like a roll
+-- line. Each call is a new chat line (its own line ID, as the game gives).
+function World:receive(c, link)
+    local g = c.env
+    local text = string.format(g.LOOT_ITEM_SELF, link)
+    self.lineID = (self.lineID or 0) + 1
+    for i = 1, 10 do
+        local cf = g["ChatFrame" .. i]
+        if cf._shown and not c.chatHidden("CHAT_MSG_LOOT", cf, text, "", "", "", "", "", 0, 0, "", 0, self.lineID) then
             cf.lines[#cf.lines + 1] = { text = text, blizzard = true }
         end
     end

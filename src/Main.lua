@@ -97,6 +97,9 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if type(ns.db.autoGreedBelow) ~= "number" or ns.db.autoGreedBelow < 0 then
             ns.db.autoGreedBelow = 0
         end
+        if type(ns.db.autoDelay) ~= "number" or ns.db.autoDelay < 3 or ns.db.autoDelay > 60 then
+            ns.db.autoDelay = DEFAULTS.autoDelay
+        end
         if ns.db.summaryPos ~= nil and type(ns.db.summaryPos) ~= "table" then
             ns.db.summaryPos = nil
         end

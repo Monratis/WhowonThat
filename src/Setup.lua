@@ -435,12 +435,15 @@ function Pages.buttons(p)
     Check(p, "rollButtons", L("rb_opt"), L("rb_opt_tip"))
     Check(p, "letterIcons", L("letters_opt"), L("letters_opt_tip"))
     Heading(p, L("hdr_auto"))
-    Choice(p, "autoUnusable", L("auto_unusable"), L("auto_unusable_tip"), {
+    Choice(p, "autoUnusable", L("auto_unusable"), L("auto_unusable_tip", ns.AutoRoll.Delay()), {
         { "off", L("off") }, { "greed", L("auto_greed") }, { "pass", L("auto_pass") },
     })
-    Check(p, "autoJunk", L("auto_junk"), L("auto_junk_tip") .. "\n\n" .. L("auto_crate_note"))
-    Choice(p, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip"), {
+    Check(p, "autoJunk", L("auto_junk"), L("auto_junk_tip", ns.AutoRoll.Delay()) .. "\n\n" .. L("auto_crate_note"))
+    Choice(p, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip", ns.AutoRoll.Delay()), {
         { 0, Money(0) }, { 20, Money(20) }, { 50, Money(50) }, { 100, Money(100) },
+    })
+    Choice(p, "autoDelay", L("auto_delay"), L("auto_delay_tip"), {
+        { 10, L("rw_fade_seconds", 10) }, { 20, L("rw_fade_seconds", 20) }, { 30, L("rw_fade_seconds", 30) },
     })
     if not (ns.LootFrames and ns.LootFrames.SampleRow) then
         return
@@ -456,8 +459,7 @@ function Pages.buttons(p)
     caption:SetPoint("TOPRIGHT", junk, "BOTTOMRIGHT", 0, -6)
     caption:SetJustifyH("LEFT")
     caption:SetWordWrap(true)
-    -- the auto roll countdown runs as it will on a real roll: from 10 down to 1, then again from the top
-    local SECONDS = ns.AutoRoll and ns.AutoRoll.DELAY or 10
+    -- the auto roll countdown runs as it will on a real roll: from the set delay down to 1, then again from the top
     local function ShowCount(left)
         box.shown = left
         junk:SetCountdown(box.auto and "greed" or nil, box.auto and left or nil)
@@ -469,8 +471,9 @@ function Pages.buttons(p)
         if not self.auto then
             return
         end
-        self.t = (self.t + elapsed) % SECONDS
-        local left = math.ceil(SECONDS - self.t)
+        local seconds = ns.AutoRoll.Delay()
+        self.t = (self.t + elapsed) % seconds
+        local left = math.ceil(seconds - self.t)
         if left ~= self.shown then
             ShowCount(left)
         end
@@ -493,7 +496,7 @@ function Pages.buttons(p)
             caption:SetText("")
             caption:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
         end
-        ShowCount(math.ceil(SECONDS - (box.t or 0)))
+        ShowCount(math.ceil(ns.AutoRoll.Delay() - (box.t or 0)))
     end
 end
 
@@ -748,7 +751,7 @@ local function MakePage(f, s)
     p.styled = f.styled
     p.paints, p.y = {}, 0
     Para(p, L(s[2]), "GameFontNormalLarge", GOLD_R, GOLD_G, GOLD_B, 6)
-    Para(p, L(s[3]), "GameFontHighlight", MUTED_R, MUTED_G, MUTED_B, 14)
+    Para(p, L(s[3], ns.AutoRoll.Delay()), "GameFontHighlight", MUTED_R, MUTED_G, MUTED_B, 14)
     Pages[s[1]](p)
     p:SetHeight(-p.y)
     p:Hide()

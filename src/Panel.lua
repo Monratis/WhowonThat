@@ -307,14 +307,17 @@ local function RegisterPanel()
     AddBool(buttons, "rollButtons", L("rb_opt"), L("rb_opt_tip"), ON_CHANGE.rollButtons)
     AddBool(buttons, "letterIcons", L("letters_opt"), L("letters_opt_tip"))
     Header(buttons, L("hdr_auto"))
-    AddChoice(buttons, "autoUnusable", L("auto_unusable"), L("auto_unusable_tip"), {
+    AddChoice(buttons, "autoUnusable", L("auto_unusable"), L("auto_unusable_tip", ns.AutoRoll.Delay()), {
         { "off", L("off"), "" },
         { "greed", L("auto_greed"), "" },
         { "pass", L("auto_pass"), "" },
     })
-    AddBool(buttons, "autoJunk", L("auto_junk"), L("auto_junk_tip") .. "\n\n" .. L("auto_crate_note"))
+    AddBool(buttons, "autoJunk", L("auto_junk"), L("auto_junk_tip", ns.AutoRoll.Delay()) .. "\n\n" .. L("auto_crate_note"))
     if hasSlider then
-        AddSlider(buttons, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip"), 0, 500, 5, Money)
+        AddSlider(buttons, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip", ns.AutoRoll.Delay()), 0, 500, 5, Money)
+        AddSlider(buttons, "autoDelay", L("auto_delay"), L("auto_delay_tip"), 3, 60, 1, function(v)
+            return L("rw_fade_seconds", v)
+        end)
     end
 
     -- ===== Group chat =====
