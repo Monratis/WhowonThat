@@ -238,7 +238,7 @@ end
 
 -- The roll an active rule picks for this item (GREED or PASS) and why, or nil to leave it to the player.
 -- info: what GetLootRollItemInfo gave (5 = bind on pickup, 7 = can Greed).
-local function Decide(link, info)
+local function Pick(link, info)
     local db = ns.db
     if not (db and UsableName(link) and type(info) == "table") then
         return nil
@@ -291,6 +291,25 @@ local function Decide(link, info)
         end
     end
     return nil
+end
+
+-- With a value set, no rule Greeds an item worth that much or more: an expensive material, or gear your class
+-- cannot use, is left to the player. An item with no known value cannot be over it (most materials have none).
+local function OverValue(link)
+    local below = tonumber(ns.db.autoGreedBelow) or 0
+    if below <= 0 then
+        return false
+    end
+    local price = ns.ItemPrice(link, true)
+    return price ~= nil and price >= below * 100
+end
+
+local function Decide(link, info)
+    local rollType, why = Pick(link, info)
+    if rollType == GREED and OverValue(link) then
+        return nil
+    end
+    return rollType, why
 end
 
 -- What /wwt test prints about recipes: the professions the game reports, whether the tooltip can say "Already
