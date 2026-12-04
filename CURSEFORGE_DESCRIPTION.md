@@ -26,7 +26,7 @@ You also see where you stand ("You lead!", "You: #2 of 4"), and if you lose by a
 
 Between rolls the window shows who won what so far, with each player's average and best roll for the run. The luckiest one gets a star, the unluckiest a skull. And if a priest needs a plate helm, they get a ninja icon.
 
-While the window is on, the game's own roll lines are hidden from chat. Everything else stays. Instead you get one short line per result, only for you: the item, who won it and the roll. Click the item to see its tooltip and watch the roll again.
+While the window is on, the game's own roll lines are hidden from chat, and so is "You receive loot" for an item you won in a roll. Everything else stays. Instead you get one short line per result in the chat tab you have open, only for you: the item, who won it and the roll. Click the item to see its tooltip and watch the roll again.
 
 How long the window stays after a result is up to you (10 seconds by default), or it can stay open until you close it.
 
@@ -52,7 +52,7 @@ After the last boss a small button shows up with what you and the others got. Cl
 
 **Wishlist:** Alt-click an item in the loot book to wish for it. When it drops or its roll starts you get a message on screen, in chat and a sound. A gear in the book's corner opens the settings.
 
-**Optional auto rolls** (off until you turn them on): Greed on items below a value you choose, Greed or Pass on items your class would not use. Never Need, and a 10 second countdown on the button lets you pick yourself first.
+**Optional auto rolls** (off until you turn them on): Greed on items below a value you choose, Greed or Pass on items your class would not use. Never Need, and a countdown on the button (20 seconds by default, you set it) lets you pick yourself first.
 
 ## Also
 

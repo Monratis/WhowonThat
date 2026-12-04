@@ -40,6 +40,8 @@ globals = {
     "CreateFrame",
     "CreateSettingsButtonInitializer",
     "DEFAULT_CHAT_FRAME",
+    "SELECTED_CHAT_FRAME",
+    "COMBATLOG",
     "EJ_GetInstanceForMap",
     "EllesmereUI",
     "Enum",

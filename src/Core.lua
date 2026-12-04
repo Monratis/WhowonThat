@@ -32,6 +32,7 @@ local DEFAULTS = {
     autoUnusable = "off", -- auto roll on items your class would not use (ninja loot): "off", "greed" or "pass"
     autoGreedBelow = 0, -- auto Greed on items worth less than this many silver (0 = off); never auto Need
     autoJunk = false,   -- auto Greed on materials, gems, consumables and gear below the item level you wear
+    autoDelay = 20,     -- seconds the countdown on a button runs before an auto roll is made
 }
 
 local TYPE_LABEL = { need = "Need", greed = "Greed", de = "Disenchant", pass = "Pass" }
@@ -229,14 +230,97 @@ local function Parse(msg)
     return lastParsed
 end
 
+-- The chat tab the player has open (the combat log is no place for it): where our own result lines go.
+local function OpenChat()
+    local chat = SELECTED_CHAT_FRAME
+    if type(chat) == "table" and chat.AddMessage and chat ~= COMBATLOG then
+        return chat
+    end
+    return DEFAULT_CHAT_FRAME
+end
+
+-- The line the game adds when an item reaches your bags ("You receive loot: [item].", stacked or pushed forms).
+local RECEIVE_STRINGS = { "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF",
+    "LOOT_ITEM_PUSHED_SELF_MULTIPLE" }
+local receivePatterns = nil
+
+local function ReceivedItem(msg)
+    if not receivePatterns then
+        receivePatterns = {}
+        for _, name in ipairs(RECEIVE_STRINGS) do
+            local text = _G[name]
+            if type(text) == "string" and not (issecretvalue and issecretvalue(text)) and text:find("%%") then
+                receivePatterns[#receivePatterns + 1] = (Compile(text))
+            end
+        end
+    end
+    for _, pattern in ipairs(receivePatterns) do
+        local item = msg:match(pattern)
+        if item and item:find("|Hitem:", 1, true) then
+            return item
+        end
+    end
+    return nil
+end
+
+-- Loot history drops already matched to a "You receive loot" line: each win hides one line only, so the same item
+-- looted again later still shows.
+local claimedWins = {}
+
+-- True when the loot history says you won this item in a roll (a drop not matched to a line yet), and claims it.
+local function ClaimOwnWin(item)
+    local id = item:match("|Hitem:(%d+)")
+    local history = C_LootHistory
+    if not (id and HAS_HISTORY and history.GetAllEncounterInfos and history.GetSortedDropsForEncounter) then
+        return false
+    end
+    local encounters = history.GetAllEncounterInfos()
+    for _, enc in ipairs(type(encounters) == "table" and encounters or {}) do
+        local encID = enc.encounterID
+        local drops = encID and not (issecretvalue and issecretvalue(encID)) and history.GetSortedDropsForEncounter(encID)
+        for _, drop in ipairs(type(drops) == "table" and drops or {}) do
+            local link, winner = drop.itemHyperlink, drop.winner
+            local key = tostring(encID) .. ":" .. tostring(drop.lootListID or drop.lootListKey)
+            if type(link) == "string" and not (issecretvalue and issecretvalue(link)) and link:match("|Hitem:(%d+)") == id
+                and not drop.allPassed and type(winner) == "table" and winner.isSelf == true and not claimedWins[key] then
+                claimedWins[key] = true
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Your own roll win: the roll window writes its own line about it, so the game's "You receive loot" line goes.
+-- The filter is asked once per chat window for the same line: the answer is kept per line.
+local lastReceiveLine, lastReceiveHide = nil, false
+local function HideReceivedWin(msg, lineID)
+    if ns.db.chatLine == false then
+        return false
+    end
+    local line = (type(lineID) == "number" and not (issecretvalue and issecretvalue(lineID))) and lineID or msg
+    if line == lastReceiveLine then
+        return lastReceiveHide
+    end
+    local item = ReceivedItem(msg)
+    local skipped = item and ns.RollWindow and ns.RollWindow.Skipped and ns.RollWindow.Skipped(item)
+    lastReceiveLine = line
+    lastReceiveHide = item ~= nil and not skipped and ClaimOwnWin(item)
+    return lastReceiveHide
+end
+
 -- Chat filter: while the roll window is on, the game's own roll lines (who picked Need / Greed / Pass, rolled,
--- won) are hidden in every chat window; the window shows them. Other loot messages stay.
-local function Filter(_, _, msg)
+-- won) are hidden in every chat window; the window shows them. Other loot messages stay, except the "You receive
+-- loot" line for an item you won in a roll (see HideReceivedWin).
+local function Filter(_, _, msg, ...)
     if not (ns.db and ns.db.rollWindow) or type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then
         return false
     end
     local p = Parse(msg)
-    return p ~= nil and p.kind ~= "other"
+    if p ~= nil then
+        return p.kind ~= "other"
+    end
+    return HideReceivedWin(msg, (select(10, ...)))
 end
 
 -- Class color: the user's custom palette if they use one, otherwise Blizzard's standard class colors.
@@ -259,6 +343,6 @@ local function ClassColor(classFile)
 end
 
 -- ===== shared with the other files =====
-ns.ClassColor, ns.DEFAULTS, ns.Emit = ClassColor, DEFAULTS, Emit
+ns.ClassColor, ns.DEFAULTS, ns.Emit, ns.OpenChat = ClassColor, DEFAULTS, Emit, OpenChat
 ns.Filter, ns.HAS_HISTORY, ns.Parse, ns.Print = Filter, HAS_HISTORY, Parse, Print
 ns.RollNumber, ns.STALE_SECONDS, ns.items = RollNumber, STALE_SECONDS, items

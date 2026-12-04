@@ -520,7 +520,7 @@ local function TryAuto(e, now)
         return
     end
     local left = TimeLeft(e.id) or e.duration
-    local delay = math.min(ns.AutoRoll.DELAY, left - 2)
+    local delay = math.min(ns.AutoRoll.Delay(), left - 2)
     if delay >= 2 then
         e.auto = { type = rollType, why = why, at = now + delay }
     end

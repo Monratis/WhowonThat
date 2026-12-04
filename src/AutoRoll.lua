@@ -4,8 +4,8 @@
 --  * Junk: every gem (Malachite, Tiger's Eye...), material and consumable (often with no known value), poor quality
 --    and miscellaneous odds and ends, Forever's supply crates (Waylaid Supplies), and gear at least JUNK_ILVL_GAP item
 --    levels below what you wear in every slot it fits: Greed.
--- The addon never rolls Need for you. An auto roll waits AUTO_DELAY seconds with a countdown on its button, so the
--- player can still pick by hand; the countdown is drawn and fired by LootFrames. Items on the wishlist are always
+-- The addon never rolls Need for you. An auto roll waits Delay() seconds (a setting) with a countdown on its button,
+-- so the player can still pick by hand; the countdown is drawn and fired by LootFrames. Items on the wishlist are always
 -- left to the player, and so are recipes for a profession you have and do not know yet, and Pawn upgrades, unless you would never wear the item (wrong class or spec). A Greed on a bind on pickup item (the game asks to bind) is only made for
 -- junk that is not gear and for gear you would never wear: binding those costs nothing; LootFrames confirms it.
 local _, ns = ...
@@ -14,7 +14,7 @@ local L = ns.L
 local UsableName = ns.UsableName
 
 local GREED, PASS = 2, 0
-local AUTO_DELAY = 10 -- seconds the player has to choose before the auto roll
+local MIN_DELAY, MAX_DELAY = 3, 60 -- the range of the auto roll delay setting, in seconds
 
 -- Item classes that are never worn: consumables, gems, reagents, trade goods, item enhancements. Recipes are not
 -- here: a player may well want to Need those.
@@ -375,6 +375,15 @@ local function Diagnose()
     return lines
 end
 
+-- Seconds the player has to choose before an auto roll (the countdown on its button).
+local function Delay()
+    local s = ns.db and tonumber(ns.db.autoDelay)
+    if not s then
+        return ns.DEFAULTS.autoDelay
+    end
+    return math.max(MIN_DELAY, math.min(MAX_DELAY, s))
+end
+
 -- Any rule on at all (nothing to check otherwise).
 local function Active()
     local db = ns.db
@@ -383,4 +392,4 @@ local function Active()
 end
 
 -- ===== shared with the other files =====
-ns.AutoRoll = { Decide = Decide, Active = Active, Diagnose = Diagnose, DELAY = AUTO_DELAY }
+ns.AutoRoll = { Decide = Decide, Active = Active, Diagnose = Diagnose, Delay = Delay }
