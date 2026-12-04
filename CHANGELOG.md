@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.23.0
+
+- **A livelier roll window**: every roll bar has a soft sheen and a bright edge where it ends, each number sits on a dark plate so it stays readable on any class color, a thin line in the item's quality color runs along the top, and the roll timer carries a spark and warms from your accent color to orange before it turns red in the last seconds.
+- **Faster loot book**: with Pawn, the dungeons in your level range are checked first, so their cards show your upgrades almost at once; their loot is checked in the background a little after login, before you ever open the book. The upgrade counts fill in while you watch instead of all at the very end, and the checking pauses during fights.
+
 ## 4.22.6
 
 - Updated the release build pipeline to current GitHub Actions versions; no changes to the addon itself.

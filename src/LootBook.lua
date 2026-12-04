@@ -435,20 +435,37 @@ end
 
 -- Pawn is slow to answer (it reads each item's tooltip) and the front page counts upgrades over every dungeon's
 -- loot, over a thousand items: asking all of them at once froze the game. Items Pawn has not answered yet are
--- asked a few per frame in the background; the book redraws once they are all done (also with no upgrade among
--- them: a dungeon is faded only once every item of it has an answer).
+-- asked a few per frame in the background, never during a fight. Dungeons in your level range go first, so the
+-- cards that matter are right soonest; the open book redraws now and then while answers come in, and once at the
+-- end (a dungeon is faded only once every item of it has an answer).
 local PAWN_PER_FRAME = 6
-local pawnQueue, pawnTried = {}, {} -- links waiting; [link] = true once asked (until new item data or gear)
-local pawnWorker
-local onPawnDone -- set by the book: redraws it
+local PAWN_REDRAW_GAP = 1 -- seconds between two redraws of the open book while Pawn is still answering
+local pawnFirst, pawnLater = { head = 1, tail = 0 }, { head = 1, tail = 0 } -- links waiting, oldest first
+local pawnTried = {} -- [link] = true once asked (until new item data or gear)
+local pawnUrgent = {} -- [item ID] = true: an item of a dungeon in your range, still loading when it was counted
+local pawnWorker, pawnRedrawAt
+local onPawnDone -- set below the book: redraws it
 
--- Once every asked item has its answer the book redraws: new upgrades get counted, and a dungeon with none at all
--- gets faded (only a dungeon whose every item Pawn answered counts as "nothing for you").
+local function PopPawn(q)
+    if q.head > q.tail then
+        q.head, q.tail = 1, 0
+        return nil
+    end
+    local link = q[q.head]
+    q[q.head] = nil
+    q.head = q.head + 1
+    return link
+end
+
 local function PawnStep(self)
+    if InCombatLockdown and InCombatLockdown() then
+        return -- Pawn's tooltip reading would cost frames in a fight: wait for its end
+    end
     for _ = 1, PAWN_PER_FRAME do
-        local link = table.remove(pawnQueue)
+        local link = PopPawn(pawnFirst) or PopPawn(pawnLater)
         if not link then
             self:Hide()
+            pawnRedrawAt = nil
             if onPawnDone then
                 onPawnDone()
             end
@@ -456,14 +473,26 @@ local function PawnStep(self)
         end
         BigUpgrade(link)
     end
+    local now = GetTime and GetTime()
+    if now and onPawnDone then
+        if not pawnRedrawAt then
+            pawnRedrawAt = now + PAWN_REDRAW_GAP
+        elseif now >= pawnRedrawAt then
+            pawnRedrawAt = now + PAWN_REDRAW_GAP
+            onPawnDone()
+        end
+    end
 end
 
-local function AskPawnLater(link)
+-- first: the item belongs to a dungeon in your level range and is asked before the others.
+local function AskPawnLater(link, first)
     if pawnTried[link] or not CreateFrame then
         return
     end
     pawnTried[link] = true
-    pawnQueue[#pawnQueue + 1] = link
+    local q = first and pawnFirst or pawnLater
+    q.tail = q.tail + 1
+    q[q.tail] = link
     if not pawnWorker then
         pawnWorker = CreateFrame("Frame")
         pawnWorker:SetScript("OnUpdate", PawnStep)
@@ -473,21 +502,24 @@ end
 
 -- Pawn's arrow for a loot table item, and whether Pawn has answered for it; an item Pawn has not answered yet
 -- counts as none for now and is asked in the background.
-local function KnownUpgradeOf(id, seen)
+local function KnownUpgradeOf(id, seen, first)
     local link = ItemLink(id, seen)
     if not link then
+        if first then
+            pawnUrgent[id] = true -- asked first once its data arrives
+        end
         return nil, false
     end
     if ns.UpgradeAnswered(link) then
         return BigUpgrade(link), true
     end
-    AskPawnLater(link)
+    AskPawnLater(link, first)
     return nil, false
 end
 
 -- How many items of the dungeon's loot table would be upgrades for you (0 without Pawn), as far as Pawn has
 -- answered yet; and true once Pawn has answered for every item (only then does 0 mean "nothing for you").
-local function CountUpgrades(e)
+local function CountUpgrades(e, first)
     if not PawnOn() then
         return 0, false
     end
@@ -503,7 +535,7 @@ local function CountUpgrades(e)
     local n, all, any = 0, true, false
     for _, boss in ipairs(BossList(e)) do
         for _, id in ipairs(boss.items) do
-            local arrow, answered = KnownUpgradeOf(id, seen[id])
+            local arrow, answered = KnownUpgradeOf(id, seen[id], first)
             if arrow then
                 n = n + 1
             end
@@ -841,7 +873,7 @@ local function Filtered(list)
         elseif filter == "quests" and not qtp then
             filter = "all"
         end
-        local upgrades, allAnswered = CountUpgrades(e)
+        local upgrades, allAnswered = CountUpgrades(e, not OutOfRange(e))
         local qd = qtp and DungeonQuests(e) or nil
         local qc = qd and qd.counts
         local openQuests = qc and ((qc.inLog or 0) + (qc.available or 0)) or 0
@@ -1993,49 +2025,6 @@ local function CreateBook()
     Scrolling(scroll, content)
     fr.scroll = scroll
 
-    -- Redraw (soon, once for a burst of events) when an item the book waits for arrives, and when your gear changes
-    -- (Pawn compares against what you wear; its answers are reset on the same event, so the redraw comes after).
-    local redrawSoon = false
-    local function RedrawSoon()
-        if redrawSoon or not fr:IsShown() or not (C_Timer and C_Timer.After) then
-            return
-        end
-        redrawSoon = true
-        C_Timer.After(0.3, function()
-            redrawSoon = false
-            if fr:IsShown() then
-                Render(true)
-            end
-        end)
-    end
-    BookArt.OnFaceLearned(RedrawSoon)
-    onPawnDone = RedrawSoon
-    pcall(fr.RegisterEvent, fr, "GET_ITEM_INFO_RECEIVED")
-    pcall(fr.RegisterEvent, fr, "PLAYER_EQUIPMENT_CHANGED")
-    fr:SetScript("OnEvent", function(_, event, itemID)
-        if event == "PLAYER_EQUIPMENT_CHANGED" then
-            wipe(pawnTried) -- Pawn forgot its answers: ask again
-            RedrawSoon()
-        elseif type(itemID) == "number" and not (issecretvalue and issecretvalue(itemID)) and asked[itemID] then
-            asked[itemID] = false
-            if view.level == "home" and not (view.search and view.search ~= "") then
-                -- the front page shows no item, only upgrade counts: hundreds of items arrive after the first
-                -- open, and redrawing every card for each burst stuttered; Pawn is asked about the item instead
-                -- and redraws the book only when it is an upgrade
-                if PawnOn() then
-                    local link = ItemLink(itemID)
-                    if link then
-                        pawnTried[link] = nil
-                        AskPawnLater(link)
-                    end
-                end
-            else
-                wipe(pawnTried) -- an item Pawn could not answer without its data may now be answered
-                RedrawSoon()
-            end
-        end
-    end)
-
     fr.star = MakeStarButton(fr)
     fr.star:SetPoint("BOTTOMLEFT", SUMMARY_PAD + 2, (FOOT - 16) / 2)
     fr.count = Text(fr)
@@ -2063,6 +2052,92 @@ local function CreateBook()
         table.insert(UISpecialFrames, BOOK_FRAME_NAME) -- Esc closes it
     end
     return fr
+end
+
+-- Background work of the book (a block of its own: the file is near Lua's limit of 200 locals).
+do
+    -- Redraw the open book (soon, once for a burst of events).
+    local redrawSoon = false
+    local function RedrawSoon()
+        if redrawSoon or not (book and book:IsShown()) or not (C_Timer and C_Timer.After) then
+            return
+        end
+        redrawSoon = true
+        C_Timer.After(0.3, function()
+            redrawSoon = false
+            if book and book:IsShown() then
+                Render(true)
+            end
+        end)
+    end
+    BookArt.OnFaceLearned(RedrawSoon)
+    onPawnDone = RedrawSoon
+
+    -- Ahead of the first open: the loot of the dungeons in your level range is loaded and Pawn is asked about it in the
+    -- background, so their cards show their upgrades right away. Again a little after your gear changes (Pawn forgets
+    -- its answers then). Only these few dungeons: the rest is asked when the book opens.
+    local WARM_DELAY, WARM_RETRIES = 20, 3 -- seconds after login (and between tries while Pawn sets itself up)
+    local warmPending = false
+    local function WarmUpgrades(tries)
+        if not PawnOn() then
+            if tries > 0 and C_Timer and C_Timer.After then
+                C_Timer.After(WARM_DELAY, function() WarmUpgrades(tries - 1) end)
+            end
+            return
+        end
+        for _, e in ipairs(Dungeons()) do
+            if e.minLevel and not OutOfRange(e) then
+                CountUpgrades(e, true)
+            end
+        end
+    end
+
+    local function WarmSoon(delay, tries)
+        if warmPending or not (C_Timer and C_Timer.After) then
+            return
+        end
+        warmPending = true
+        C_Timer.After(delay, function()
+            warmPending = false
+            WarmUpgrades(tries)
+        end)
+    end
+
+    -- An item the book asked the game for has arrived; your gear changed (Pawn compares against what you wear; its
+    -- answers are reset on the same event, so the redraw comes after).
+    local events = CreateFrame("Frame")
+    pcall(events.RegisterEvent, events, "PLAYER_LOGIN")
+    pcall(events.RegisterEvent, events, "GET_ITEM_INFO_RECEIVED")
+    pcall(events.RegisterEvent, events, "PLAYER_EQUIPMENT_CHANGED")
+    events:SetScript("OnEvent", function(_, event, itemID)
+        if event == "PLAYER_LOGIN" then
+            WarmSoon(WARM_DELAY, WARM_RETRIES)
+        elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+            wipe(pawnTried) -- Pawn forgot its answers: ask again
+            RedrawSoon()
+            WarmSoon(2, 0)
+        elseif type(itemID) == "number" and not (issecretvalue and issecretvalue(itemID)) and asked[itemID] then
+            asked[itemID] = false
+            local urgent = pawnUrgent[itemID]
+            pawnUrgent[itemID] = nil
+            local shown = book and book:IsShown()
+            if not shown or (view.level == "home" and not (view.search and view.search ~= "")) then
+                -- the front page shows no item, only upgrade counts: hundreds of items arrive after the first open, and
+                -- redrawing every card for each burst stuttered; Pawn is asked about the item instead and the book
+                -- redraws as its answers come in
+                if PawnOn() then
+                    local link = ItemLink(itemID)
+                    if link then
+                        pawnTried[link] = nil
+                        AskPawnLater(link, urgent)
+                    end
+                end
+            else
+                wipe(pawnTried) -- an item Pawn could not answer without its data may now be answered
+                RedrawSoon()
+            end
+        end
+    end)
 end
 
 -- Quest Tracker Pro's windows the book must not cover: its tracker and its quest details.

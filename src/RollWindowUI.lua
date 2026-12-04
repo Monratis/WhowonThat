@@ -32,6 +32,7 @@ local KIND_TEXTURE = {
     pass = "Interface\\Buttons\\UI-GroupLoot-Pass-Up",
 }
 local CROWN = "Interface\\GroupFrame\\UI-Group-LeaderIcon"
+local TIMER_SPARK = "Interface\\CastingBar\\UI-CastingBar-Spark"
 local SPARK = "Interface\\Cooldown\\star4"
 local DOTS = { ".", "..", "..." }
 local MUTED = ns.CODES.muted
@@ -195,6 +196,16 @@ local function MakeRollRow()
     row.fill:SetPoint("TOPLEFT")
     row.fill:SetPoint("BOTTOMLEFT")
     row.fill:SetWidth(1)
+    -- a soft light on the bar's upper half and a bright edge at its end: the bar reads as a lit meter
+    row.sheen = row:CreateTexture(nil, "BORDER", nil, 1)
+    row.sheen:SetPoint("TOPLEFT", row.fill, "TOPLEFT")
+    row.sheen:SetPoint("TOPRIGHT", row.fill, "TOPRIGHT")
+    row.sheen:SetHeight(math.floor((ROW_H - 2) / 2))
+    Gradient(row.sheen, "VERTICAL", 1, 1, 1, 0, 1, 1, 1, 0.09) -- bottom to top
+    row.cap = row:CreateTexture(nil, "BORDER", nil, 1)
+    row.cap:SetWidth(2)
+    row.cap:SetPoint("TOPRIGHT", row.fill, "TOPRIGHT")
+    row.cap:SetPoint("BOTTOMRIGHT", row.fill, "BOTTOMRIGHT")
     row.glow = row:CreateTexture(nil, "BORDER", nil, 1)
     row.glow:SetAllPoints()
     row.fx = row:CreateTexture(nil, "BORDER", nil, 2) -- the class effect that plays over a bar when it lands
@@ -242,6 +253,11 @@ local function MakeRollRow()
     row.letterPop = MakePop(row.letter, 1.8, 0.3)
     row.tag = Text(row, 10, true)
     row.tag:SetPoint("RIGHT", row.choice, "LEFT", -1, 0)
+    -- a dark plate under the number keeps it readable on any bar color
+    row.numBg = row:CreateTexture(nil, "ARTWORK", nil, -1)
+    row.numBg:SetSize(34, ROW_H - 6)
+    row.numBg:SetPoint("RIGHT", -2, 0)
+    row.numBg:SetColorTexture(0, 0, 0, 0.35)
     row.box = CreateFrame("Frame", nil, row)
     row.box:SetSize(40, ROW_H)
     row.box:SetPoint("RIGHT", -4, 0)
@@ -577,6 +593,24 @@ local function BuildRollPane(rp)
     rp.timer:SetPoint("LEFT", rp.timerBg, "LEFT")
     rp.timer:SetSize(INNER, 3)
     rp.timer:SetColorTexture(1, 1, 1, 1)
+    rp.timerSpark = rp:CreateTexture(nil, "OVERLAY")
+    rp.timerSpark:SetSize(12, 14)
+    rp.timerSpark:SetPoint("CENTER", rp.timer, "RIGHT")
+    if TrySetFile(rp.timerSpark, TIMER_SPARK) then
+        rp.timerSpark:SetBlendMode("ADD")
+    else
+        rp.timerSpark:SetColorTexture(1, 1, 1, 0.8)
+        rp.timerSpark:SetSize(2, 5)
+    end
+    -- a thin line in the item's quality color along the window's top, bright in the middle, fading to the corners
+    rp.topL = rp:CreateTexture(nil, "ARTWORK", nil, 2)
+    rp.topL:SetPoint("TOPLEFT", 3, -3)
+    rp.topL:SetPoint("TOPRIGHT", rp, "TOP", 0, -3)
+    rp.topL:SetHeight(2)
+    rp.topR = rp:CreateTexture(nil, "ARTWORK", nil, 2)
+    rp.topR:SetPoint("TOPLEFT", rp, "TOP", 0, -3)
+    rp.topR:SetPoint("TOPRIGHT", -3, -3)
+    rp.topR:SetHeight(2)
     -- a light sweeping over the header every few seconds while the roll is open (like a slot machine's glass)
     local clip = CreateFrame("Frame", nil, rp)
     clip:SetPoint("TOPLEFT", 2, -2)
@@ -842,6 +876,15 @@ local function PaintFill(row, p, width, winner)
     Gradient(row.fill, "HORIZONTAL", r * s, g * s, b * s, 0.95, r * s * 0.55, g * s * 0.55, b * s * 0.55, 0.8)
     row.fill:SetWidth(math.max(1, width))
     row.fill:Show()
+    row.cap:SetColorTexture(r, g, b, winner and 1 or 0.8)
+    row.sheen:Show()
+    row.cap:Show()
+end
+
+local function HideFill(row)
+    row.fill:Hide()
+    row.sheen:Hide()
+    row.cap:Hide()
 end
 
 local function PlaceRow(row)
@@ -1113,7 +1156,8 @@ local function PaintRollRow(row, p, d, leader, index)
     if tagColor then
         row.tag:SetTextColor(tagColor[1], tagColor[2], tagColor[3])
     end
-    row.fill:Hide()
+    HideFill(row)
+    row.numBg:SetShown(not passed and (p.shown and RW.Rolls(p) or p.revealAt ~= nil or RW.IdleSpin(p, d)))
     if not row.fxStart then
         row.fx:Hide()
     end
@@ -1221,6 +1265,11 @@ function RenderRoll()
     rp.timer:SetColorTexture(ar, ag, ab, 0.9)
     rp.timerBg:SetShown(not d.done)
     rp.timer:SetShown(not d.done)
+    rp.timerSpark:SetShown(not d.done)
+    rp.timerSpark:SetVertexColor(ar, ag, ab)
+    local lineA = look.quality >= 2 and 0.9 or 0.45
+    Gradient(rp.topL, "HORIZONTAL", look.r, look.g, look.b, 0, look.r, look.g, look.b, lineA)
+    Gradient(rp.topR, "HORIZONTAL", look.r, look.g, look.b, lineA, look.r, look.g, look.b, 0)
     if d.done then
         rp.shine:Stop()
     elseif not (rp.shine.IsPlaying and rp.shine:IsPlaying()) then
@@ -1476,6 +1525,15 @@ local function Tick(self, elapsed)
                 rp.timer:SetWidth(math.max(1, INNER * frac))
                 if frac < 0.25 then
                     rp.timer:SetColorTexture(1, 0.3, 0.25, 0.6 + 0.4 * math.abs(math.sin(now * 6)))
+                    rp.timerSpark:SetVertexColor(1, 0.3, 0.25)
+                elseif frac < 0.5 then
+                    -- the last half: the accent warms up towards orange before the red of the last seconds
+                    local k = (0.5 - frac) / 0.25
+                    local ar, ag, ab = Theme.Accent()
+                    local nr, ng, nb = ns.RGB("near")
+                    local r, g, b = ar + (nr - ar) * k, ag + (ng - ag) * k, ab + (nb - ab) * k
+                    rp.timer:SetColorTexture(r, g, b, 0.9)
+                    rp.timerSpark:SetVertexColor(r, g, b)
                 end
             else
                 -- no countdown known: a short light sweeps back and forth while the group decides
