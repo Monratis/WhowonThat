@@ -1,4 +1,4 @@
--- Who Won That: the roll window: drop queue, roll resolution, ties, luck tracking and events.
+-- Who Won That: the roll window: drop queue, roll resolution, ties and events.
 -- Frame construction, animations and rendering live in src/RollWindowUI.lua (shared via ns.RW).
 local _, ns = ...
 
@@ -14,7 +14,6 @@ local MUTED = RW.MUTED
 
 local SPIN = 0.8            -- seconds a number spins before it lands (it has been spinning since the player chose)
 -- the deciding (last) number spins longer, its row pulsing: how long depends on the item (src/RollFX.lua)
-local LUCK_MIN_ROLLS = 3    -- rolls a player needs before the lucky / unlucky badge can go to them
 local PHOTO_FINISH = 3      -- a win by this many points or less is called a photo finish
 local REVEAL_GAP = 0.4      -- seconds between two numbers landing (weakest first, the best one last)
 local FAST_GAP = 0.25       -- the same while more drops are waiting
@@ -30,9 +29,8 @@ local known = {}        -- [dropKey] = drop table, or false for an item that is 
 local knownCount = 0
 local queue = {}        -- drops waiting to be shown, in the order the game asked for the rolls
 local current           -- the drop on screen in roll mode
--- Both live in the run (ns.summaryRun.board / .luck), which is saved, so a /reload keeps the board.
+-- It lives in the run (ns.summaryRun.board), which is saved, so a /reload keeps the board.
 local results = {}      -- finished wins for the board: { item, full, short, class, isSelf, kind, tag, roll }
-local luck = {}         -- [short name] = { n = rolls, sum = total } over the run (for the Lucky / Unlucky badges)
 local resultsRun        -- ns.summaryRun the results belong to
 local rollTimers = {}   -- [itemID] = { endsAt, duration } from START_LOOT_ROLL (only items we may roll on)
 local userClosed        -- run the player closed the window for: the board stays away until the next run
@@ -42,7 +40,6 @@ local history = {}      -- finished drops the chat lines point to, oldest first
 
 RW.queue = queue
 RW.results = results
-RW.luck = luck
 RW.rollTimers = rollTimers
 
 local Advance, Idle, Retire
@@ -79,20 +76,19 @@ local function CheckRun()
     if run and run ~= resultsRun then
         resultsRun = run
         run.board = type(run.board) == "table" and run.board or {}
-        run.luck = type(run.luck) == "table" and run.luck or {}
-        results, luck = run.board, run.luck
-        RW.results, RW.luck = results, luck
+        results = run.board
+        RW.results = results
         userClosed = nil
     elseif not run and resultsRun then
         -- the run ended with the group: later rolls (open world) must not land on its saved board
         resultsRun = nil
-        results, luck = {}, {}
-        RW.results, RW.luck = results, luck
+        results = {}
+        RW.results = results
     end
 end
 
 -- One player, one key: WoW Forever characters carry a surname ("Monra Greytusk"), and names may carry "-Realm".
--- The first word is the key that joins the group, the rolls, the wins and the luck of one player; the whole name
+-- The first word is the key that joins the group, the rolls and the wins of one player; the whole name
 -- (p.full) is what is shown.
 local function ShortName(full)
     local name = ns.ShortName(full)
@@ -215,42 +211,6 @@ function Early.IdleSpin(p, d)
     return not d.done and p.st ~= nil and p.st.kind ~= "pass" and not p.out and not p.roll and not p.revealAt
 end
 
--- Every number rolled in the run counts, not only the winning ones.
-local function RecordLuck(d)
-    for _, p in ipairs(d.list) do
-        if Rolls(p) then
-            local e = luck[p.short]
-            if not e then
-                e = { n = 0, sum = 0 }
-                luck[p.short] = e
-            end
-            e.n, e.sum = e.n + 1, e.sum + p.roll
-        end
-    end
-end
-
--- The players with the highest and the lowest average roll (at least LUCK_MIN_ROLLS rolls, two players needed).
-local function LuckBadges()
-    local hi, lo, count
-    count = 0
-    for short, e in pairs(luck) do
-        if e.n >= LUCK_MIN_ROLLS then
-            count = count + 1
-            local avg = e.sum / e.n
-            if not hi or avg > hi.avg then
-                hi = { short = short, avg = avg }
-            end
-            if not lo or avg < lo.avg then
-                lo = { short = short, avg = avg }
-            end
-        end
-    end
-    if count < 2 or hi.avg == lo.avg then
-        return nil, nil
-    end
-    return hi, lo
-end
-
 RW.Enabled = Enabled
 RW.CheckRun = CheckRun
 RW.ShortName = ShortName
@@ -259,7 +219,6 @@ RW.Rolls = Rolls
 RW.Better = Better
 RW.Leader = Leader
 RW.DisplayOrder = DisplayOrder
-RW.LuckBadges = LuckBadges
 RW.IdleSpin = Early.IdleSpin
 RW.TieTied = Tie.Tied
 RW.TiePending = Tie.Pending
@@ -641,7 +600,6 @@ local function AddResult(d)
         return
     end
     CheckRun()
-    RecordLuck(d)
     if d.allPassed or not p then
         return
     end
@@ -870,8 +828,8 @@ local function Update(key, info, finished, demo)
     end
 end
 
--- Plays a finished drop again from the start (a click on its chat line): a copy, so the board and the luck
--- numbers do not count it twice.
+-- Plays a finished drop again from the start (a click on its chat line): a copy, so the board does not count it
+-- twice.
 local function Replay(old)
     if old.replaying and not old.replaying.retired then
         return -- already on screen or waiting

@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.24.1
+
+- The star and skull "Lucky" / "Unlucky" badges next to names on the loot board are gone: they only added clutter.
+
 ## 4.24.0
 
 - **Full names**: the roll window, the loot board and the dungeon summary show a character's first name and surname. In the roll window and on the board the surname sits under the first name, a little fainter.
