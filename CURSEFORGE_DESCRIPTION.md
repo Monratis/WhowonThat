@@ -44,6 +44,8 @@ Off by default. Turn it on and every result goes to party or raid chat as one sh
 
 If more people in the group have the addon, only one of them posts it, so there's no spam.
 
+Pick which item qualities get posted (say, only blues and purples), and give raids their own settings - or turn announcements off in raids only.
+
 ## Dungeon summary
 
 After the last boss a small button shows up with what you and the others got. Click it for the full list. `/wwt summary` opens the last one again.

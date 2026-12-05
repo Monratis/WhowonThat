@@ -1,0 +1,100 @@
+-- Announcements limited to chosen item qualities, and separate announcement settings for a raid.
+local World = require("world")
+local item = World.item
+
+local GREEN, BLUE, EPIC = "1eff00", "0070dd", "a335ee"
+
+-- Me alone with two group mates who do not run the addon's announcements, so every line is mine.
+local function group(w, kind, saved)
+    local me = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved })
+    local a = w:addClient({ name = "Brakk", class = "WARRIOR" })
+    local b = w:addClient({ name = "Seluna", class = "PRIEST" })
+    w:formGroup({ me, a, b }, kind)
+    w:encounter(100, "Hogger")
+    return me
+end
+
+local function drop(w, id, name, color)
+    w:drop(100, item(id, name, color)):roll("Brakk", "need", 74):roll("Seluna", "greed", 55)
+        :roll("Monra", "pass"):finish("Brakk")
+end
+
+local function sentText(c)
+    local parts = {}
+    for _, m in ipairs(c.sent) do parts[#parts + 1] = m.text end
+    return table.concat(parts, "\n")
+end
+
+return {
+    { "only the checked qualities are announced", function(w, t)
+        local me = group(w, "party", { announce = "all", announceQ2 = false, announceQ3 = false })
+        drop(w, 31, "Green Boots", GREEN)
+        drop(w, 32, "Blue Helm", BLUE)
+        drop(w, 33, "Epic Sword", EPIC)
+        w:advance(30)
+        local said = sentText(me)
+        t.lacks(said, "Green Boots")
+        t.lacks(said, "Blue Helm")
+        t.has(said, "Epic Sword")
+    end },
+
+    { "an unchecked quality is still shown in the roll window", function(w, t)
+        local me = group(w, "party", { announce = "all", announceQ2 = false })
+        drop(w, 31, "Green Boots", GREEN)
+        w:advance(2)
+        t.has(World.screen(me), "Green Boots")
+        w:advance(28)
+        t.lacks(sentText(me), "Green Boots")
+    end },
+
+    { "a raid follows the party settings by default", function(w, t)
+        local me = group(w, "raid", { announce = "all", announceQ2 = false })
+        drop(w, 31, "Green Boots", GREEN)
+        drop(w, 33, "Epic Sword", EPIC)
+        w:advance(30)
+        local said = sentText(me)
+        t.lacks(said, "Green Boots")
+        t.has(said, "Epic Sword")
+        t.eq(me.sent[1].channel, "RAID")
+    end },
+
+    { "raid off: nothing is posted in a raid", function(w, t)
+        local me = group(w, "raid", { announce = "all", announceRaid = "off" })
+        drop(w, 33, "Epic Sword", EPIC)
+        w:advance(30)
+        t.count(me.sent, 0)
+    end },
+
+    { "raid off does not silence a party", function(w, t)
+        local me = group(w, "party", { announce = "all", announceRaid = "off" })
+        drop(w, 33, "Epic Sword", EPIC)
+        w:advance(30)
+        t.has(sentText(me), "Epic Sword")
+    end },
+
+    { "raid own settings: its own qualities and detail, the party ones do not matter", function(w, t)
+        local me = group(w, "raid", { announce = "off", announceRaid = "all", detailRaid = "winner",
+            raidQ1 = false, raidQ2 = false, raidQ3 = false })
+        drop(w, 32, "Blue Helm", BLUE)
+        drop(w, 33, "Epic Sword", EPIC)
+        w:advance(30)
+        local said = sentText(me)
+        t.lacks(said, "Blue Helm")
+        t.has(said, "Epic Sword")
+        t.has(said, "Brakk")
+        t.lacks(said, "Seluna") -- winner only
+    end },
+
+    { "party detail still applies in a party while the raid has its own", function(w, t)
+        local me = group(w, "party", { announce = "all", detail = "all", announceRaid = "all", detailRaid = "winner" })
+        drop(w, 33, "Epic Sword", EPIC)
+        w:advance(30)
+        t.has(sentText(me), "Seluna")
+    end },
+
+    { "a hand-edited raid mode or detail goes back to the default", function(w, t)
+        local me = group(w, "party", { announceRaid = "bogus", detailRaid = "everything" })
+        t.eq(me.ns.db.announceRaid, "same")
+        t.eq(me.ns.db.detailRaid, "all")
+    end },
+}

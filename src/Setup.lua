@@ -518,7 +518,7 @@ local function SampleAnnouncement()
         winner, R("Seluna", "PRIEST", S.NeedMainSpec, 52), R("Thorgrim", "PALADIN", S.NeedMainSpec, 31),
         R("Rax", "ROGUE", S.Greed), R("Morv", "MAGE", S.Pass),
     } }
-    local ok, lines = pcall(ns.AnnounceLines, info)
+    local ok, lines = pcall(ns.AnnounceLines, info, nil, ns.db.detail)
     return ok and type(lines) == "table" and lines or nil
 end
 

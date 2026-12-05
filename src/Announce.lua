@@ -60,8 +60,25 @@ ns.pendingCount = 0
 local MAX_PENDING = 100
 local WipeOutbox
 
+-- The announcement settings of the group we are in: a raid has its own, unless they are set to follow the party
+-- ones; every other group (party, Dungeon Finder) uses the party settings.
+-- on = announcing here, detail = "all" / "rolls" / "winner", quality = the prefix of the quality switches.
+local function AnnounceProfile()
+    local db = ns.db
+    if IsInRaid and IsInRaid() and db.announceRaid ~= "same" then
+        return { on = db.announceRaid == "all", detail = db.detailRaid, quality = "raidQ" }
+    end
+    return { on = db.announce == "all", detail = db.detail, quality = "announceQ" }
+end
+
+-- Announcing in the group we are in now.
 local function AnnounceActive()
-    return ns.db and ns.db.announce == "all"
+    return ns.db ~= nil and AnnounceProfile().on
+end
+
+-- Announcing in some kind of group: group chat is watched and claims are kept even before a raid is formed.
+local function AnnounceAnywhere()
+    return ns.db ~= nil and (ns.db.announce == "all" or ns.db.announceRaid == "all")
 end
 
 local function ItemIDOf(link)
@@ -503,7 +520,10 @@ local function AnnounceName(full)
     local short = ShortName(full)
     return short:match("^(%S+)") or short
 end
-local function AnnounceLines(info, encounterID)
+-- detail: "all" (winner, rolls and passes), "rolls" (no passes) or "winner"; nil = the setting of the group we are in
+local function AnnounceLines(info, encounterID, detail)
+    detail = detail or AnnounceProfile().detail
+    local showRolls, showPass = detail ~= "winner", detail ~= "winner" and detail ~= "rolls"
     local item = info.itemHyperlink
     local head = (announcedOnce and ANNOUNCE_PREFIX_SHORT or ANNOUNCE_PREFIX) .. item
     -- the "already said" flags are only set once the line was really sent (see Commit / PumpQueue)
@@ -546,10 +566,10 @@ local function AnnounceLines(info, encounterID)
 
     local winner = info.winner
     local others, passers = {}, {}
-    if ns.db.rolls then
+    if showRolls then
         for _, r in ipairs(info.rollInfos or {}) do
             local st = STATE_INFO[r.state]
-            if st and UsableName(r.playerName) and ns.db[st.kind] and not (r.isWinner and ns.db.wins) then
+            if st and UsableName(r.playerName) and (showPass or st.kind ~= "pass") and not r.isWinner then
                 if st.kind == "pass" then
                     passers[#passers + 1] = AnnounceName(r.playerName)
                 else
@@ -570,7 +590,7 @@ local function AnnounceLines(info, encounterID)
     local function GroupStart(st)
         return MARK[st.kind] .. (st.tag and (" " .. st.tag) or "") .. " "
     end
-    if ns.db.wins and type(winner) == "table" and UsableName(winner.playerName) then
+    if type(winner) == "table" and UsableName(winner.playerName) then
         local wst = STATE_INFO[winner.state]
         if wst then
             tokens[#tokens + 1] = { " - ", "won by " .. GroupStart(wst) .. Entry(winner, wst, true) }
@@ -677,6 +697,18 @@ end
 -- (e.g. during encounters) or when you are not in a group.
 -- key = the drop's "enc:key" (loot history only): when given, the claim goes to the other addons right before the
 -- public line is queued, so their own pending announcement of this drop is cancelled at once.
+-- The setting that decides whether an item of this quality is announced: grey and white share one switch, and the
+-- legendary one also covers anything above it (artifact, heirloom). An item whose quality cannot be read is
+-- announced: better one line too many than a win nobody hears about.
+local function QualityAnnounced(link, prefix)
+    local _, _, _, quality = ns.ItemQualityColorRaw(link)
+    if type(quality) ~= "number" then
+        return true
+    end
+    local slot = math.max(1, math.min(5, math.floor(quality)))
+    return ns.db[prefix .. slot] ~= false
+end
+
 local function Announce(info, encounterID, key)
     local winner = info.winner
     if not AnnounceActive() then
@@ -687,6 +719,10 @@ local function Announce(info, encounterID, key)
         return false
     end
     if not info.allPassed and (type(winner) ~= "table" or not UsableName(winner.playerName)) then
+        return false
+    end
+    local profile = AnnounceProfile()
+    if not QualityAnnounced(item, profile.quality) then
         return false
     end
     if ChatLocked() then
@@ -703,7 +739,7 @@ local function Announce(info, encounterID, key)
     if key then
         SendComm("A:" .. key .. ":" .. ItemIDOf(item), channel) -- best effort; failure changes nothing else
     end
-    local lines, commit = AnnounceLines(info, encounterID)
+    local lines, commit = AnnounceLines(info, encounterID, profile.detail)
     Enqueue(lines, send, commit)
     return true
 end
@@ -742,6 +778,6 @@ ns.AnnounceActive, ns.DropKey, ns.InAnyGroup, ns.IsSelfSender, ns.IsCheapItem = 
 ns.ItemIDOf, ns.MAX_PENDING, ns.OnAddonMessage, ns.OnGroupChat = ItemIDOf, MAX_PENDING, OnAddonMessage, OnGroupChat
 ns.OnGroupRosterUpdate, ns.ProcessDrop, ns.RegisterComm, ns.SendVersionSoon = OnGroupRosterUpdate, ProcessDrop, RegisterComm, SendVersionSoon
 ns.StartVersionCheck, ns.SendComm, ns.GroupChannel = StartVersionCheck, SendComm, GroupChannel
-ns.RemindNewerVersion = RemindNewerVersion
+ns.RemindNewerVersion, ns.AnnounceAnywhere = RemindNewerVersion, AnnounceAnywhere
 ns.AnnounceLines = AnnounceLines -- the setup guide shows what the group would read
 ns.WipeCoordination, ns.pendingDrops = WipeCoordination, pendingDrops

@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.25.0
+
+- Group announcements can be limited to item qualities: tick which ones are posted (grey/white, green, blue, purple, orange). The roll window still shows every item.
+- Raids can have their own announcement settings: the same as the party (default), off, or their own detail level and qualities - for example only epics in a raid while the party gets everything.
+
 ## 4.24.4
 
 - Auto Greed on items worth less than 1 gold is now on by default (also for players who had it off at the old default; set it to 0 to turn it off).
