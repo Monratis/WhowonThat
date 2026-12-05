@@ -50,6 +50,9 @@ function World:addClient(spec)
         if spec.savedVariables.windowHintSeen == nil then spec.savedVariables.windowHintSeen = true end
         -- the auto roll scenarios were written for a 10 second countdown; 39_auto_delay checks the real default
         if spec.savedVariables.autoDelay == nil then spec.savedVariables.autoDelay = 10 end
+        -- and with auto Greed below a value off (the old default); 39_auto_delay checks the new one
+        if spec.savedVariables.cheapGreedOn == nil then spec.savedVariables.cheapGreedOn = true end
+        if spec.savedVariables.autoGreedBelow == nil then spec.savedVariables.autoGreedBelow = 0 end
     end
     local c = Wow.new(spec)
     c.world = self

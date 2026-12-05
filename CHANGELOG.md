@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.24.4
+
+- Auto Greed on items worth less than 1 gold is now on by default (also for players who had it off at the old default; set it to 0 to turn it off).
+- Right-click a roll button with an auto roll countdown to cancel the countdown and pick yourself. The button's tooltip and the setup guide say so too.
+- In large raids, the roll window now caps at 12 rows, showing the top rolls and pinning your own row below them when it falls outside.
+- Player names in Cyrillic and CJK scripts now render properly using font families instead of boxes.
+
 ## 4.24.3
 
 - "Auto Greed on items worth less than" now limits every auto Greed rule: an item worth that much or more never gets an auto Greed, not even a material, a gem, much lower gear or gear your class cannot use. Items with no known value are not affected.

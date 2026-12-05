@@ -52,7 +52,7 @@ After the last boss a small button shows up with what you and the others got. Cl
 
 **Wishlist:** Alt-click an item in the loot book to wish for it. When it drops or its roll starts you get a message on screen, in chat and a sound. A gear in the book's corner opens the settings.
 
-**Optional auto rolls** (off until you turn them on): Greed on items below a value you choose, Greed or Pass on items your class would not use. Never Need, and a countdown on the button (20 seconds by default, you set it) lets you pick yourself first.
+**Auto rolls**: Greed on items below a value you choose (1 gold by default, 0 turns it off), Greed or Pass on items your class would not use. Never Need, and a countdown on the button (20 seconds by default, you set it) lets you pick yourself first. Right-click the button to cancel the countdown.
 
 ## Also
 

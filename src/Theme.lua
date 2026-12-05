@@ -8,6 +8,21 @@ local AddEdges, GOLD_B, GOLD_G, GOLD_R = ns.AddEdges, ns.GOLD_B, ns.GOLD_G, ns.G
 local FLAT_BG = { 0.05, 0.05, 0.06, 0.92 }
 local FLAT_EDGE = { 0, 0, 0, 1 }
 local DEFAULT_FONT = "Fonts\\FRIZQT__.TTF"
+local ALPHABETS = { "roman", "russian", "korean", "simplifiedchinese", "traditionalchinese" }
+local FALLBACK_GLYPHS = {
+    russian = "Fonts\\FRIZQT___CYR.TTF",
+    korean = "Fonts\\2002.TTF",
+    simplifiedchinese = "Fonts\\ARKai_T.ttf",
+    traditionalchinese = "Fonts\\bLEI00D.TTF",
+}
+local CLIENT_CJK = ({
+    koKR = "korean", zhCN = "simplifiedchinese", zhTW = "traditionalchinese",
+})[GetLocale and GetLocale() or ""]
+local families = {}
+local familySet = setmetatable({}, { __mode = "k" })
+local loadedPaths = {}
+local familySeq = 0
+local fontProbe
 
 -- EllesmereUI hands its skinning toolkit to a callback at login (only while the player has skinning enabled for us).
 local euiSkin
@@ -168,21 +183,173 @@ local function FontInfo()
     return (type(STANDARD_TEXT_FONT) == "string" and STANDARD_TEXT_FONT) or DEFAULT_FONT, ""
 end
 
+local function FallbackFont()
+    return (type(STANDARD_TEXT_FONT) == "string" and STANDARD_TEXT_FONT) or DEFAULT_FONT
+end
+
+local function FontPathLoads(path)
+    if type(path) ~= "string" or path == "" then
+        return false
+    end
+    if loadedPaths[path] then
+        return true
+    end
+    if not CreateFrame then
+        loadedPaths[path] = true
+        return true
+    end
+    if not fontProbe then
+        local holder = CreateFrame("Frame")
+        if holder and holder.Hide then
+            holder:Hide()
+        end
+        fontProbe = holder and holder:CreateFontString()
+    end
+    if not (fontProbe and fontProbe.SetFont) then
+        loadedPaths[path] = true
+        return true
+    end
+    local ok, loaded = pcall(fontProbe.SetFont, fontProbe, path, 12, "")
+    local valid = ok and loaded ~= false and fontProbe:GetFont() ~= nil
+    if valid then
+        loadedPaths[path] = true
+    end
+    return valid
+end
+
+-- True when `path` itself draws Cyrillic, so Russian names stay in the UI font instead of switching faces.
+local function PathDrawsCyrillic(path)
+    if GetLocale and GetLocale() == "ruRU" then
+        return true
+    end
+    if type(path) == "string" and path:lower():find("frizqt___cyr", 1, true) then
+        return true
+    end
+    if type(EllesmereUI) == "table" and type(EllesmereUI._FontPathCyrillic) == "function" then
+        local ok, yes = pcall(EllesmereUI._FontPathCyrillic, path)
+        if ok and yes then
+            return true
+        end
+    end
+    return false
+end
+
+local function SetShadow(obj, hasOutline)
+    if obj and obj.SetShadowOffset then
+        pcall(obj.SetShadowOffset, obj, 1, -1)
+    end
+    if obj and obj.SetShadowColor then
+        pcall(obj.SetShadowColor, obj, 0, 0, 0, hasOutline and 0 or 0.8) -- an outline needs no shadow under it
+    end
+end
+
+-- A font family lets one FontString render Latin in the UI font while Cyrillic, Korean and Chinese fall back
+-- to the client's glyph faces instead of tofu boxes. Plain fs:SetFont pins a single file for good.
+local function GetFontFamily(path, size, flags)
+    local create = type(CreateFontFamily) == "function" and CreateFontFamily or nil
+    if not create then
+        return nil
+    end
+    if not FontPathLoads(path) then
+        path = FallbackFont()
+    end
+    size = math.max(1, math.floor((size or 12) * 4 + 0.5) / 4)
+    flags = type(flags) == "string" and flags or ""
+    local byPath = families[path]
+    if not byPath then
+        byPath = {}
+        families[path] = byPath
+    end
+    local bySize = byPath[size]
+    if not bySize then
+        bySize = {}
+        byPath[size] = bySize
+    end
+    local cached = bySize[flags]
+    if cached ~= nil then
+        return cached or nil
+    end
+    local cyrillic = PathDrawsCyrillic(path)
+    local members = {}
+    for i, alphabet in ipairs(ALPHABETS) do
+        local file = path
+        if alphabet == "russian" then
+            if not cyrillic then
+                file = FALLBACK_GLYPHS.russian
+            end
+        elseif alphabet ~= "roman" and alphabet ~= CLIENT_CJK then
+            file = FALLBACK_GLYPHS[alphabet]
+        end
+        members[i] = { alphabet = alphabet, file = file, height = size, flags = flags }
+    end
+    familySeq = familySeq + 1
+    local ok, fam = pcall(create, "WhoWonThatFontFamily" .. familySeq, members)
+    if not (ok and fam) then
+        bySize[flags] = false
+        return nil
+    end
+    local hasOutline = flags:find("OUTLINE") ~= nil
+    SetShadow(fam, hasOutline)
+    if fam.GetFontObjectForAlphabet then
+        for _, alphabet in ipairs(ALPHABETS) do
+            local okM, member = pcall(fam.GetFontObjectForAlphabet, fam, alphabet)
+            if okM and member then
+                SetShadow(member, hasOutline)
+            end
+        end
+    end
+    familySet[fam] = true
+    bySize[flags] = fam
+    return fam
+end
+
+local function ApplyFont(fs, path, size, flags)
+    flags = type(flags) == "string" and flags or ""
+    local fam = fs and fs.SetFontObject and GetFontFamily(path, size, flags)
+    if fam then
+        local cur = fs.GetFontObject and fs:GetFontObject()
+        if cur == fam then
+            return
+        end
+        if cur and familySet[cur] then
+            if pcall(fs.SetFontObject, fs, fam) then
+                return
+            end
+        else
+            local justifyH = fs.GetJustifyH and fs:GetJustifyH()
+            local justifyV = fs.GetJustifyV and fs:GetJustifyV()
+            local r, g, b, a
+            if fs.GetTextColor then
+                r, g, b, a = fs:GetTextColor()
+            end
+            if pcall(fs.SetFontObject, fs, fam) then
+                if type(justifyH) == "string" and fs.SetJustifyH then
+                    pcall(fs.SetJustifyH, fs, justifyH)
+                end
+                if type(justifyV) == "string" and fs.SetJustifyV then
+                    pcall(fs.SetJustifyV, fs, justifyV)
+                end
+                if type(r) == "number" and fs.SetTextColor then
+                    pcall(fs.SetTextColor, fs, r, g, b, a)
+                end
+                return
+            end
+        end
+    end
+    if not pcall(fs.SetFont, fs, path, size, flags) or not fs:GetFont() then
+        -- the game's own font fits the client's language (Cyrillic, Korean, Chinese); FRIZQT only as the last resort
+        pcall(fs.SetFont, fs, FallbackFont(), size, flags:find("OUTLINE") and "OUTLINE" or "")
+    end
+    SetShadow(fs, flags:find("OUTLINE") ~= nil)
+end
+
 -- Sets a font string in the UI's font. `outline` adds an outline (big numbers stay readable on any background).
 local function SetFont(fs, size, outline)
     local path, flags = FontInfo()
     if outline and not flags:find("OUTLINE") then
         flags = (flags == "" and "OUTLINE") or (flags .. ", OUTLINE")
     end
-    if not pcall(fs.SetFont, fs, path, size, flags) or not fs:GetFont() then
-        -- the game's own font fits the client's language (Cyrillic, Korean, Chinese); FRIZQT only as the last resort
-        local fallback = (type(STANDARD_TEXT_FONT) == "string" and STANDARD_TEXT_FONT) or DEFAULT_FONT
-        pcall(fs.SetFont, fs, fallback, size, outline and "OUTLINE" or "")
-    end
-    if fs.SetShadowOffset then
-        fs:SetShadowOffset(1, -1)
-        fs:SetShadowColor(0, 0, 0, flags:find("OUTLINE") and 0 or 0.8) -- an outline needs no shadow under it
-    end
+    ApplyFont(fs, path, size, flags)
 end
 
 -- Under a flat UI a font string made from one of the game's font objects takes the UI's font at its own size;
@@ -196,11 +363,12 @@ local function MatchFont(fs)
         return fs
     end
     local path, size, flags = fs:GetFont()
-    size = type(size) == "number" and size > 0 and math.floor(size + 0.5) or 12
+    size = type(size) == "number" and not (issecretvalue and issecretvalue(size)) and size > 0
+        and math.floor(size + 0.5) or 12
     if Kind() ~= "blizzard" then
         SetFont(fs, math.max(size, MIN_TEXT_SIZE))
-    elseif size < MIN_TEXT_SIZE and type(path) == "string" then
-        pcall(fs.SetFont, fs, path, MIN_TEXT_SIZE, flags or "")
+    elseif size < MIN_TEXT_SIZE and type(path) == "string" and not (issecretvalue and issecretvalue(path)) then
+        ApplyFont(fs, path, MIN_TEXT_SIZE, type(flags) == "string" and flags or "")
     end
     return fs
 end

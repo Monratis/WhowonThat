@@ -97,6 +97,14 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if type(ns.db.autoGreedBelow) ~= "number" or ns.db.autoGreedBelow < 0 then
             ns.db.autoGreedBelow = 0
         end
+        -- 4.24.4 turned auto Greed below 1 gold on by default: players who still had it at the old default (off)
+        -- get it once; anyone who turns it off again keeps it off.
+        if ns.db.cheapGreedOn ~= true then
+            if ns.db.autoGreedBelow == 0 then
+                ns.db.autoGreedBelow = DEFAULTS.autoGreedBelow
+            end
+            ns.db.cheapGreedOn = true
+        end
         if type(ns.db.autoDelay) ~= "number" or ns.db.autoDelay < 3 or ns.db.autoDelay > 60 then
             ns.db.autoDelay = DEFAULTS.autoDelay
         end

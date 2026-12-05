@@ -64,4 +64,34 @@ return {
         t.eq(me.ns.db.autoDelay, 20)
         t.eq(#me.errors, 0)
     end },
+
+    { "a right-click on the counting button cancels the auto roll and rolls nothing", function(w, t)
+        local me = group(w, { autoGreedBelow = 20, autoDelay = 10 })
+        me.startRoll(1, link(CHEAP, "Cheap Gloves"), 60)
+        wait(w, 3)
+        local b
+        for _, f in ipairs(me.frames) do
+            if f.def and f.def.type == 2 and f.entry then b = f end
+        end
+        t.ok(b ~= nil, "the Greed button of the roll")
+        t.ok(b.entry.auto ~= nil, "a countdown runs")
+        b:GetScript("OnClick")(b, "RightButton")
+        t.eq(#me.rolledOn, 0, "the right-click rolls nothing")
+        t.ok(b.entry.auto == nil, "the countdown is gone")
+        wait(w, 20)
+        t.eq(#me.rolledOn, 0, "and it does not come back")
+        t.eq(#me.errors, 0)
+    end },
+
+    { "auto Greed below 1 gold is on by default, also for a player who had the old default", function(w, t)
+        local fresh = w:addClient({ name = "Anna", class = "MAGE", items = ITEMS, savedVariables = false })
+        t.eq(fresh.ns.db.autoGreedBelow, 100, "a new install")
+        local old = w:addClient({ name = "Olaf", class = "MAGE", items = ITEMS, savedVariables = { autoGreedBelow = 0, cheapGreedOn = false } })
+        t.eq(old.ns.db.autoGreedBelow, 100, "the old default (off) is turned on once")
+        local chose = w:addClient({ name = "Cleo", class = "MAGE", items = ITEMS,
+            savedVariables = { autoGreedBelow = 0, cheapGreedOn = true } })
+        t.eq(chose.ns.db.autoGreedBelow, 0, "turned off again after the change: stays off")
+        local own = w:addClient({ name = "Dirk", class = "MAGE", items = ITEMS, savedVariables = { autoGreedBelow = 50 } })
+        t.eq(own.ns.db.autoGreedBelow, 50, "a value of your own is kept")
+    end },
 }
