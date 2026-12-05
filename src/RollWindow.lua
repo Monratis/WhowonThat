@@ -288,7 +288,7 @@ local function Celebrate(d)
                 rp.burst:SetVertexColor(look.fr, look.fg, look.fb, tier.burst)
                 Play(rp.burstAnim)
             end
-            if p.row then
+            if p.row and p.row:IsShown() then
                 if tier.power > 0 then
                     FlashRow(p.row, look.fr, look.fg, look.fb)
                 end
@@ -418,7 +418,7 @@ local function Settle(d, p)
     local win = RW.Win()
     if d == current and win then
         RenderRoll()
-        if p.row then
+        if p.row and p.row:IsShown() then
             Play(p.row.numPop)
             if Rolls(p) then
                 p.row.fxStart = GetTime()
@@ -428,7 +428,7 @@ local function Settle(d, p)
                 FlashRow(p.row, 1, 1, 1) -- overtaken: the new leader lights up
             end
         end
-        if newLeader and before.isSelf and before.row then
+        if newLeader and before.isSelf and before.row and before.row:IsShown() then
             FlashRow(before.row, 1, 0.2, 0.15) -- you lost the lead: your row flashes red
         end
         if #d.list <= 10 then
@@ -479,7 +479,7 @@ function Tie.Settle(d, p)
     local win = RW.Win()
     if d == current and win then
         RenderRoll()
-        if p.row then
+        if p.row and p.row:IsShown() then
             Play(p.row.numPop)
             if d.leader == p then
                 FlashRow(p.row, 1, 1, 1)

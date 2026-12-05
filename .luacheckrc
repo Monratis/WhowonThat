@@ -37,6 +37,7 @@ globals = {
     "ChatFrame_AddMessageEventFilter",
     "ChatFrame_SendTell",
     "CreateColor",
+    "CreateFontFamily",
     "CreateFrame",
     "CreateSettingsButtonInitializer",
     "DEFAULT_CHAT_FRAME",

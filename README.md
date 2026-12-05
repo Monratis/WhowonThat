@@ -18,7 +18,7 @@ Made for **WoW Forever** (Midnight engine, Interface `16001`). No other addon ne
 - **Class-colored names** (your custom palette if you use one) and a ninja icon on ninja loot: a Need roll on an item that is not for that class (armor or a weapon it can't use, another class's relic, wrong stats); a yellow one when the class could use it but not in the spec the player plays now.
 - **Your language** - settings, windows and messages follow the game's language (English, German, French, Spanish, Italian, Portuguese, Russian, Korean, Chinese) or the language you pick in the settings. Messages to the group are always in English.
 - **Wishlist** - Alt-click an item in the loot book to wish for it; when it drops or its roll starts you get a message on screen, in chat and a sound.
-- **Optional auto rolls** (off by default) - Greed on items below a value you set, Greed or Pass on items your class would not use. Never Need; a countdown on the button (20 seconds by default, you set it) lets you pick yourself first.
+- **Auto rolls** - Greed on items below a value you set (1 gold by default, 0 turns it off), Greed or Pass on items your class would not use. Never Need; a countdown on the button (20 seconds by default, you set it) lets you pick yourself first, and a right-click on the button cancels it.
 - **Optional group announcement** (off by default) - all results to party/raid, next to the roll window; everyone's rolls, winner + Need/Greed, or winner only; skips items another player already posted.
 
 ## Quick start

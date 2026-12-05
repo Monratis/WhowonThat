@@ -193,8 +193,25 @@ local function ButtonEnter(self)
     GameTooltip:Show()
 end
 
-local function ButtonClick(self)
+-- A right-click stops the auto roll countdown and leaves the pick to you; it never rolls.
+local function CancelAuto(e)
+    e.auto, e.demoAuto, e.noAuto = nil, nil, true
+    for _, b in ipairs(e.row.buttons) do
+        SetCount(b, nil)
+    end
+    if GameTooltip and GameTooltip:IsShown() then
+        GameTooltip:Hide()
+    end
+end
+
+local function ButtonClick(self, button)
     local e = self.entry
+    if button == "RightButton" then
+        if e and (e.auto or e.demoAuto) then
+            CancelAuto(e)
+        end
+        return
+    end
     if e and e.demo and self.usable then
         e.demoAuto = nil -- your own pick stops the demo's auto roll, as it does a real one
         for _, b in ipairs(e.row.buttons) do
@@ -281,6 +298,7 @@ local function MakeRow(parent)
         b:SetScript("OnEnter", ButtonEnter)
         b:SetScript("OnLeave", ns.ItemButtonLeave)
         b:SetScript("OnClick", ButtonClick)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp") -- right: cancel the auto roll
         -- seconds left until an auto roll picks this button
         b.count = b:CreateFontString(nil, "OVERLAY")
         Theme.SetFont(b.count, 18, true)
@@ -512,7 +530,7 @@ local AUTO_RETRY_FOR = 5 -- seconds an item without a decision is asked again (i
 
 -- Starts the countdown when a rule picks a roll for the item. Too little time left: the player decides.
 local function TryAuto(e, now)
-    if e.auto or e.chosenAt or e.picked or not ns.AutoRoll.Active() then
+    if e.auto or e.chosenAt or e.picked or e.noAuto or not ns.AutoRoll.Active() then
         return
     end
     local rollType, why = ns.AutoRoll.Decide(e.link, RollInfo(e.id))

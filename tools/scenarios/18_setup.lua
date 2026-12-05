@@ -173,7 +173,7 @@ return {
         click(c, "Letters N / G instead of Need / Greed icons")
         t.eq(c.ns.db.letterIcons, true)
         t.ok(letters(), "the sample buttons show N")
-        t.lacks(World.screen(c), "Auto roll in 20 s")
+        t.has(World.screen(c), "Auto roll in 20 s", "auto Greed below 1 gold is on from the start")
         click(c, "Auto Greed on junk (materials, gems, much lower item level)")
         t.has(World.screen(c), "Auto roll in 20 s: Greed", "the default delay")
         t.ok((World.screen(c) .. "\n"):find("%[Button%][^\n]-%f[%d]20%f[%D]"), "20 on the Greed button")

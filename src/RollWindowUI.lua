@@ -21,6 +21,8 @@ local BOARD_ROW_H = 34       -- name over the surname, item icons beside them
 local TILE, TILE_GAP = 20, 4
 local NAME_COL_MIN, NAME_COL_MAX = 104, 160 -- class icon + name column of the board (grows with the width)
 local MAX_BOARD_ROWS = 12
+local MAX_ROLL_ROWS = 12
+local SELF_GAP = 6            -- small gap before our own row when it sits pinned below the top rolls
 local MISSED_BY = 5         -- you lost by this many points or less: the window tells you
 local CHAT_GAP_ABOVE, CHAT_GAP_BELOW = 36, -40 -- clear of the chat tabs above and the edit box below
 local FX_TIME = 0.9
@@ -445,6 +447,7 @@ local function ApplyWidth(w)
     rp.status:SetWidth(INNER - ICON - 8 - 8)
     rp.qglow:SetWidth(math.floor(W * 0.8))
     rp.timerBg:SetWidth(INNER)
+    rp.selfSep:SetWidth(INNER)
     rp.shine.move:SetOffset(INNER + 60, 0)
     bp.line:SetWidth(INNER)
     bp.hint:SetWidth(INNER - 8)
@@ -588,6 +591,10 @@ local function BuildRollPane(rp)
     rp.queue:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -28, -11)
     rp.more = Text(rp, 11) -- "+N" under the last row when a big raid has more players than fit on the screen
     rp.more:SetPoint("BOTTOMLEFT", rp, "BOTTOMLEFT", PAD + 2, 4)
+    rp.selfSep = rp:CreateTexture(nil, "ARTWORK")
+    rp.selfSep:SetHeight(1)
+    rp.selfSep:SetWidth(INNER)
+    rp.selfSep:Hide()
     rp.value = Text(rp, 11) -- the auction house value, when a price addon knows the item
     rp.value:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -10, -26)
     rp.value:SetJustifyH("RIGHT")
@@ -1291,37 +1298,71 @@ function RenderRoll()
     end
     table.sort(order, RW.DisplayOrder)
     local leader = RW.Leader(d)
-    -- only as many player rows as fit on the screen at the window's scale: a big raid's list would run off it
+    -- Cap at MAX_ROLL_ROWS (12), or fewer if the screen at this scale cannot fit that many.
     local fit = math.huge
     local screen, ws, us = UIParent:GetHeight(), win:GetEffectiveScale(), UIParent:GetEffectiveScale()
     if screen and ws and us and ws > 0 then
         fit = math.max(5, math.floor((screen * us / ws - ROLL_HEAD - FOOT - 24) / ROW_H))
     end
+    local limit = math.min(MAX_ROLL_ROWS, fit)
+    local meIdx
     for i, p in ipairs(order) do
-        local row = p.row
-        if not row then
-            row = Take(rollRows)
-            row.shownSt, row.y, row.fxStart, row.dx = nil, nil, nil, 0
-            row.sweepStart, row.nextSpin, row.nextTieSpin = nil, nil, nil
-            row.sweep:Hide()
-            for _, anim in ipairs({ row.flashAnim, row.crownPop, row.choicePop, row.letterPop, row.numPop }) do
-                if anim and anim.Stop then
-                    anim:Stop()
-                end
-            end
-            p.row = row
+        if p.isSelf then
+            meIdx = i
+            break
         end
-        row.ty = ROLL_HEAD + (math.min(i, fit) - 1) * ROW_H
-        if not row.y then
-            row.y = row.ty
-            PlaceRow(row)
-        end
-        row:SetShown(i <= fit) -- the rows past the screen: passed, not chosen yet, or lowest / still spinning
-        PaintRollRow(row, p, d, leader, i)
     end
-    local cut = math.max(0, #order - fit)
+    -- When more players roll than fit, keep the best rolls and pin our own row at the bottom if it dropped below.
+    local pinnedSelf = #order > limit and meIdx ~= nil and meIdx > limit
+    local shownCount = math.min(#order, limit)
+    local shownSlot = {}
+    for i = 1, (pinnedSelf and shownCount - 1 or shownCount) do
+        shownSlot[order[i]] = i
+    end
+    if pinnedSelf then
+        shownSlot[order[meIdx]] = shownCount
+    end
+    for _, p in ipairs(order) do
+        local slot = shownSlot[p]
+        if slot then
+            local row = p.row
+            if not row then
+                row = Take(rollRows)
+                row.shownSt, row.y, row.fxStart, row.dx = nil, nil, nil, 0
+                row.sweepStart, row.nextSpin, row.nextTieSpin = nil, nil, nil
+                row.sweep:Hide()
+                for _, anim in ipairs({ row.flashAnim, row.crownPop, row.choicePop, row.letterPop, row.numPop }) do
+                    if anim and anim.Stop then
+                        anim:Stop()
+                    end
+                end
+                p.row = row
+            elseif not row:IsShown() then
+                row.y = nil -- returned from off-list: place at its new slot instead of sliding from old Y
+            end
+            row.ty = ROLL_HEAD + (slot - 1) * ROW_H + ((pinnedSelf and slot == shownCount) and SELF_GAP or 0)
+            if not row.y then
+                row.y = row.ty
+                PlaceRow(row)
+            end
+            row:Show()
+            PaintRollRow(row, p, d, leader, slot)
+        elseif p.row then
+            p.row.fxStart = nil
+            p.row:Hide()
+        end
+    end
+    rp.selfSep:SetShown(pinnedSelf)
+    if pinnedSelf then
+        rp.selfSep:ClearAllPoints()
+        rp.selfSep:SetPoint("TOPLEFT", rp, "TOPLEFT", PAD,
+            -(ROLL_HEAD + (shownCount - 1) * ROW_H + math.floor((SELF_GAP - 2) / 2)))
+        rp.selfSep:SetColorTexture(ar, ag, ab, 0.35)
+    end
+    local cut = math.max(0, #order - shownCount)
     rp.more:SetText(cut > 0 and (MUTED .. "+" .. cut .. "|r") or "")
-    win:SetHeight(ROLL_HEAD + math.max(math.min(#order, fit), 1) * ROW_H + FOOT + (cut > 0 and 10 or 0))
+    win:SetHeight(ROLL_HEAD + math.max(shownCount, 1) * ROW_H + (pinnedSelf and SELF_GAP or 0) + FOOT
+        + (cut > 0 and 10 or 0))
     StartAnimating()
 end
 
@@ -1540,7 +1581,7 @@ local function Tick(self, elapsed)
         end
         for _, p in ipairs(d.list) do
             local row = p.row
-            if row then
+            if row and row:IsShown() then
                 if row.y ~= row.ty then
                     busy = true
                     row.y = row.y + (row.ty - row.y) * math.min(1, elapsed * 12)
