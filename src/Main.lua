@@ -78,7 +78,8 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         -- leftovers of old test versions: no longer used, so they do not stay in the saved file
         -- (and the settings of the chat block, which the roll window replaced in 4.10)
         for _, k in ipairs({ "boot", "mainLoaded", "debug", "schema", "transmog", "errors", "strings", "colors",
-            "frame", "format", "hideOthers", "classColors", "header", "hideWhenAnnounced", "layout", "chatBlock", "hintSeen" }) do
+            "frame", "format", "hideOthers", "classColors", "header", "hideWhenAnnounced", "layout", "chatBlock", "hintSeen",
+            "rolls", "need", "greed", "de", "pass", "wins" }) do
             ns.db[k] = nil
         end
         -- the "Only my wins" announce mode was removed; saved "mine" becomes "all" (accepted by the author:

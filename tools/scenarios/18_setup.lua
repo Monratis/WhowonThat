@@ -140,7 +140,7 @@ return {
         t.eq(c.ns.db.announce, "all")
         click(c, "Winner only")
         t.eq(c.ns.db.detail, "winner")
-        t.eq(c.ns.db.rolls, false, "ApplyDetail ran")
+        t.lacks(World.screen(c), "Seluna", "the sample line follows the detail")
         click(c, "1")
         click(c, "Deutsch")
         t.eq(c.ns.db.language, "deDE")

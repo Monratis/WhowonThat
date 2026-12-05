@@ -19,7 +19,7 @@ Made for **WoW Forever** (Midnight engine, Interface `16001`). No other addon ne
 - **Your language** - settings, windows and messages follow the game's language (English, German, French, Spanish, Italian, Portuguese, Russian, Korean, Chinese) or the language you pick in the settings. Messages to the group are always in English.
 - **Wishlist** - Alt-click an item in the loot book to wish for it; when it drops or its roll starts you get a message on screen, in chat and a sound.
 - **Auto rolls** - Greed on items below a value you set (1 gold by default, 0 turns it off), Greed or Pass on items your class would not use. Never Need; a countdown on the button (20 seconds by default, you set it) lets you pick yourself first, and a right-click on the button cancels it.
-- **Optional group announcement** (off by default) - all results to party/raid, next to the roll window; everyone's rolls, winner + Need/Greed, or winner only; skips items another player already posted.
+- **Optional group announcement** (off by default) - all results to party/raid, next to the roll window; everyone's rolls, winner + Need/Greed, or winner only; skips items another player already posted. You choose which item qualities are posted, and a raid can have its own settings (or none).
 
 ## Quick start
 

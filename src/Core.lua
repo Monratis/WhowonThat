@@ -6,16 +6,22 @@
 local ADDON, ns = ...
 
 local DEFAULTS = {
-    rolls = true,       -- master switch: show other players' rolls
-    need = true,        -- show Need rolls
-    greed = true,       -- show Greed rolls
-    de = true,          -- (raw mode only) Disenchant rolls, if the game has them
-    pass = true,        -- show passes
-    wins = true,        -- show who won / that everyone passed
     byBoss = true,      -- always on: the boss name in announcements
     flagUnusable = true, -- always on: red X on Need rolls for armor the class cannot wear
-    announce = "off",   -- send results to group chat: "off" or "all" (an old "mine" is migrated to "all" on load)
+    announce = "off",   -- send results to party / instance chat: "off" or "all" (an old "mine" becomes "all" on load)
     detail = "all",     -- how much an announcement says: "winner", "rolls" (winner + Need/Greed) or "all" (also passes)
+    announceQ1 = true,  -- announce poor and common (grey / white) items
+    announceQ2 = true,  -- announce uncommon (green) items
+    announceQ3 = true,  -- announce rare (blue) items
+    announceQ4 = true,  -- announce epic (purple) items
+    announceQ5 = true,  -- announce legendary (orange) and better items
+    announceRaid = "same", -- in a raid: "same" (the party settings above), "off" or "all" (the raid settings below)
+    detailRaid = "all", -- how much a raid announcement says, like detail
+    raidQ1 = true,      -- in a raid: announce poor and common items
+    raidQ2 = true,      -- in a raid: announce uncommon items
+    raidQ3 = true,      -- in a raid: announce rare items
+    raidQ4 = true,      -- in a raid: announce epic items
+    raidQ5 = true,      -- in a raid: announce legendary and better items
     showValues = true,  -- show item values: the best of auction price (with a price addon), vendor and disenchant value
     minValueSilver = 20, -- with a price addon: items worth less than this many silver are not shown or announced (0 = off)
     language = "auto",  -- language of settings and messages: "auto" (the game's language) or a locale such as "deDE"

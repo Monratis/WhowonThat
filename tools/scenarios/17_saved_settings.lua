@@ -8,6 +8,9 @@ local CHOSEN = {
     rollButtons = false, letterIcons = true, autoUnusable = "pass", autoGreedBelow = 50,
     autoJunk = true,
     announce = "all", detail = "rolls",
+    announceQ1 = false, announceQ2 = false, announceQ3 = false, announceQ4 = false, announceQ5 = false,
+    announceRaid = "all", detailRaid = "winner",
+    raidQ1 = false, raidQ2 = false, raidQ3 = false, raidQ4 = false, raidQ5 = false,
     summary = "mine", showValues = false, minValueSilver = 0,
 }
 

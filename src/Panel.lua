@@ -2,17 +2,18 @@
 local _, ns = ...
 
 local L = ns.L
-local AnnounceActive, DEFAULTS = ns.AnnounceActive, ns.DEFAULTS
+local AnnounceAnywhere, DEFAULTS = ns.AnnounceAnywhere, ns.DEFAULTS
 local SummaryCall, WipeCoordination = ns.SummaryCall, ns.WipeCoordination
 
 local f = CreateFrame("Frame") -- the event frame (its events are registered in Main.lua)
 local GROUP_EVENTS = { "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
     "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER" }
 
--- Group chat is only watched while announcements are on: with "off" the addon receives no group chat at all.
+-- Group chat is only watched while announcements are on (for a party or a raid): with both off the addon receives
+-- no group chat at all.
 local function UpdateGroupEvents()
     if not f then return end
-    local on = AnnounceActive()
+    local on = AnnounceAnywhere()
     for i = 1, #GROUP_EVENTS do
         if on then
             f:RegisterEvent(GROUP_EVENTS[i])
@@ -25,18 +26,18 @@ local function UpdateGroupEvents()
     end
 end
 
--- The panel offers one "detail" choice; it sets the individual switches the display code reads.
+-- The detail choices (party and raid) and the raid mode: anything unknown (a hand-edited file) goes back to the
+-- default, so the announcement and the panel's dropdowns always see a valid value.
+local DETAILS = { all = true, rolls = true, winner = true }
+local RAID_MODES = { same = true, off = true, all = true }
 local function ApplyDetail()
-    local detail = ns.db.detail
-    ns.db.wins = true
-    ns.db.de = true
-    if detail == "winner" then
-        ns.db.rolls, ns.db.need, ns.db.greed, ns.db.pass = false, true, true, true
-    elseif detail == "rolls" then
-        ns.db.rolls, ns.db.need, ns.db.greed, ns.db.pass = true, true, true, false
-    else
-        ns.db.detail = "all"
-        ns.db.rolls, ns.db.need, ns.db.greed, ns.db.pass = true, true, true, true
+    for _, key in ipairs({ "detail", "detailRaid" }) do
+        if not DETAILS[ns.db[key]] then
+            ns.db[key] = DEFAULTS[key]
+        end
+    end
+    if not RAID_MODES[ns.db.announceRaid] then
+        ns.db.announceRaid = DEFAULTS.announceRaid
     end
 end
 
@@ -50,7 +51,9 @@ local ON_CHANGE = {
     end,
     rollButtons = function() SummaryCall(ns.LootFrames.Apply) end,
     announce = UpdateGroupEvents,
+    announceRaid = UpdateGroupEvents,
     detail = ApplyDetail,
+    detailRaid = ApplyDetail,
     summary = function() SummaryCall(ns.Summary.Refresh) end,
     showValues = function()
         SummaryCall(ns.Theme.Restyle) -- the roll window keeps its header: the value in it is drawn again
@@ -67,6 +70,22 @@ local function SettingChanged(key)
     if ON_CHANGE[key] then
         ON_CHANGE[key]()
     end
+end
+
+-- The name of a quality switch in the game's own words and the quality's color; 1 covers poor and common.
+local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+local function QualityName(q)
+    local word = _G["ITEM_QUALITY" .. q .. "_DESC"]
+    word = type(word) == "string" and word ~= "" and word or QUALITY_NAMES[q]
+    local c = type(ITEM_QUALITY_COLORS) == "table" and ITEM_QUALITY_COLORS[q]
+    local hex = type(c) == "table" and type(c.hex) == "string" and c.hex
+    return hex and (hex .. word .. "|r") or word
+end
+local function QualityLabel(slot)
+    if slot == 1 then
+        return QualityName(0) .. " / " .. QualityName(1)
+    end
+    return QualityName(slot)
 end
 
 -- The menu of accent colors: { value, label } in the order of ns.ACCENTS
@@ -331,11 +350,37 @@ local function RegisterPanel()
         { "rolls", L("detail_rolls"), L("detail_rolls_tip") },
         { "winner", L("detail_winner"), L("detail_winner_tip") },
     }, ON_CHANGE.detail)
-    if detailInit and detailInit.SetParentInitializer and announceInit then
-        -- only meaningful while announcements are on
-        detailInit:SetParentInitializer(announceInit, function()
-            return ns.db.announce ~= "off"
-        end)
+    -- a child setting is greyed out while its parent says it does not apply
+    local function Under(init, parent, applies)
+        if init and init.SetParentInitializer and parent then
+            init:SetParentInitializer(parent, applies)
+        end
+    end
+    local function PartyOn()
+        return ns.db.announce ~= "off"
+    end
+    Under(detailInit, announceInit, PartyOn)
+    for slot = 1, 5 do
+        Under(AddBool(group, "announceQ" .. slot, QualityLabel(slot), L("announce_quality_tip")), announceInit, PartyOn)
+    end
+
+    -- the raid: the party settings above, nothing, or its own detail and qualities
+    Header(group, L("hdr_raid"))
+    local raidInit = AddChoice(group, "announceRaid", L("announce_raid"), L("announce_raid_tip"), {
+        { "same", L("announce_raid_same"), L("announce_raid_same_tip") },
+        { "off", L("off"), L("announce_raid_off_tip") },
+        { "all", L("announce_raid_own"), L("announce_raid_own_tip") },
+    }, ON_CHANGE.announceRaid)
+    local function RaidOwn()
+        return ns.db.announceRaid == "all"
+    end
+    Under(AddChoice(group, "detailRaid", L("detail"), L("detail_tip"), {
+        { "all", L("detail_all"), L("detail_all_tip") },
+        { "rolls", L("detail_rolls"), L("detail_rolls_tip") },
+        { "winner", L("detail_winner"), L("detail_winner_tip") },
+    }, ON_CHANGE.detailRaid), raidInit, RaidOwn)
+    for slot = 1, 5 do
+        Under(AddBool(group, "raidQ" .. slot, QualityLabel(slot), L("announce_quality_tip")), raidInit, RaidOwn)
     end
 
     -- ===== Dungeon summary =====
