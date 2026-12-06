@@ -36,9 +36,9 @@ local DEFAULTS = {
     letterIcons = false, -- Need / Greed shown as the letters N / G instead of the dice and coin icons
     minimapButton = true, -- the button at the minimap (opens the loot book)
     minimapAngle = 215, -- where around the minimap the button sits, in degrees
-    autoUnusable = "off", -- auto roll on items your class would not use (ninja loot): "off", "greed" or "pass"
+    autoUnusable = "greed", -- auto roll on items your class would not use (ninja loot): "off", "greed" or "pass"
     autoGreedBelow = 100, -- auto Greed on items worth less than this many silver (0 = off); never auto Need
-    autoJunk = false,   -- auto Greed on materials, gems, consumables and gear below the item level you wear
+    autoJunk = true,    -- auto Greed on materials, gems, consumables and gear below the item level you wear
     autoDelay = 20,     -- seconds the countdown on a button runs before an auto roll is made
 }
 

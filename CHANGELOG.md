@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 4.27.3
+
+- Auto Greed on items your class cannot use and on junk (materials, gems, consumables, gear below your item level) is now on by default, also switched on once for existing players. Turn either off in the settings and it stays off.
+
 ## 4.27.2
 
 - Auto Greed on items worth under 1 gold is switched on once more for everyone who still had it off (including players who updated earlier); turning it off again afterwards sticks.
