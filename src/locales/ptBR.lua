@@ -123,6 +123,8 @@ ns.locales.ptBR = {
     price_none = "sem preço",
     values_opt = "Mostrar valor dos itens",
     values_opt_tip = "Mostra quanto vale cada item: o maior entre o preço na casa de leilões (com um addon de preços como Auctionator, TSM ou Booty Bay Broker), o preço de venda ao vendedor e, se você tiver Encantamento, quanto valem os materiais ao desencantá-lo.",
+    share_prices_opt = "Compartilhar preços da casa de leilões com o grupo",
+    share_prices_tip = "Quando um item cai, seu Auctionator informa ao grupo quão recente é a varredura e o que ele viu, e você usa a varredura mais recente do grupo. Só os itens que caem são enviados, não seu banco de preços. Preços de outros nunca sobrescrevem os dados do Auctionator.",
     auction_value = "Valor no leilão: %s",
     total_value = "Valor total: %s",
 
@@ -208,6 +210,7 @@ ns.locales.ptBR = {
     int_feat_colors = "Suas próprias cores de classe",
     value_tag_vendor = "vendedor",
     value_tag_de = "desenc.",
+    value_tag_group = "grupo",
     vendor_value = "Valor de venda: %s",
     disenchant_value = "Valor ao desencantar: %s",
     -- wishlist and auto rolls

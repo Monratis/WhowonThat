@@ -161,8 +161,53 @@ local function PriceSourceActive(name)
     return false
 end
 
--- Auction house price of an item link in copper from the first price addon that has one, or nil.
+-- Auctionator's own record of an item: its last seen price and the day that was scanned (days since 1970, rounded
+-- to the nearest UTC midnight, since Auctionator counts days from the player's local midnight). nil when it has none.
+local function AuctionatorScan(link)
+    local auctionator = _G.Auctionator
+    local db = type(auctionator) == "table" and auctionator.Database
+    local data = type(db) == "table" and db.db
+    local constants = type(auctionator) == "table" and auctionator.Constants
+    local day0 = type(constants) == "table" and Positive(constants.SCAN_DAY_0)
+    if type(data) ~= "table" or not day0 then
+        return nil
+    end
+    for _, key in ipairs(dbKeysByLink[link] or { tostring(ItemIDOf(link)) }) do
+        local entry = data[key]
+        if type(entry) == "table" and Positive(entry.m) and type(entry.h) == "table" then
+            local newest
+            for day in pairs(entry.h) do
+                day = tonumber(day)
+                if day and (not newest or day > newest) then
+                    newest = day
+                end
+            end
+            if newest then
+                return entry.m, math.floor((day0 + newest * 86400 + 43200) / 86400)
+            end
+        end
+    end
+    return nil
+end
+
+-- Does the group's scan of an item beat our own Auctionator? Only when it is from a later day, and not wildly
+-- different from what we see ourselves (one member cannot make an item look worthless or priceless).
+local function GroupScanWins(group, link)
+    local price, day = AuctionatorScan(link)
+    if not price then
+        return true
+    end
+    return day ~= nil and group.day > day and group.price * 10 >= price and group.price <= price * 10
+end
+
+-- Auction house price of an item link in copper from the first price addon that has one, or nil. With Auctionator,
+-- a newer scan told by someone in the group replaces its price; without any price addon knowing the item, the
+-- group's scan is all there is.
 local function AuctionPrice(link)
+    local group = ns.SharedPrices and ns.SharedPrices.Get(link)
+    if group and PriceSourceActive("Auctionator") and GroupScanWins(group, link) then
+        return group.price
+    end
     for _, provider in ipairs(PROVIDERS) do
         local ok, source = pcall(provider.present)
         if ok and source then
@@ -173,7 +218,7 @@ local function AuctionPrice(link)
             end
         end
     end
-    return nil
+    return group and group.price or nil
 end
 
 local BIND_ON_PICKUP = 1
@@ -272,6 +317,10 @@ local function PriceReport(link)
             report[#report + 1] = { name = provider.name, price = done and Positive(price) or nil }
         end
     end
+    local group = ns.SharedPrices and ns.SharedPrices.Get(link)
+    if group then
+        report[#report + 1] = { name = ns.L("value_tag_group"), price = group.price }
+    end
     -- the other values the window may show instead (it shows the highest)
     local facts = ItemFacts(link)
     if facts then
@@ -340,6 +389,12 @@ local function RunValue(run, mineOnly)
     return total, priced
 end
 
+-- Drops the remembered values, so the next ask reads the price addons (and the group's scans) again.
+local function ForgetPrices()
+    priceMemory, priceCount = {}, 0
+end
+
 -- ===== shared with the other files =====
+ns.AuctionatorScan, ns.ForgetPrices = AuctionatorScan, ForgetPrices
 ns.FormatMoney, ns.HasPriceSource, ns.ItemPrice, ns.PriceReport, ns.RunValue = FormatMoney, HasPriceSource, ItemPrice, PriceReport, RunValue
 ns.FitMoney, ns.PriceSourceActive = FitMoney, PriceSourceActive

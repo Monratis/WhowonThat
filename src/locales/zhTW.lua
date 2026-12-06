@@ -123,6 +123,8 @@ ns.locales.zhTW = {
     price_none = "無價格",
     values_opt = "顯示物品價值",
     values_opt_tip = "顯示每件物品的價值：取拍賣價格（需要 Auctionator、TSM 或 Booty Bay Broker 等價格插件）、商人售價，以及（如果你會附魔）分解材料價值中最高的一項。",
+    share_prices_opt = "與隊伍分享拍賣場價格",
+    share_prices_tip = "物品掉落時，你的 Auctionator 會告訴隊伍其掃描有多新以及看到的價格，你則使用隊伍中最新的掃描。只傳送掉落的物品，不會傳送整個價格資料庫。他人的價格不會覆蓋 Auctionator 自己的資料。",
     auction_value = "拍賣價值：%s",
     total_value = "總價值：%s",
 
@@ -208,6 +210,7 @@ ns.locales.zhTW = {
     int_feat_colors = "自訂職業顏色",
     value_tag_vendor = "商人",
     value_tag_de = "分解",
+    value_tag_group = "隊伍",
     vendor_value = "商人售價：%s",
     disenchant_value = "分解價值：%s",
     -- wishlist and auto rolls

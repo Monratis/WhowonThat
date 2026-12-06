@@ -23,6 +23,7 @@ local DEFAULTS = {
     raidQ4 = true,      -- in a raid: announce epic items
     raidQ5 = true,      -- in a raid: announce legendary and better items
     showValues = true,  -- show item values: the best of auction price (with a price addon), vendor and disenchant value
+    sharePrices = true, -- tell the group (and use what it tells us) the newest Auctionator scan of items that drop
     minValueSilver = 20, -- with a price addon: items worth less than this many silver are not shown or announced (0 = off)
     language = "auto",  -- language of settings and messages: "auto" (the game's language) or a locale such as "deDE"
     summary = "everyone", -- loot summary window at the end of a dungeon: "off", "mine" (only my items) or "everyone"

@@ -123,6 +123,8 @@ ns.locales.esES = {
     price_none = "sin precio",
     values_opt = "Mostrar valor de los objetos",
     values_opt_tip = "Muestra lo que vale cada objeto: lo más alto entre su precio en la casa de subastas (con un addon de precios como Auctionator, TSM o Booty Bay Broker), su precio de venta al vendedor y, si tienes Encantamiento, lo que valen sus materiales al desencantarlo.",
+    share_prices_opt = "Compartir precios de la casa de subastas con el grupo",
+    share_prices_tip = "Cuando cae un objeto, tu Auctionator avisa al grupo de lo reciente que es su escaneo y de lo que vio, y usas el escaneo más reciente del grupo. Solo se envían los objetos que caen, no tu base de precios. Los precios de otros nunca sobrescriben los datos de Auctionator.",
     auction_value = "Valor en subasta: %s",
     total_value = "Valor total: %s",
 
@@ -208,6 +210,7 @@ ns.locales.esES = {
     int_feat_colors = "Tus propios colores de clase",
     value_tag_vendor = "vendedor",
     value_tag_de = "desenc.",
+    value_tag_group = "grupo",
     vendor_value = "Valor de venta: %s",
     disenchant_value = "Valor al desencantar: %s",
     -- wishlist and auto rolls

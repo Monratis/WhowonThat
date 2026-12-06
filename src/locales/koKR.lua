@@ -123,6 +123,8 @@ ns.locales.koKR = {
     price_none = "가격 없음",
     values_opt = "아이템 가치 표시",
     values_opt_tip = "각 아이템의 가치를 표시합니다: 경매장 가격(Auctionator, TSM, Booty Bay Broker 같은 가격 애드온 필요), 상인 판매가, 그리고 마법부여가 있다면 마력 추출 재료의 가치 중 가장 높은 값입니다.",
+    share_prices_opt = "경매장 가격을 파티와 공유",
+    share_prices_tip = "아이템이 드롭되면 내 Auctionator가 스캔이 얼마나 최신인지와 확인한 가격을 파티에 알리고, 파티에서 가장 최근 스캔을 사용합니다. 드롭된 아이템만 전송하며 가격 데이터베이스 전체는 보내지 않습니다. 다른 사람의 가격이 Auctionator의 자체 데이터를 덮어쓰는 일은 없습니다.",
     auction_value = "경매장 가치: %s",
     total_value = "총 가치: %s",
 
@@ -208,6 +210,7 @@ ns.locales.koKR = {
     int_feat_colors = "사용자 직업 색상",
     value_tag_vendor = "상인",
     value_tag_de = "마력 추출",
+    value_tag_group = "파티",
     vendor_value = "상인 판매가: %s",
     disenchant_value = "마력 추출 가치: %s",
     -- wishlist and auto rolls

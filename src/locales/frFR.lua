@@ -123,6 +123,8 @@ ns.locales.frFR = {
     price_none = "pas de prix",
     values_opt = "Afficher la valeur des objets",
     values_opt_tip = "Affiche ce que vaut chaque objet : le plus élevé entre son prix à l'hôtel des ventes (avec un addon de prix comme Auctionator, TSM ou Booty Bay Broker), son prix chez le marchand et, si vous avez l'Enchantement, la valeur de ses composants de désenchantement.",
+    share_prices_opt = "Partager les prix de l'HV avec le groupe",
+    share_prices_tip = "Quand un objet tombe, votre Auctionator indique au groupe l'ancienneté de son scan et le prix vu, et vous utilisez le scan le plus récent du groupe. Seuls les objets tombés sont envoyés, pas votre base de prix. Les prix des autres n'écrasent jamais les données d'Auctionator.",
     auction_value = "Valeur à l'HV : %s",
     total_value = "Valeur totale : %s",
 
@@ -208,6 +210,7 @@ ns.locales.frFR = {
     int_feat_colors = "Vos propres couleurs de classe",
     value_tag_vendor = "marchand",
     value_tag_de = "désench.",
+    value_tag_group = "groupe",
     vendor_value = "Valeur marchand : %s",
     disenchant_value = "Valeur en désenchantement : %s",
     -- wishlist and auto rolls

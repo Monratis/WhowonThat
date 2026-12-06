@@ -123,6 +123,8 @@ ns.locales.deDE = {
     price_none = "kein Preis",
     values_opt = "Gegenstandswerte anzeigen",
     values_opt_tip = "Zeigt, was jeder Gegenstand wert ist: den höchsten Wert aus Auktionshauspreis (mit einem Preis-Addon wie Auctionator, TSM oder Booty Bay Broker), Händlerpreis und – wenn du Verzauberkunst hast – dem Erlös seiner Entzauberungsmaterialien.",
+    share_prices_opt = "Auktionspreise mit der Gruppe teilen",
+    share_prices_tip = "Wenn ein Gegenstand fällt, meldet dein Auctionator der Gruppe, wie aktuell sein Scan ist und was er gesehen hat, und du nutzt den neuesten Scan der Gruppe. Gesendet werden nur die gefallenen Gegenstände, nicht deine Preisdatenbank. Preise anderer überschreiben nie die Daten von Auctionator.",
     auction_value = "Auktionshauswert: %s",
     total_value = "Gesamtwert: %s",
 
@@ -208,6 +210,7 @@ ns.locales.deDE = {
     int_feat_colors = "Eigene Klassenfarben",
     value_tag_vendor = "Händler",
     value_tag_de = "Entz.",
+    value_tag_group = "Gruppe",
     vendor_value = "Händlerwert: %s",
     disenchant_value = "Entzauberungswert: %s",
     -- wishlist and auto rolls

@@ -59,6 +59,10 @@ local ON_CHANGE = {
         SummaryCall(ns.Theme.Restyle) -- the roll window keeps its header: the value in it is drawn again
         SummaryCall(ns.Summary.Refresh)
     end,
+    sharePrices = function()
+        ns.ForgetPrices()
+        SummaryCall(ns.Summary.Refresh)
+    end,
     accent = function()
         SummaryCall(ns.Theme.Restyle)
         SummaryCall(ns.Summary.Refresh)
@@ -391,6 +395,7 @@ local function RegisterPanel()
         { "off", L("off"), L("summary_off_tip") },
     }, ON_CHANGE.summary)
     AddBool(summary, "showValues", L("values_opt"), L("values_opt_tip"), ON_CHANGE.showValues)
+    AddBool(summary, "sharePrices", L("share_prices_opt"), L("share_prices_tip"), ON_CHANGE.sharePrices)
     -- items below this value (silver) are hidden from chat and not announced; 0 turns it off
     local minTip = L("min_value_tip")
     if not ns.HasPriceSource() then
