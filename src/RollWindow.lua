@@ -1451,8 +1451,21 @@ local function Demo(args)
     end)
 end
 
+-- A price from the group arrived: windows that are already open were drawn with the old one, so draw them again.
+local function OnPricesChanged()
+    if not RW.Win() then
+        return
+    end
+    if RW.Mode() == "roll" and current then
+        RenderRoll()
+    elseif RW.Mode() == "board" then
+        RenderBoard()
+    end
+end
+
 -- ===== shared with the other files =====
 ns.RollWindow = {
+    OnPricesChanged = OnPricesChanged,
     OnProgress = OnProgress, OnFinished = OnFinished, OnStartRoll = OnStartRoll, OnRollGone = OnRollGone, OnZone = OnZone,
     OnChatLoot = Tie.OnChatLoot, Skipped = Skipped,
     SetEnabled = SetEnabled, Open = Open, Toggle = Toggle, ResetPos = ResetPos, Demo = Demo,

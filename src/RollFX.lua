@@ -309,7 +309,7 @@ end
 
 -- ===== shared with the other files =====
 ns.RollFX = {
-    Look = Look, ValueBand = ValueBand, TIERS = TIERS,
+    Look = Look, PriceOf = PriceOf, ValueBand = ValueBand, TIERS = TIERS,
     NewEmitter = NewEmitter, Emit = Emit, Step = Step, ClearEmitter = ClearEmitter,
     NewRays = NewRays, StepRays = StepRays, NewEdge = NewEdge, ShowEdge = ShowEdge, SoundAny = SoundAny,
 }

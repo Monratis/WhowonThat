@@ -18,7 +18,7 @@ local function auctionator(client, price, daysAgo)
 end
 
 -- Monra (us) and Brakk in a party; Brakk's roll window opens on the helm, then the drop is rolled for.
-local function run(w, mine, theirs, settings, theirSettings)
+local function run(w, mine, theirs, settings, theirSettings, meToo)
     local me = w:addClient({ name = "Monra", class = "MAGE", savedVariables = settings or {} })
     local b = w:addClient({ name = "Brakk", class = "WARRIOR", savedVariables = theirSettings or {} })
     w:formGroup({ me, b })
@@ -29,6 +29,9 @@ local function run(w, mine, theirs, settings, theirSettings)
     auctionator(b, theirs[1], theirs[2])
     w:encounter(100, "Hogger")
     b.startRoll(1, helm, 30)
+    if meToo then
+        me.startRoll(1, helm, 30) -- the game opens the roll for every member, so each holder of a scan may announce it
+    end
     w:advance(6) -- the random wait before the announcement, then delivery
     w:drop(100, helm):roll("Brakk", "need", 74):finish("Brakk")
     w:advance(4)
@@ -52,11 +55,20 @@ return {
         t.lacks(screen, "1g", "not our own three day old price")
     end },
 
-    { "our own scan stays when it is as new as the group's", function(w, t)
-        local me = run(w, { 10000, 0 }, { 50000, 0 })
-        local screen = World.screen(me)
-        t.has(screen, "1g")
-        t.lacks(screen, "5g")
+    { "two scans of the same day: everyone ends on the lower price", function(w, t)
+        local me, b = run(w, { 50000, 0 }, { 10000, 0 })
+        t.has(World.screen(me), "1g")
+        t.lacks(World.screen(me), "5g")
+        t.has(World.screen(b), "1g")
+        t.lacks(World.screen(b), "5g")
+    end },
+
+    { "two scans of the same day: the holder of the lower price keeps it", function(w, t)
+        local me, b = run(w, { 10000, 0 }, { 50000, 0 }, nil, nil, true)
+        t.has(World.screen(me), "1g")
+        t.lacks(World.screen(me), "5g")
+        t.has(World.screen(b), "1g")
+        t.lacks(World.screen(b), "5g")
     end },
 
     { "an older scan in the group does not replace ours", function(w, t)
@@ -85,8 +97,8 @@ return {
         t.eq(priceMessages(b), 0)
     end },
 
-    { "a member whose scan is as new as the one just heard stays quiet", function(w, t)
-        local me, b = run(w, { 10000, 0 }, { 50000, 0 })
+    { "a member whose scan is the same as the one just heard stays quiet", function(w, t)
+        local me, b = run(w, { 10000, 0 }, { 10000, 0 })
         t.eq(priceMessages(b), 1)
         t.eq(priceMessages(me), 0)
     end },

@@ -1306,7 +1306,7 @@ end
 function Rarity.HeaderStale(rp, d)
     local qMark, qKind = ns.QuestItemMarker(d.item)
     local qKey = (qMark or "") .. ":" .. (qKind or "")
-    return rp.headerOf ~= d or rp.headerLoading or (rp.headerPawn and not ns.UpgradeAnswered(d.item))
+    return rp.headerOf ~= d or rp.headerLoading or rp.headerPrice ~= RollFX.PriceOf(d.item) or (rp.headerPawn and not ns.UpgradeAnswered(d.item))
         or rp.headerWish ~= (ns.Wishlist.Marker(d.item) ~= nil) or rp.headerQuest ~= qKey
 end
 
@@ -1329,6 +1329,7 @@ function Rarity.RenderHeader(rp, d)
         .. quality .. MUTED .. details .. "|r"
         .. (upgrade and ("  " .. upgrade) or qDone))
     rp.headerOf, rp.headerLoading, rp.headerWish = d, details == "", wish ~= nil
+    rp.headerPrice = look.price
     rp.headerQuest = (qMark or "") .. ":" .. (qKind or "")
     rp.headerPawn = type(_G.PawnIsReady) == "function" -- Pawn installed: its answer is checked on each redraw
 end
