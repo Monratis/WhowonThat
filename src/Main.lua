@@ -106,6 +106,14 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
             end
             ns.db.cheapGreedOn = true
         end
+        -- 4.27.2: the same once more for everyone still on 0 (players who updated while the first one-time switch
+        -- did not reach them, or who never saw the setting); turning it off afterwards sticks.
+        if ns.db.cheapGreedDefault ~= true then
+            if ns.db.autoGreedBelow == 0 then
+                ns.db.autoGreedBelow = DEFAULTS.autoGreedBelow
+            end
+            ns.db.cheapGreedDefault = true
+        end
         if type(ns.db.autoDelay) ~= "number" or ns.db.autoDelay < 3 or ns.db.autoDelay > 60 then
             ns.db.autoDelay = DEFAULTS.autoDelay
         end
