@@ -52,6 +52,7 @@ function World:addClient(spec)
         if spec.savedVariables.autoDelay == nil then spec.savedVariables.autoDelay = 10 end
         -- and with auto Greed below a value off (the old default); 39_auto_delay checks the new one
         if spec.savedVariables.cheapGreedOn == nil then spec.savedVariables.cheapGreedOn = true end
+        if spec.savedVariables.cheapGreedDefault == nil then spec.savedVariables.cheapGreedDefault = true end
         if spec.savedVariables.autoGreedBelow == nil then spec.savedVariables.autoGreedBelow = 0 end
     end
     local c = Wow.new(spec)
