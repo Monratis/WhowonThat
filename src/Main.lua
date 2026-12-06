@@ -93,7 +93,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
             ns.db.summary = DEFAULTS.summary
         end
         if ns.db.autoUnusable ~= "off" and ns.db.autoUnusable ~= "greed" and ns.db.autoUnusable ~= "pass" then
-            ns.db.autoUnusable = "off"
+            ns.db.autoUnusable = DEFAULTS.autoUnusable
         end
         if type(ns.db.autoGreedBelow) ~= "number" or ns.db.autoGreedBelow < 0 then
             ns.db.autoGreedBelow = 0
@@ -113,6 +113,15 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
                 ns.db.autoGreedBelow = DEFAULTS.autoGreedBelow
             end
             ns.db.cheapGreedDefault = true
+        end
+        -- 4.27.3: auto Greed on items your class cannot use and on junk is on by default; players still on the
+        -- old defaults (off) get it once, a later choice sticks.
+        if ns.db.autoDefaultsOn ~= true then
+            if ns.db.autoUnusable == "off" then
+                ns.db.autoUnusable = DEFAULTS.autoUnusable
+            end
+            ns.db.autoJunk = true
+            ns.db.autoDefaultsOn = true
         end
         if type(ns.db.autoDelay) ~= "number" or ns.db.autoDelay < 3 or ns.db.autoDelay > 60 then
             ns.db.autoDelay = DEFAULTS.autoDelay

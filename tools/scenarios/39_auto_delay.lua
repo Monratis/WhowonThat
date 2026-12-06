@@ -94,6 +94,14 @@ return {
         local earlier = w:addClient({ name = "Pete", class = "MAGE", items = ITEMS,
             savedVariables = { autoGreedBelow = 0, cheapGreedOn = true, cheapGreedDefault = false } })
         t.eq(earlier.ns.db.autoGreedBelow, 100, "still off after the first switch: turned on once more")
+        local old2 = w:addClient({ name = "Quin", class = "MAGE", items = ITEMS,
+            savedVariables = { autoJunk = false, autoUnusable = "off", autoDefaultsOn = false } })
+        t.eq(old2.ns.db.autoJunk, true, "auto Greed on junk is turned on once")
+        t.eq(old2.ns.db.autoUnusable, "greed", "auto Greed on unusable items is turned on once")
+        local kept = w:addClient({ name = "Rhea", class = "MAGE", items = ITEMS,
+            savedVariables = { autoJunk = false, autoUnusable = "pass", autoDefaultsOn = true } })
+        t.eq(kept.ns.db.autoJunk, false, "turned off after the change: stays off")
+        t.eq(kept.ns.db.autoUnusable, "pass", "a choice of your own is kept")
         local own = w:addClient({ name = "Dirk", class = "MAGE", items = ITEMS, savedVariables = { autoGreedBelow = 50 } })
         t.eq(own.ns.db.autoGreedBelow, 50, "a value of your own is kept")
     end },

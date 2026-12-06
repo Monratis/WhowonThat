@@ -6,7 +6,7 @@ local CHOSEN = {
     language = "deDE", minimapButton = false, accent = "blue", accentCustom = "40c0ff",
     rollWindow = false, rollWinFade = 0, chatLine = false,
     rollButtons = false, letterIcons = true, autoUnusable = "pass", autoGreedBelow = 50,
-    autoJunk = true, sharePrices = false,
+    autoJunk = false, sharePrices = false,
     announce = "all", detail = "rolls",
     announceQ1 = false, announceQ2 = false, announceQ3 = false, announceQ4 = false, announceQ5 = false,
     announceRaid = "all", detailRaid = "winner",
