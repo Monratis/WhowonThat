@@ -18,7 +18,7 @@ Made for WoW Forever.
 
 ## What it does
 
-When something drops, the window pops up above your chat. You see the item, who picks Need, Greed or Pass as they pick it, and then the numbers come in one by one, lowest first, so the winner is always the last to land. The bars are in class colors and every class has its own little animation when its number comes in.
+When something drops, the window pops up above your chat. You see the item, who picks Need, Greed or Pass as they pick it, and then the reels spin together and lock in one by one in unpredictable order, keeping the winner a surprise until the last contenders settle. The bars are in class colors and every class has its own little animation when its number comes in.
 
 If anyone needs, greed rolls don't count, so those players are greyed out right away.
 

@@ -260,6 +260,7 @@ function Chosen(e, rollType, auto)
     end
     row.chosen:SetText(def and (MUTED .. Label(def) .. (auto and (" " .. L("auto_tag")) or "") .. "|r") or "")
     row.chosen:Show()
+    Anim.Play(row.chosenPop)
 end
 
 local function SlotFor(parent, size)
@@ -332,6 +333,8 @@ local function MakeRow(parent)
     row.bar = row:CreateTexture(nil, "ARTWORK", nil, 1)
     row.bar:SetHeight(5)
     row.bar:SetPoint("LEFT", row.barBg, "LEFT")
+    row.fadeIn = Anim.MakePop(row, 1, 0.16)
+    row.chosenPop = Anim.MakePop(row.chosen, 1.3, 0.22)
     return row
 end
 
@@ -426,6 +429,7 @@ end
 
 local function TakeRow()
     local row = table.remove(rowPool) or MakeRow()
+    row:SetAlpha(1)
     row:Show()
     return row
 end
@@ -613,6 +617,13 @@ local function PromptTick()
         if (e.chosenAt and now - e.chosenAt >= CHOSEN_HOLD) or (left and left <= 0) then
             Remove(e.id)
         elseif left then
+            if e.chosenAt then
+                local fadeStart = CHOSEN_HOLD - 0.25
+                local age = now - e.chosenAt
+                if age > fadeStart then
+                    e.row:SetAlpha(math.max(0, 1 - (age - fadeStart) / 0.25))
+                end
+            end
             if e.demo then
                 DemoAutoTick(e, now)
             else
@@ -727,6 +738,7 @@ local function Add(id)
     entries[#entries + 1] = e
     Fill(e)
     Layout()
+    Anim.Play(e.row.fadeIn)
     TryAuto(e, e.addedAt)
 end
 
@@ -793,6 +805,7 @@ local function Demo()
         e.row = TakeRow()
         entries[#entries + 1] = e
         Fill(e)
+        Anim.Play(e.row.fadeIn)
     end
     Layout()
     return true
@@ -859,12 +872,12 @@ local function ToastTick(self, elapsed)
     end
     RollFX.Step(self.motes, elapsed)
     if now >= self.hideAt then
-        local a = 1 - (now - self.hideAt) / 0.4
-        if a <= 0 then
+        local k = math.min(1, (now - self.hideAt) / 0.4)
+        if k >= 1 then
             self:Hide()
             ShowNextToast()
         else
-            self:SetAlpha(a)
+            self:SetAlpha((1 - k) * (1 - k))
         end
     end
 end
@@ -880,6 +893,9 @@ local function BuildToast()
     f:SetSize(TOAST_W, TOAST_H)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
+    if f.SetClipsChildren then
+        f:SetClipsChildren(true)
+    end
     f:EnableMouse(true)
     f:SetScript("OnMouseUp", Dismiss)
     Theme.Panel(f)
