@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 4.27.5
+
+- Shared prices: everyone in the group now ends up with the same price. A roll window that was already open kept the price it was opened with and never showed the group's newer scan; it now updates when the scan arrives.
+- Shared prices: two scans from the same day no longer leave each member with their own number; the lower price wins for everybody.
+
 ## 4.27.4
 
 - Roll window: "Rolling..." and the winner line ("X wins!") are centered on the caption strip under the item.

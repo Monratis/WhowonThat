@@ -190,14 +190,14 @@ local function AuctionatorScan(link)
     return nil
 end
 
--- Does the group's scan of an item beat our own Auctionator? Only when it is from a later day, and not wildly
--- different from what we see ourselves (one member cannot make an item look worthless or priceless).
+-- Does the group's scan of an item beat our own Auctionator? Only by the group's shared rule (a later day, or the
+-- lower price on the same day), and not wildly different from what we see ourselves (one member cannot make an item look worthless or priceless).
 local function GroupScanWins(group, link)
     local price, day = AuctionatorScan(link)
     if not price then
         return true
     end
-    return day ~= nil and group.day > day and group.price * 10 >= price and group.price <= price * 10
+    return day ~= nil and ns.SharedPrices.Beats(group.price, group.day, price, day) and group.price * 10 >= price and group.price <= price * 10
 end
 
 -- Auction house price of an item link in copper from the first price addon that has one, or nil. With Auctionator,

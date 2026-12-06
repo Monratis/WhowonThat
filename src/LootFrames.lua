@@ -1248,8 +1248,15 @@ if events then
     end)
 end
 
+-- A price from the group arrived: the rows already on screen were filled with the old one.
+local function OnPricesChanged()
+    for _, e in ipairs(entries) do
+        RefreshEntry(e)
+    end
+end
+
 -- ===== shared with the other files =====
-ns.LootFrames = { Toast = Toast, Apply = Apply, GameSounded = GameSounded, SampleRow = SampleRow, Demo = Demo }
+ns.LootFrames = { OnPricesChanged = OnPricesChanged, Toast = Toast, Apply = Apply, GameSounded = GameSounded, SampleRow = SampleRow, Demo = Demo }
 ns.EnsureRollButtons, ns.RollButtonsPreview, ns.PlaceRollButtons = EnsurePrompt, Preview, function()
     if prompt then
         Place()

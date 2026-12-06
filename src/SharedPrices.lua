@@ -45,9 +45,15 @@ local function Get(link)
     return nil
 end
 
+-- One rule everybody applies, so that all members settle on the same scan: the newer day wins, and two scans of the
+-- same day go to the lower price (a tie must not leave each member with their own number).
+local function Beats(price, day, otherPrice, otherDay)
+    return day > otherDay or (day == otherDay and price < otherPrice)
+end
+
 local function Remember(id, price, day)
     local old = received[id]
-    if old and old.day >= day then
+    if old and not Beats(price, day, old.price, old.day) then
         return false
     end
     if not old then
@@ -79,8 +85,8 @@ local function Flush()
     end
     for _, entry in ipairs(list) do
         local heard = received[entry.id]
-        -- someone told the group a scan as new as ours while we waited: nothing to add
-        if not (heard and heard.day >= entry.day) then
+        -- someone told the group a scan as good as ours while we waited: nothing to add
+        if not (heard and not Beats(entry.price, entry.day, heard.price, heard.day)) then
             parts[#parts + 1] = entry.id .. "," .. entry.price .. "," .. entry.day
             sentAt[entry.id] = GetTime()
             if #parts >= MAX_ENTRIES then
@@ -111,8 +117,8 @@ local function Offer(link)
     end
     price = math.floor(price)
     local heard = received[id]
-    if heard and heard.day >= day then
-        return -- the group already knows a scan as new as ours
+    if heard and not Beats(price, day, heard.price, heard.day) then
+        return -- the group already knows a scan as good as ours
     end
     queued[id] = true
     queuedList[#queuedList + 1] = { id = id, price = price, day = day }
@@ -168,6 +174,12 @@ local function OnAddonMessage(prefix, text, channel, sender)
     end
     if changed and ns.ForgetPrices then
         ns.ForgetPrices() -- the windows ask the price addons again, now including the group's scans
+        if ns.RollWindow then
+            ns.RollWindow.OnPricesChanged() -- and the ones already open show the new price
+        end
+        if ns.LootFrames then
+            ns.LootFrames.OnPricesChanged()
+        end
     end
 end
 
@@ -178,4 +190,4 @@ local function Start()
 end
 
 -- ===== shared with the other files =====
-ns.SharedPrices = { Start = Start, OnRoll = OnRoll, Get = Get }
+ns.SharedPrices = { Start = Start, OnRoll = OnRoll, Get = Get, Beats = Beats }
