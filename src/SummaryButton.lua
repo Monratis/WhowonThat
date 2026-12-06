@@ -1,7 +1,8 @@
--- Who Won That: dungeon loot summary: pop-up button and opening rules.
+﻿-- Who Won That: dungeon loot summary: pop-up button and opening rules.
 local _, ns = ...
 
 local ART, AddEdges, ClassColor, GOLD_B = ns.ART, ns.AddEdges, ns.ClassColor, ns.GOLD_B
+local ItemTexture, ItemQualityColorRaw = ns.ItemTexture, ns.ItemQualityColorRaw
 local GOLD_G, GOLD_R, Gradient, MUTED_B = ns.GOLD_G, ns.GOLD_R, ns.Gradient, ns.MUTED_B
 local MUTED_G, MUTED_R, OpenSummary, Print = ns.MUTED_G, ns.MUTED_R, ns.OpenSummary, ns.Print
 local SUMMARY_DOT, VisibleCount = ns.SUMMARY_DOT, ns.VisibleCount
@@ -10,10 +11,14 @@ local SummaryAccent, MatchFont = ns.SummaryAccent, ns.MatchFont
 -- ----- the pop-up button -----
 -- At the end of a dungeon the window does not pop up by itself: a small pulsing button appears (like a toast),
 -- a click opens the summary, right-click dismisses it. Draggable (position remembered), gone after 10 minutes.
-local SUMMARY_BTN_W, SUMMARY_BTN_H = 290, 58
-local SUMMARY_BTN_MAX_W = 430 -- the button grows up to this for a long item name
+local SUMMARY_BTN_W, SUMMARY_BTN_H = 340, 94
+local SUMMARY_BTN_MAX_W = 470 -- the button grows up to this for a long item name
 local TEXT_LEFT = 18         -- margin left of the two text lines
-local TEXT_SIDE = TEXT_LEFT + 24 -- room left of and right of the two text lines
+local TILE = 62              -- the dungeon picture on the left
+local TILE_LEFT = 12
+local ROW_EYEBROW, ROW_TITLE, ROW_RULE, ROW_HINT, ROW_STATS = -10, -25, -50, -59, -77 -- row offsets from the top
+local ITEM_ICON = 18         -- the won item's icon in front of the hint
+local TEXT_SIDE = TEXT_LEFT + 24 -- room left of and right of the two text lines (without the picture)
 local SUMMARY_BTN_SHOW = 25 -- seconds the pop-up stays (longer while the mouse is on it)
 local summaryBtnToken = 0
 
@@ -90,19 +95,52 @@ local function BuildSummaryButton()
     sheen:SetPoint("TOPRIGHT", -inset, -inset)
     sheen:SetHeight(SUMMARY_BTN_H / 2)
 
-    -- text only: no icon tile (it added nothing the two lines do not say)
+    -- the dungeon's picture in a framed tile (hidden when the dungeon has none)
+    b.tileFrame = CreateFrame("Frame", nil, b)
+    b.tileFrame:SetSize(TILE, TILE)
+    b.tileFrame:SetPoint("LEFT", b, "LEFT", TILE_LEFT, 0)
+    b.tile = b.tileFrame:CreateTexture(nil, "ARTWORK")
+    b.tile:SetPoint("TOPLEFT", 1, -1)
+    b.tile:SetPoint("BOTTOMRIGHT", -1, 1)
+    local tileEdges = AddEdges(b.tileFrame, "OVERLAY", GOLD_R, GOLD_G, GOLD_B, 0.9)
+    b.tileFrame:Hide()
+
+    -- small label above the name, so the pop-up reads as a headline + body rather than one flat line
+    b.eyebrow = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
+    b.eyebrow:SetPoint("TOP", b, "TOP", 0, ROW_EYEBROW)
+    b.eyebrow:SetJustifyH("CENTER")
+    b.eyebrow:SetWordWrap(false)
     b.text = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
-    b.text:SetPoint("TOPLEFT", b, "LEFT", TEXT_LEFT, 18)
-    b.text:SetJustifyH("LEFT")
+    b.text:SetPoint("TOP", b, "TOP", 0, ROW_TITLE)
+    b.text:SetJustifyH("CENTER")
     b.text:SetText(ns.L("loot_summary"))
+    -- thin accent rule between the title and the hint, fading out at both ends
+    local ruleL = b:CreateTexture(nil, "ARTWORK")
+    ruleL:SetHeight(1)
+    local ruleR = b:CreateTexture(nil, "ARTWORK")
+    ruleR:SetHeight(1)
+    b.ruleL, b.ruleR = ruleL, ruleR
+    -- the won item's icon in front of the hint line
+    b.itemFrame = CreateFrame("Frame", nil, b)
+    b.itemFrame:SetSize(ITEM_ICON, ITEM_ICON)
+    b.item = b.itemFrame:CreateTexture(nil, "ARTWORK")
+    b.item:SetPoint("TOPLEFT", 1, -1)
+    b.item:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.itemEdges = AddEdges(b.itemFrame, "OVERLAY", 1, 1, 1, 0.9)
+    b.itemFrame:Hide()
     b.hint = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-    b.hint:SetPoint("TOPLEFT", b.text, "BOTTOMLEFT", 0, -3)
-    b.hint:SetJustifyH("LEFT")
+    b.hint:SetPoint("TOP", b, "TOP", 0, ROW_HINT)
+    b.hint:SetJustifyH("CENTER")
+    b.stats = MatchFont(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+    b.stats:SetPoint("TOP", b, "TOP", 0, ROW_STATS)
+    b.stats:SetJustifyH("CENTER")
+    b.stats:SetWordWrap(false)
     b.text:SetWidth(SUMMARY_BTN_W - TEXT_SIDE)
     b.text:SetWordWrap(false)
     b.hint:SetWidth(SUMMARY_BTN_W - TEXT_SIDE)
     b.hint:SetWordWrap(false)
-    b.hint:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    b.hint:SetTextColor(1, 1, 1)
+    b.stats:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
 
     -- hover highlight and a slow shine sweeping across
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
@@ -112,6 +150,12 @@ local function BuildSummaryButton()
         local r, g, bl = SummaryAccent()
         Gradient(sheen, "VERTICAL", r, g, bl, 0, r, g, bl, themed and 0.08 or 0.14)
         hl:SetColorTexture(r, g, bl, 0.12)
+        Gradient(ruleL, "HORIZONTAL", r, g, bl, 0, r, g, bl, 0.7)
+        Gradient(ruleR, "HORIZONTAL", r, g, bl, 0.7, r, g, bl, 0)
+        b.eyebrow:SetTextColor(r, g, bl, 0.75)
+        for _, e in ipairs(tileEdges) do
+            e:SetColorTexture(r, g, bl, 0.9)
+        end
         if themed then
             b.text:SetTextColor(r, g, bl)
         else
@@ -124,6 +168,8 @@ local function BuildSummaryButton()
         end
         MatchFont(b.text)
         MatchFont(b.hint)
+        MatchFont(b.eyebrow)
+        MatchFont(b.stats)
     end
     Paint()
     if ns.Theme then
@@ -148,6 +194,15 @@ local function BuildSummaryButton()
     sm:SetDuration(1)
     sm:SetStartDelay(2.5)
     b.shine = sg
+
+    -- fade in
+    local fade = b:CreateAnimationGroup()
+    local fadeIn = fade:CreateAnimation("Alpha")
+    fadeIn:SetFromAlpha(0)
+    fadeIn:SetToAlpha(1)
+    fadeIn:SetDuration(0.35)
+    fadeIn:SetSmoothing("OUT")
+    b.fade = fade
 
     b:SetScript("OnDragStart", function(self)
         if not self.moverOwned then
@@ -228,6 +283,33 @@ local function EnsureSummaryButton()
     return ns.summaryBtn
 end
 
+local function ColoredName(p)
+    local shown = ns.DisplayName(p.full)
+    local c = p.class and ClassColor(p.class)
+    if c then
+        return string.format("|cff%02x%02x%02x%s|r", math.floor(c.r * 255 + 0.5),
+            math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5), shown)
+    end
+    return shown
+end
+
+-- The most valuable drop of the run (what the pop-up highlights): the highest price, or without prices the
+-- highest quality; the later drop wins a tie. Only the player's own drops when the summary is set to "mine".
+local function BestDrop(run, mineOnly)
+    local best, bestPrice, bestQuality
+    for _, d in ipairs(run.drops) do
+        if not mineOnly or d.player.isSelf then
+            local price = ns.ItemPrice(d.item) or 0
+            local _, _, _, q = ItemQualityColorRaw(d.item)
+            q = q or 0
+            if not best or price > bestPrice or (price == bestPrice and q >= bestQuality) then
+                best, bestPrice, bestQuality = d, price, q
+            end
+        end
+    end
+    return best, bestPrice
+end
+
 -- Winners of the run sorted by number of items: { name, colored (class-colored name), count }.
 local function SummaryLeaders(run, mineOnly)
     local byPlayer, list = {}, {}
@@ -259,42 +341,110 @@ local function SummaryLeaders(run, mineOnly)
     return list
 end
 
--- Widens the button (up to SUMMARY_BTN_MAX_W) so a long item name is not cut ("You won [Pattern: Wisdom's Le...").
+-- Sizes and places everything: the button widens (up to SUMMARY_BTN_MAX_W) so a long item name is not cut, and
+-- the title, rule and hint line are centered in the space right of the dungeon's picture.
 local function FitButtonWidth(b)
+    local left = b.tileFrame:IsShown() and (TILE_LEFT + TILE + 12) or TEXT_LEFT
+    local pad = left + TEXT_LEFT
+    local iconRoom = b.itemFrame:IsShown() and (ITEM_ICON + 6) or 0
     local need = 0
-    for _, fs in ipairs({ b.text, b.hint }) do
-        fs:SetWidth(SUMMARY_BTN_MAX_W - TEXT_SIDE) -- measured without the old limit
-        need = math.max(need, fs:GetStringWidth() or 0)
-    end
-    local w = math.max(SUMMARY_BTN_W, math.min(SUMMARY_BTN_MAX_W, math.ceil(need) + TEXT_SIDE))
+    b.text:SetWidth(SUMMARY_BTN_MAX_W - pad) -- measured without the old limit
+    b.hint:SetWidth(SUMMARY_BTN_MAX_W - pad - iconRoom)
+    b.stats:SetWidth(SUMMARY_BTN_MAX_W - pad)
+    need = math.max(b.text:GetStringWidth() or 0, (b.hint:GetStringWidth() or 0) + iconRoom,
+        b.stats:GetStringWidth() or 0)
+    local w = math.max(SUMMARY_BTN_W, math.min(SUMMARY_BTN_MAX_W, math.ceil(need) + pad + 8))
     b:SetWidth(w)
-    b.text:SetWidth(w - TEXT_SIDE)
-    b.hint:SetWidth(w - TEXT_SIDE)
+    local room = w - pad
+    local mid = (left - TEXT_LEFT) / 2 -- the middle of the text area relative to the button's middle
+    b.text:SetWidth(room)
+    b.text:ClearAllPoints()
+    b.text:SetPoint("TOP", b, "TOP", mid, ROW_TITLE)
+    b.eyebrow:SetWidth(room)
+    b.eyebrow:ClearAllPoints()
+    b.eyebrow:SetPoint("TOP", b, "TOP", mid, ROW_EYEBROW)
+    b.stats:SetWidth(room)
+    b.stats:ClearAllPoints()
+    b.stats:SetPoint("TOP", b, "TOP", mid, ROW_STATS)
+    local hintW = math.min(room - iconRoom, math.ceil(b.hint:GetStringWidth() or 0) + 2)
+    b.hint:SetWidth(hintW)
+    b.hint:ClearAllPoints()
+    b.hint:SetPoint("TOP", b, "TOP", mid + iconRoom / 2, ROW_HINT)
+    b.itemFrame:ClearAllPoints()
+    b.itemFrame:SetPoint("RIGHT", b.hint, "LEFT", -6, 0)
+    b.ruleL:ClearAllPoints()
+    b.ruleL:SetPoint("TOPLEFT", b, "TOPLEFT", left, ROW_RULE)
+    b.ruleL:SetPoint("TOPRIGHT", b, "TOP", mid, ROW_RULE)
+    b.ruleR:ClearAllPoints()
+    b.ruleR:SetPoint("TOPLEFT", b, "TOP", mid, ROW_RULE)
+    b.ruleR:SetPoint("TOPRIGHT", b, "TOPRIGHT", -TEXT_LEFT, ROW_RULE)
     if b.shineMove then
         b.shineMove:SetOffset(w + 40, 0)
     end
 end
 
--- What the button says: the dungeon as title and, under it, what matters to the player: the item they won
--- or, when they won nothing, how much dropped in the run.
+-- The dungeon's picture (the run's own icon), or nothing when it has none.
+local function SetDungeonTile(b, run)
+    local icon = run and run.icon
+    local ok = false
+    if type(icon) == "table" and icon.file then
+        ok = pcall(b.tile.SetTexture, b.tile, icon.file)
+        local c = icon.coords
+        if ok and type(c) == "table" and #c == 4 then
+            b.tile:SetTexCoord(c[1], c[2], c[3], c[4])
+        elseif ok then
+            b.tile:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+        end
+    end
+    b.tileFrame:SetShown(ok)
+end
+
+-- The won item's small icon, its frame in the item's quality color.
+local function SetItemIcon(b, link)
+    if not link then
+        b.itemFrame:Hide()
+        return
+    end
+    b.item:SetTexture(ItemTexture(link))
+    b.item:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local r, g, bl = ItemQualityColorRaw(link)
+    for _, e in ipairs(b.itemEdges) do
+        e:SetColorTexture(r or 1, g or 1, bl or 1, 0.95)
+    end
+    b.itemFrame:Show()
+end
+
+-- What the button says: the dungeon as title and, under it, the most valuable drop with its winner; below, the
+-- run's value, item and player counts and its time.
 local function SetButtonInfo(b, run, count)
     b.text:SetText(run.name or ns.L("loot_summary"))
-    local mine = {}
-    for _, d in ipairs(run.drops) do
-        if d.player.isSelf then
-            mine[#mine + 1] = d
-        end
-    end
+    SetDungeonTile(b, run)
+    local mine = ns.db and ns.db.summary == "mine"
+    local best, price = BestDrop(run, mine)
     local hint
-    if #mine > 0 then
-        hint = ns.L("you_won", mine[#mine].item)
-        if #mine > 1 then
-            hint = hint .. SUMMARY_DOT .. ns.L("more_n", #mine - 1)
+    if best then
+        if best.player.isSelf then
+            hint = ns.L("you_won", best.item)
+        else
+            hint = best.item .. SUMMARY_DOT .. ColoredName(best.player)
         end
     else
-        hint = ns.Count("items", count) .. SUMMARY_DOT .. ns.Count("players", run.rosterCount)
+        hint = ns.Count("items", count)
     end
     b.hint:SetText(hint)
+    b.eyebrow:SetText(ns.L("loot_summary"))
+    local parts = {}
+    if price and price > 0 then
+        parts[#parts + 1] = ns.FormatMoney(price, 2)
+    end
+    parts[#parts + 1] = ns.Count("items", count)
+    parts[#parts + 1] = ns.Count("players", run.rosterCount)
+    local duration = ns.RunLog.Duration(run)
+    if type(duration) == "number" and duration > 0 then
+        parts[#parts + 1] = ns.FormatDuration(duration)
+    end
+    b.stats:SetText(table.concat(parts, SUMMARY_DOT))
+    SetItemIcon(b, best and best.item or nil)
     FitButtonWidth(b)
 end
 
@@ -319,6 +469,7 @@ ns.ShowSummaryButton = function(run)
     end
     ns.summaryBtn:Show()
     ns.summaryBtn:Raise()
+    ns.summaryBtn.fade:Play()
     if type(_G.QuestTrackerProAPI) == "table" and type(_G.QuestTrackerProAPI.RepositionToasts) == "function" then
         pcall(_G.QuestTrackerProAPI.RepositionToasts)
     end
@@ -354,6 +505,10 @@ local function ShowPlacementPreview()
     b.placing, b.run, b.leaders = true, nil, nil
     b.text:SetText(ns.L("loot_summary"))
     b.hint:SetText(ns.L("btn_placing_hint"))
+    b.eyebrow:SetText("")
+    b.stats:SetText("")
+    b.tileFrame:Hide()
+    b.itemFrame:Hide()
     FitButtonWidth(b)
     b:Show()
     b:Raise()

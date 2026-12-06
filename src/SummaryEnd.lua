@@ -8,6 +8,8 @@ local ShowSummaryWhenSafe, SnapshotRoster, SummaryCommand, UsableName = ns.ShowS
 
 local SUMMARY_SETTLE = 8          -- seconds after the end of the dungeon before the window opens (final rolls)
 local SUMMARY_MAX_WAIT = 75       -- longest wait for open rolls after the end of the dungeon
+local SUMMARY_LATE_RECORD = ns.SUMMARY_LATE_RECORD
+local GROUP_LEFT_SHOW_DELAY = 6   -- seconds after leaving the group before the window opens (rolls still finishing)
 local endOfRunHooks = {}
 
 -- Runs a summary handler without letting an error break the rest of the addon.
@@ -335,14 +337,28 @@ local function SummaryOnGroupLeft()
         if not run.ended and not run.leaveShown then
             run.leaveShown = true
             run.endTime = run.endTime or GetTime()
-            ShowSummarySoon(run, 2)
+            ShowSummarySoon(run, GROUP_LEFT_SHOW_DELAY)
         end
+    end
+    local id, name, instanceType = InstanceRunInfo()
+    if run and not id and C_Timer and C_Timer.After then
+        -- Rolls that finish just after the player left the party still belong to this dungeon: the run stays
+        -- the live one for a short while (RecordWin still takes them in) and is filed afterwards.
+        if not run.left then
+            run.left, run.leftAt = true, GetTime()
+        end
+        C_Timer.After(SUMMARY_LATE_RECORD + 1, function()
+            if ns.summaryRun == run then
+                RunLog.Archive(run)
+                ns.summaryRun = nil
+            end
+        end)
+        return
     end
     if run then
         RunLog.Archive(run)
     end
     ns.summaryRun = nil
-    local id, name, instanceType = InstanceRunInfo()
     if id then
         SnapshotRoster(RunLog.StartRun(id, name, instanceType))
     end
