@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 4.27.4
+
+- Roll window: "Rolling..." and the winner line ("X wins!") are centered on the caption strip under the item.
+
 ## 4.27.3
 
 - Auto Greed on items your class cannot use and on junk (materials, gems, consumables, gear below your item level) is now on by default, also switched on once for existing players. Turn either off in the settings and it stays off.
