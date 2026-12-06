@@ -343,6 +343,11 @@ local function MakeBoardRow()
     row:SetSize(INNER, BOARD_ROW_H - 2)
     row.bg = row:CreateTexture(nil, "BACKGROUND")
     row.bg:SetAllPoints()
+    row.lit = row:CreateTexture(nil, "BACKGROUND", nil, 1) -- the same faint top hairline as the roll rows
+    row.lit:SetPoint("TOPLEFT")
+    row.lit:SetPoint("TOPRIGHT")
+    row.lit:SetHeight(1)
+    row.lit:SetColorTexture(1, 1, 1, 0.05)
     row.edge = row:CreateTexture(nil, "ARTWORK")
     row.edge:SetWidth(2)
     row.edge:SetPoint("TOPLEFT")
@@ -354,9 +359,12 @@ local function MakeBoardRow()
     row.none = Text(row, 12)
     row.none:SetText(MUTED .. "-|r")
     row.more = Text(row, 11)
+    row.valueBg = row:CreateTexture(nil, "ARTWORK", nil, -1) -- a dark plate keeps the sum readable
+    row.valueBg:SetColorTexture(0, 0, 0, 0.35)
     row.value = Text(row, 11)
     row.value:SetPoint("RIGHT", -6, 0)
     row.value:SetJustifyH("RIGHT")
+    row.valueBg:SetPoint("RIGHT", row.value, "RIGHT", 4, 0)
     return row
 end
 
@@ -1592,11 +1600,14 @@ function RenderBoard()
         else
             row.value:SetText("")
         end
+        row.valueBg:SetShown(value ~= nil)
+        row.valueBg:SetSize((row.value:GetStringWidth() or 0) + 10, BOARD_ROW_H - 12)
         local valueW = value and ((row.value:GetStringWidth() or 0) + 10) or 0
         local fit = math.max(1, math.floor((INNER - nameCol - 4 - valueW + TILE_GAP) / (TILE + TILE_GAP)))
         local n = #e.items
         local show = n > fit and fit - 1 or n
         row.none:SetShown(n == 0)
+        row:SetAlpha(n == 0 and not e.isSelf and 0.62 or 1) -- players with no loot step back; the winners stand out
         for k = 1, show do
             local res = e.items[n - k + 1] -- newest first
             local t = Take(tiles)
