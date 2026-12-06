@@ -29,3 +29,5 @@ desktop.ini
 
 # Local agent instructions (not committed)
 AGENTS.md
+
+tools/__pycache__/

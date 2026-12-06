@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.26.1
+
+- The loot board between rolls matches the new roll window: a faint top edge on each row and a dark plate under the sum of a player's loot.
+- Players who have won nothing yet step back on the board (your own row stays bright), so the winners stand out.
+
 ## 4.26.0
 
 - Roll window redesign: each roll is now a slim meter along the bottom of its row (a 0 to 100 track with quarter marks and a class colored bar), so names and numbers stay readable on a plain dark row instead of sitting on a bar of their own color.
