@@ -128,6 +128,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         RegisterPanel()
         RegisterComm() -- addon message prefix "WWT" (skipped quietly if the API is missing)
         ns.Specs.Start() -- group members' talent specs, for the off-spec flag
+        ns.SharedPrices.Start() -- the newest auction scans in the group
         f:UnregisterEvent("ADDON_LOADED") -- only ours is needed; stop hearing about every other addon
     elseif event == "PLAYER_LOGIN" then
         f:UnregisterEvent("PLAYER_LOGIN")
@@ -220,6 +221,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         SummaryCall(ns.RollWindow.OnZone)
     elseif event == "START_LOOT_ROLL" then
         SummaryCall(ns.RollWindow.OnStartRoll, arg1, arg2) -- rollID, rollTime
+        SummaryCall(ns.SharedPrices.OnRoll, arg1)
     elseif event == "ENCOUNTER_END" then
         SummaryCall(ns.Summary.OnEncounterEnd, arg1, arg5, arg2) -- encounterID, name, difficultyID, groupSize, success
     elseif event == "BOSS_KILL" then

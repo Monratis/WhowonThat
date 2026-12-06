@@ -123,6 +123,8 @@ ns.locales.itIT = {
     price_none = "nessun prezzo",
     values_opt = "Mostra il valore degli oggetti",
     values_opt_tip = "Mostra quanto vale ogni oggetto: il più alto tra il prezzo all'asta (con un addon dei prezzi come Auctionator, TSM o Booty Bay Broker), il prezzo dal mercante e, se hai Incantamento, il valore dei materiali ottenuti disincantandolo.",
+    share_prices_opt = "Condividi i prezzi della casa d'aste con il gruppo",
+    share_prices_tip = "Quando cade un oggetto, il tuo Auctionator comunica al gruppo quanto è recente la sua scansione e cosa ha visto, e usi la scansione più recente del gruppo. Vengono inviati solo gli oggetti caduti, non il tuo database dei prezzi. I prezzi degli altri non sovrascrivono mai i dati di Auctionator.",
     auction_value = "Valore all'asta: %s",
     total_value = "Valore totale: %s",
 
@@ -208,6 +210,7 @@ ns.locales.itIT = {
     int_feat_colors = "I tuoi colori di classe",
     value_tag_vendor = "mercante",
     value_tag_de = "disinc.",
+    value_tag_group = "gruppo",
     vendor_value = "Valore dal mercante: %s",
     disenchant_value = "Valore disincantando: %s",
     -- wishlist and auto rolls

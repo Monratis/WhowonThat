@@ -127,6 +127,8 @@ ns.locales.enUS = {
     price_none = "no price",
     values_opt = "Show item values",
     values_opt_tip = "Shows what each item is worth: the highest of its auction house price (with a price addon such as Auctionator, TSM or Booty Bay Broker), its vendor price and, if you have Enchanting, what its disenchant materials sell for.",
+    share_prices_opt = "Share auction prices with the group",
+    share_prices_tip = "When an item drops, your Auctionator tells the group how recent its scan of the item is and what it saw, and you use the newest scan anyone in the group has. Only the items that drop are sent, not your price database. Other members' prices never overwrite Auctionator's own data.",
     auction_value = "Auction value: %s",
     total_value = "Total value: %s",
 
@@ -213,6 +215,7 @@ ns.locales.enUS = {
     int_feat_colors = "Your own class colors",
     value_tag_vendor = "vendor",
     value_tag_de = "DE",
+    value_tag_group = "group",
     vendor_value = "Vendor value: %s",
     disenchant_value = "Disenchant value: %s",
     -- wishlist and auto rolls

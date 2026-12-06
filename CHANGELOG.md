@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.27.0
+
+- Group members share their newest Auctionator scan: when an item drops, whoever scanned it most recently tells the group (only that item, over the hidden WWT channel), and everyone shows the value from the newest scan. Your own Auctionator data is never changed.
+- A scan is only replaced by a scan from a later day and a price far from your own is ignored. The new "Share auction prices with the group" option (Dungeon summary page) turns it off.
+
 ## 4.26.1
 
 - The loot board between rolls matches the new roll window: a faint top edge on each row and a dark plate under the sum of a player's loot.

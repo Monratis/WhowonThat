@@ -123,6 +123,8 @@ ns.locales.zhCN = {
     price_none = "无价格",
     values_opt = "显示物品价值",
     values_opt_tip = "显示每件物品的价值：取拍卖价格（需要 Auctionator、TSM 或 Booty Bay Broker 等价格插件）、商人售价，以及（如果你会附魔）分解材料价值中最高的一项。",
+    share_prices_opt = "与队伍共享拍卖行价格",
+    share_prices_tip = "物品掉落时，你的 Auctionator 会告诉队伍其扫描有多新以及看到的价格，你则使用队伍中最新的扫描。只发送掉落的物品，不会发送整个价格数据库。他人的价格不会覆盖 Auctionator 自己的数据。",
     auction_value = "拍卖价值：%s",
     total_value = "总价值：%s",
 
@@ -208,6 +210,7 @@ ns.locales.zhCN = {
     int_feat_colors = "自定义职业颜色",
     value_tag_vendor = "商人",
     value_tag_de = "分解",
+    value_tag_group = "队伍",
     vendor_value = "商人售价：%s",
     disenchant_value = "分解价值：%s",
     -- wishlist and auto rolls
