@@ -12,11 +12,12 @@ local EnsureWindow, ShowWindow, HideWindow, SetMode = RW.EnsureWindow, RW.ShowWi
 local FlashRow, Sparkle, Rarity = RW.FlashRow, RW.Sparkle, RW.Rarity
 local MUTED = RW.MUTED
 
-local SPIN = 0.8            -- seconds a number spins before it lands (it has been spinning since the player chose)
--- the deciding (last) number spins longer, its row pulsing: how long depends on the item (src/RollFX.lua)
+local SPIN = 0.7            -- seconds a reel decelerates to its landing number
+-- the final contender's solo suspense spin depends on the item (src/RollFX.lua)
 local PHOTO_FINISH = 3      -- a win by this many points or less is called a photo finish
-local REVEAL_GAP = 0.4      -- seconds between two numbers landing (weakest first, the best one last)
-local FAST_GAP = 0.25       -- the same while more drops are waiting
+local REVEAL_GAP = 0.38     -- seconds between two numbers landing
+local RAID_GAP = 0.18       -- 12+ numbers arriving together (rapid raid cascade)
+local FAST_GAP = 0.22       -- cap when more drops are waiting in the queue
 local CELEBRATE_DELAY = 0.25
 local HOLD_BUSY = 2.5       -- seconds a result stays while more drops are waiting (otherwise the fade setting)
 local HOLD_NO_FADE = 10     -- with fading turned off: seconds the result stays before the board takes over
@@ -49,8 +50,8 @@ local Tie = {}    -- two best numbers alike: the game rolls again for those play
 Tie.PAUSE = 0.4          -- seconds the tie is on screen before the game's extra roll starts spinning
 Tie.SPIN = SPIN          -- the extra roll spins like any other number
 Tie.ARROW = " \194\187"  -- " »" between the tied number and the extra roll (in every game font)
+Tie.FROM_MAX = 2         -- earlier numbers shown left of the extra roll; a longer chain starts with ".."
 RW.TieSpin = Tie.SPIN
-RW.TieArrow = Tie.ARROW
 
 local function Enabled()
     return ns.db ~= nil and ns.db.rollWindow ~= false
@@ -132,9 +133,12 @@ local function Better(a, b)
     if a.roll ~= b.roll then
         return a.roll > b.roll
     end
-    -- the same number: the game's extra roll decides, once both have landed on screen
-    if a.tieShown and b.tieShown and a.tieRoll ~= b.tieRoll then
-        return a.tieRoll > b.tieRoll
+    -- the same number: the game's extra rolls decide, each one once both have landed on screen (an extra roll can
+    -- tie again, then the next one decides)
+    for i = 1, math.min(a.tieShown or 0, b.tieShown or 0) do
+        if a.tieRolls[i] ~= b.tieRolls[i] then
+            return a.tieRolls[i] > b.tieRolls[i]
+        end
     end
     return a.order < b.order
 end
@@ -145,7 +149,7 @@ function Tie.Tied(d, p)
     if not (p.shown and Rolls(p)) then
         return false
     end
-    if p.tieRoll then
+    if p.tieRolls then
         return true
     end
     local same = false
@@ -162,14 +166,52 @@ function Tie.Tied(d, p)
     return same
 end
 
--- The extra roll is still to land (or still spinning).
+-- When the player's next extra roll starts spinning, or nil if none is still to land.
+function Tie.Next(p)
+    return p.tieAt and p.tieAt[(p.tieShown or 0) + 1]
+end
+
+-- An extra roll is still to land (or still spinning).
 function Tie.Pending(d)
     for _, p in ipairs(d.list) do
-        if p.tieRevealAt and not p.tieShown then
+        if Tie.Next(p) then
             return true
         end
     end
     return false
+end
+
+-- Every number of a player, first roll and extra rolls: "55 » 40 » 91".
+function Tie.Text(p)
+    local text = tostring(p.roll)
+    for _, n in ipairs(p.tieRolls or {}) do
+        text = text .. Tie.ARROW .. " " .. n
+    end
+    return text
+end
+
+-- What a tied row shows at `now`: the earlier numbers left of the number box ("55 »", or nil without an extra
+-- roll), and the extra roll in the box (nil while it spins). The next extra roll takes the box once it spins.
+function Tie.View(p, now)
+    local shown = p.tieShown or 0
+    local level = shown
+    local nextAt = Tie.Next(p)
+    if nextAt and (shown == 0 or now >= nextAt) then
+        level = shown + 1
+    end
+    if level == 0 then
+        return nil, nil
+    end
+    local parts = { p.roll }
+    for i = 1, level - 1 do
+        parts[#parts + 1] = p.tieRolls[i]
+    end
+    local first = math.max(1, #parts - Tie.FROM_MAX + 1)
+    local from = first > 1 and ".." .. Tie.ARROW or ""
+    for i = first, #parts do
+        from = from .. (from == "" and "" or " ") .. parts[i] .. Tie.ARROW
+    end
+    return from, level <= shown and p.tieRolls[level] or nil
 end
 
 local function Leader(d)
@@ -222,6 +264,8 @@ RW.DisplayOrder = DisplayOrder
 RW.IdleSpin = Early.IdleSpin
 RW.TieTied = Tie.Tied
 RW.TiePending = Tie.Pending
+RW.TieNext = Tie.Next
+RW.TieView = Tie.View
 
 -- ===== the flow of one drop =====
 local function ItemLinkBody(link)
@@ -243,8 +287,7 @@ local function ChatLine(d)
         text = w.isSelf and L("chat_you_won", d.item) or L("chat_won", d.item, ClassText(ns.DisplayName(w.full), w.class))
         if w.st and w.roll then
             local kind = w.st.kind == "greed" and L("chat_greed") or (w.st.tag and L("chat_need_os") or L("chat_need"))
-            local roll = w.tieRoll and (w.roll .. Tie.ARROW .. " " .. w.tieRoll) or w.roll
-            text = text .. " " .. MUTED .. "(" .. kind .. " " .. roll .. ")|r"
+            text = text .. " " .. MUTED .. "(" .. kind .. " " .. Tie.Text(w) .. ")|r"
         end
     end
     ns.Emit(chat, ns.CODES.brand .. "WWT|r " .. text, "SYSTEM")
@@ -305,11 +348,7 @@ local function Celebrate(d)
                 d.countAt = d.celebratedAt + 0.3
             end
             if tier.edge then
-                After(2.6, function()
-                    if current == d then
-                        RollFX.ShowEdge(win.edge, false)
-                    end
-                end)
+                Rarity.EdgeOn(d)
             end
             StartAnimating()
             Rarity.ResultSound(d)
@@ -408,24 +447,37 @@ local function Settle(d, p)
         return
     end
     p.shown = true
-    if p.suspense then
-        Rarity.SuspenseOn(d, false)
-    end
     local leader = Leader(d)
     local before = d.leader
     local newLeader = leader == p and before ~= nil and before ~= p
+    local firstLeader = leader == p and before == nil and Rolls(p)
     d.leader = leader
     local win = RW.Win()
+    if d == current and win and p.row then
+        p.row.fillFrom = p.row.fillW
+        if Rolls(p) then
+            p.row.fxStart = GetTime()
+        end
+    end
+    local redrawn = false
+    if p.suspense then
+        redrawn = d.suspenseOn and d.look and d.look.tier.dim and d == current
+        Rarity.SuspenseOn(d, false)
+    end
     if d == current and win then
-        RenderRoll()
+        if not redrawn then
+            RenderRoll()
+        end
         if p.row and p.row:IsShown() then
             Play(p.row.numPop)
             if Rolls(p) then
-                p.row.fxStart = GetTime()
+                p.row.fxStart = p.row.fxStart or GetTime()
                 StartAnimating()
             end
             if newLeader then
                 FlashRow(p.row, 1, 1, 1) -- overtaken: the new leader lights up
+            elseif firstLeader then
+                FlashRow(p.row) -- first number on the board sets the bar to beat
             end
         end
         if newLeader and before.isSelf and before.row and before.row:IsShown() then
@@ -438,7 +490,29 @@ local function Settle(d, p)
     end
 end
 
--- Numbers that arrived since the last call get their turn: weakest first, so the best number lands last.
+-- True when `p` is genuinely still in the race against other contenders (not an uncontested solo roll, not an
+-- off-spec Need behind a main-spec Need, and visible in the window when a raid caps rows).
+local function CanSuspense(d, p)
+    local sameRank, sameOrBetter, bestOtherRank = 0, 0, math.huge
+    for _, q in ipairs(d.list) do
+        if Rolls(q) and q ~= p then
+            if q.st.rank < bestOtherRank then
+                bestOtherRank = q.st.rank
+            end
+            if q.st.rank == p.st.rank then
+                sameRank = sameRank + 1
+            end
+            if q.st.rank <= p.st.rank then
+                sameOrBetter = sameOrBetter + 1
+            end
+        end
+    end
+    return sameRank > 0 and p.st.rank <= bestOtherRank and (sameOrBetter < 12 or p.isSelf)
+end
+
+-- Numbers that arrived since the last call start spinning immediately and land in a shuffled order (never sorted
+-- weakest-to-winner, so the winner can land early, mid-way, or steal the lead last). Off-spec rolls behind
+-- main-spec rolls land earlier so any final suspense belongs to the real showdown.
 local function ScheduleReveals(d)
     local fresh = {}
     for _, p in ipairs(d.list) do
@@ -449,32 +523,57 @@ local function ScheduleReveals(d)
     if #fresh == 0 then
         return
     end
-    table.sort(fresh, function(a, b) return Better(b, a) end)
-    local gap = #queue > 2 and FAST_GAP or REVEAL_GAP
+    if #fresh > 1 then
+        for i = #fresh, 2, -1 do
+            local j = math.random(i)
+            fresh[i], fresh[j] = fresh[j], fresh[i]
+        end
+        local order = {}
+        for i, p in ipairs(fresh) do
+            order[p] = i
+        end
+        table.sort(fresh, function(a, b)
+            if a.st.rank ~= b.st.rank then
+                return a.st.rank > b.st.rank
+            end
+            return order[a] < order[b]
+        end)
+    end
+    local gap = #fresh >= 12 and RAID_GAP or REVEAL_GAP
+    if #queue > 2 then
+        gap = math.min(gap, FAST_GAP)
+    end
     local now = GetTime()
-    local t = math.max(now, d.nextReveal or 0)
-    -- when nobody is left to choose, the last number of this batch decides the roll: it gets the long spin
     local allIn = Follow.AllIn(d)
     for i, p in ipairs(fresh) do
-        p.revealAt = t
-        p.suspense = allIn and i == #fresh and #fresh > 1 and #queue <= 2
-        p.spin = p.suspense and d.look.tier.spin or SPIN
-        local landAt = t + p.spin
+        p.revealAt = now
+        local prev = d.nextLand or 0
+        p.suspense = allIn and i == #fresh and #queue <= 2 and CanSuspense(d, p)
+        local lockAt, landAt
+        if p.suspense then
+            lockAt = math.max(now, prev) -- solo suspense starts right as the previous reel lands
+            landAt = lockAt + d.look.tier.spin
+        else
+            landAt = math.max(now + SPIN, prev + gap)
+            lockAt = math.max(now, landAt - SPIN)
+        end
+        p.lockAt = lockAt
+        p.landAt = landAt
+        p.spin = math.max(0.1, landAt - lockAt)
+        d.nextLand = landAt
         d.lastLanding = math.max(d.lastLanding or 0, landAt)
         After(landAt - now, function()
             Settle(d, p)
         end)
-        t = t + gap
     end
-    d.nextReveal = t
 end
 
--- An extra roll lands: the tie is settled on screen.
-function Tie.Settle(d, p)
+-- Extra roll number `level` lands: the tie is settled on screen (or ties again, and the next one spins).
+function Tie.Settle(d, p, level)
     if d.retired then
         return
     end
-    p.tieShown = true
+    p.tieShown = math.max(p.tieShown or 0, level)
     d.leader = Leader(d)
     local win = RW.Win()
     if d == current and win then
@@ -482,6 +581,8 @@ function Tie.Settle(d, p)
         if p.row and p.row:IsShown() then
             Play(p.row.numPop)
             if d.leader == p then
+                p.row.fxStart = GetTime()
+                StartAnimating()
                 FlashRow(p.row, 1, 1, 1)
             end
         end
@@ -490,23 +591,45 @@ function Tie.Settle(d, p)
 end
 
 -- Extra rolls that arrived since the last call: once every number of the drop has landed and the tie has been
--- on screen a moment, they spin one after another.
+-- on screen a moment, they spin one after another; a tie again in the extra rolls waits for the round before it.
 function Tie.Schedule(d)
     local now = GetTime()
-    local start = math.max(now, d.lastLanding or 0) + Tie.PAUSE
-    for _, p in ipairs(d.list) do
-        if p.tieRoll and p.revealAt and not p.tieRevealAt then
-            local t = math.max(start, d.nextTie or 0)
-            p.tieRevealAt = t
-            d.nextTie = t + REVEAL_GAP
-            d.lastLanding = math.max(d.lastLanding or 0, t + Tie.SPIN)
-            After(t + Tie.SPIN - now, function()
-                Tie.Settle(d, p)
-            end)
-            if d == current then
-                StartAnimating()
+    d.tieRoundEnd = d.tieRoundEnd or {}
+    local level = 1
+    while true do
+        local any = false
+        for _, p in ipairs(d.list) do
+            p.tieAt = p.tieAt or {}
+            if p.tieRolls and p.tieRolls[level] and p.revealAt and not p.tieAt[level] then
+                any = true
+                d.tieBase = d.tieBase or d.lastLanding or 0 -- the first numbers' landing, before any extra roll
+                local after = level == 1 and d.tieBase or (d.tieRoundEnd[level - 1] or 0)
+                local t = math.max(now, after + Tie.PAUSE, d.nextTie or 0)
+                p.tieAt[level] = t
+                d.nextTie = t + REVEAL_GAP
+                d.tieRoundEnd[level] = math.max(d.tieRoundEnd[level] or 0, t + Tie.SPIN)
+                d.lastLanding = math.max(d.lastLanding or 0, t + Tie.SPIN)
+                local landed = level
+                After(t - now, function()
+                    if d == current and not d.retired then
+                        RenderRoll() -- the number before it moves left of the box ("55 » 40 »")
+                        StartAnimating()
+                    end
+                end)
+                After(t + Tie.SPIN - now, function()
+                    Tie.Settle(d, p, landed)
+                end)
+            elseif p.tieRolls and p.tieRolls[level] then
+                any = true
             end
         end
+        if not any then
+            break
+        end
+        level = level + 1
+    end
+    if d == current and Tie.Pending(d) then
+        StartAnimating()
     end
 end
 
@@ -696,6 +819,7 @@ local function MarkAway(d)
 end
 
 local function Merge(d, info, finished)
+    local changed = {}
     for _, r in ipairs(type(info.rollInfos) == "table" and info.rollInfos or {}) do
         if type(r) == "table" and UsableName(r.playerName) and #r.playerName <= 64 then
             local short = ShortName(r.playerName)
@@ -722,8 +846,9 @@ local function Merge(d, info, finished)
                 if roll then
                     if not p.roll then
                         p.roll = roll
-                    elseif roll ~= p.roll and not p.tieRoll then
-                        p.tieRoll = roll -- a new number after a tie: the game's extra roll
+                        p.histRoll = roll
+                    else
+                        changed[#changed + 1] = { p = p, roll = roll }
                     end
                 end
                 if r.isWinner == true then
@@ -731,6 +856,11 @@ local function Merge(d, info, finished)
                 end
             end
         end
+    end
+    -- A new number for a player who already has one: weighed only once every first number of this update is in,
+    -- so the order of the players in the update cannot hide the tie it breaks.
+    for _, c in ipairs(changed) do
+        Tie.FromHistory(d, c.p, c.roll)
     end
     if finished then
         d.done = true
@@ -840,7 +970,7 @@ local function Replay(old)
     d.replay = true
     for _, o in ipairs(old.list) do
         local p = { full = o.full, short = o.short, order = o.order, class = o.class, isSelf = o.isSelf,
-            st = o.st, roll = o.roll, tieRoll = o.tieRoll, out = o.out }
+            st = o.st, roll = o.roll, tieRolls = o.tieRolls, out = o.out }
         d.players[p.short] = p
         d.list[#d.list + 1] = p
         if o == old.winner then
@@ -898,21 +1028,60 @@ local function OnFinished(info, encounterID, lootListKey)
     Update(key, info, true)
 end
 
--- The game's own "Need Roll - 55 for [item] by X" lines (hidden in chat while the window is on). A second such
--- line for the same player and item is the extra roll after a tie; it is caught here too, in case the loot
--- history keeps only one number per player.
+-- The numbers of a player as far as they are known: the chat's when it has seen more (it sees an extra roll equal
+-- to the number before it, which the loot history cannot show), else the loot history's.
+function Tie.Chain(p)
+    local chain = { p.roll }
+    for _, n in ipairs(p.tieRolls or {}) do
+        chain[#chain + 1] = n
+    end
+    if p.chatRolls and #p.chatRolls >= #chain then
+        return p.chatRolls
+    end
+    return chain
+end
+
+-- The loot history changed the number of a player. The game rolls again only for the players tied for the best
+-- place, so only then is it an extra roll; otherwise the history corrected a number that is not on screen yet
+-- (one already shown stays, a TIE badge on a player who never tied was worse).
+function Tie.FromHistory(d, p, roll)
+    -- only a change counts: after the chat has caught an extra roll, the history still reports its older number
+    if roll == p.histRoll then
+        return
+    end
+    p.histRoll = roll
+    local chain = Tie.Chain(p)
+    if roll == chain[#chain] then
+        return
+    end
+    if Tie.CanTie(d, p) then
+        p.tieRolls = p.tieRolls or {}
+        p.tieRolls[#p.tieRolls + 1] = roll
+    elseif not p.tieRolls and not p.shown and not p.revealAt then
+        p.roll = roll
+    end
+end
+
+-- The game's own "Need Roll - 55 for [item] by X" lines (hidden in chat while the window is on). Further such
+-- lines for the same player and item are the extra rolls after a tie; they are caught here too, in case the loot
+-- history keeps only one number per player. Returns true when the player got a new extra roll.
 function Tie.FromChat(d, p, n)
-    if not p.chatRoll then
-        p.chatRoll = n
+    if not p.chatRolls then
+        p.chatRolls = { n }
         return false
     end
-    if p.tieRoll then
+    p.chatRolls[#p.chatRolls + 1] = n
+    local known = p.tieRolls and #p.tieRolls or 0
+    if #p.chatRolls - 1 <= known then
         return false
     end
-    -- the history may already hold the extra roll as the player's number (even one already on screen): the first
-    -- chat number is the real first roll, or the row would read "87 » 87"
-    p.roll = p.chatRoll
-    p.tieRoll = n
+    -- the chat saw every line: its first number is the real first roll (the history may already hold the extra
+    -- roll as the player's number, even one on screen, or the row would read "87 » 87")
+    p.roll = p.chatRolls[1]
+    p.tieRolls = p.tieRolls or {}
+    for i = 2, #p.chatRolls do
+        p.tieRolls[i - 1] = p.chatRolls[i]
+    end
     return true
 end
 
@@ -937,24 +1106,34 @@ function Tie.Keep(id, short, n)
     e[#e + 1] = n
 end
 
--- True if this player already has a number that ties for the best place on `d` (so a second roll is a tie-break).
+-- True if this player's latest number ties for the best place on `d` (so a next number is a tie-break). Two
+-- players are compared number by number, as far as both are known: a player whose extra roll has not come yet
+-- still counts as tied.
 function Tie.CanTie(d, p)
-    if p.tieRoll then
-        return false
-    end
-    local myRoll = p.chatRoll or p.roll
-    if not (myRoll and p.st and p.st.kind ~= "pass" and not p.out) then
+    local mine = Tie.Chain(p)
+    if not (#mine > 0 and p.st and p.st.kind ~= "pass" and not p.out) then
         return false
     end
     local same = false
     for _, q in ipairs(d.list) do
         if q ~= p and q.st and q.st.kind ~= "pass" and not q.out then
-            local qRoll = q.chatRoll or q.roll
-            if q.st.rank < p.st.rank or (q.st.rank == p.st.rank and qRoll and qRoll > myRoll) then
+            if q.st.rank < p.st.rank then
                 return false
             end
-            if q.st.rank == p.st.rank and qRoll == myRoll then
-                same = true
+            local theirs = Tie.Chain(q)
+            if q.st.rank == p.st.rank and #theirs > 0 then
+                local diff = 0
+                for i = 1, math.min(#mine, #theirs) do
+                    if mine[i] ~= theirs[i] then
+                        diff = theirs[i] > mine[i] and 1 or -1
+                        break
+                    end
+                end
+                if diff > 0 then
+                    return false
+                elseif diff == 0 then
+                    same = true
+                end
             end
         end
     end
@@ -964,7 +1143,7 @@ end
 function Tie.Join(d)
     local now = GetTime()
     for _, p in ipairs(d.list) do
-        if not p.chatRoll then
+        if not p.chatRolls then
             local key = tostring(d.itemID) .. ":" .. p.short
             local e = Tie.early[key]
             if e and #e > 0 then
@@ -1008,7 +1187,7 @@ function Tie.OnChatLoot(msg)
     for _, d in ipairs(queue) do
         local p = d.players[short]
         if p and d.itemID == id and not d.retired and not d.celebrated then
-            if not p.chatRoll then
+            if not p.chatRolls then
                 best = best or d
                 if d.item == r.item then
                     best = d

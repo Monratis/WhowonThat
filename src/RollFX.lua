@@ -22,15 +22,15 @@ local WORTH_GOLD, RICH_GOLD, TREASURE_GOLD = 20, 100, 500
 --   burst: peak alpha of the light behind the icon at the win
 --   sparks / motes: particles at the winner, embers: embers per second rising during the roll
 local TIERS = {
-    [0] = { power = 0, spin = 1.4, hold = 0, wash = 0.06, burst = 0, sparks = 0, motes = 0 },
-    [1] = { power = 1, spin = 1.6, hold = 0, wash = 0.10, burst = 0.5, sparks = 5, motes = 0, tint = true },
-    [2] = { power = 2, spin = 1.8, hold = 0, wash = 0.14, burst = 0.5, sparks = 0, motes = 7, tint = true,
+    [0] = { power = 0, spin = 0.95, hold = 0, wash = 0.06, burst = 0, sparks = 0, motes = 0 },
+    [1] = { power = 1, spin = 1.35, hold = 0, wash = 0.10, burst = 0.5, sparks = 5, motes = 0, tint = true },
+    [2] = { power = 2, spin = 1.50, hold = 0, wash = 0.14, burst = 0.5, sparks = 0, motes = 7, tint = true,
         sweep = true },
-    [3] = { power = 3, spin = 2.1, hold = 1, wash = 0.18, burst = 0.65, sparks = 0, motes = 9, tint = true,
+    [3] = { power = 3, spin = 1.70, hold = 1, wash = 0.18, burst = 0.65, sparks = 0, motes = 9, tint = true,
         sweep = true, mark = true, iconGlow = true },
-    [4] = { power = 4, spin = 2.8, hold = 2, wash = 0.26, breathe = true, burst = 0.85, sparks = 0, motes = 12,
+    [4] = { power = 4, spin = 1.95, hold = 2, wash = 0.26, breathe = true, burst = 0.85, sparks = 0, motes = 12,
         tint = true, sweep = true, mark = true, iconGlow = true, dim = true, edge = true },
-    [5] = { power = 5, spin = 3.8, hold = 4, wash = 0.30, breathe = true, burst = 1, sparks = 0, motes = 16,
+    [5] = { power = 5, spin = 2.40, hold = 4, wash = 0.30, breathe = true, burst = 1, sparks = 0, motes = 16,
         tint = true, sweep = true, mark = true, iconGlow = true, dim = true, edge = true,
         embers = 2.5, rays = true, reveal = true },
 }
@@ -88,36 +88,46 @@ local function NewAnim(region)
     return ok and g or nil
 end
 
-local function AddAnim(g, kind, duration)
+local function AddAnim(g, kind, duration, smoothing, order)
     local ok, a = pcall(g.CreateAnimation, g, kind)
     if not ok or not a then
         return nil
     end
     a:SetDuration(duration)
     if a.SetSmoothing then
-        pcall(a.SetSmoothing, a, "OUT")
+        pcall(a.SetSmoothing, a, smoothing or "OUT")
+    end
+    if order and a.SetOrder then
+        pcall(a.SetOrder, a, order)
     end
     return a
 end
 
-local function ScaleBetween(a, from, to)
+local function ScaleBetween(a, from, to, origin)
     if a and a.SetScaleFrom and a.SetScaleTo then
         a:SetScaleFrom(from, from)
         a:SetScaleTo(to, to)
+        if origin and a.SetOrigin then
+            pcall(a.SetOrigin, a, origin, 0, 0)
+        end
     end
 end
 
--- grows in from `from` times its size while fading in
-local function MakePop(region, from, duration)
+-- grows in from `from` times its size while fading in (or keeping opacity for already-visible text)
+local function MakePop(region, from, duration, keepAlpha, origin)
     local g = NewAnim(region)
     if not g then
         return nil
     end
-    ScaleBetween(AddAnim(g, "Scale", duration), from, 1)
-    local a = AddAnim(g, "Alpha", duration * 0.6)
-    if a then
-        a:SetFromAlpha(0)
-        a:SetToAlpha(1)
+    if from ~= 1 then
+        ScaleBetween(AddAnim(g, "Scale", duration), from, 1, origin)
+    end
+    if not keepAlpha then
+        local a = AddAnim(g, "Alpha", duration * 0.6)
+        if a then
+            a:SetFromAlpha(0)
+            a:SetToAlpha(1)
+        end
     end
     return g
 end
@@ -178,6 +188,15 @@ end
 
 -- Moves every particle one frame on; true while any is alive.
 local function Step(e, dt)
+    local pw = e.parent.GetWidth and e.parent:GetWidth() or 0
+    local ph = e.parent.GetHeight and e.parent:GetHeight() or 0
+    if (pw <= 8 or ph <= 8) and e.parent.GetParent then
+        local box = e.parent:GetParent()
+        if box and box.GetWidth then
+            pw, ph = box:GetWidth() or 0, box:GetHeight() or 0
+        end
+    end
+    local drag = math.exp(-0.9 * dt)
     for i = #e.live, 1, -1 do
         local p = e.live[i]
         p.age = p.age + dt
@@ -187,17 +206,22 @@ local function Step(e, dt)
             e.free[#e.free + 1] = p.tex
             table.remove(e.live, i)
         elseif p.age >= 0 then
-            p.vx, p.vy = p.vx * 0.985, p.vy * 0.985
-            p.x = p.x + p.vx * dt + math.sin(p.age * 2.2 + p.sway) * 0.2
+            p.vx, p.vy = p.vx * drag, p.vy * drag
+            p.x = p.x + (p.vx + math.sin(p.age * 2.4 + p.sway) * 10) * dt
             p.y = p.y + p.vy * dt
-            local a = math.sin(math.pi * k) * 0.8
-            if p.flicker then
-                a = a * (0.75 + 0.25 * math.sin(p.age * 9 + p.sway))
+            if pw > 8 and ph > 8 then
+                p.x = math.max(4, math.min(pw - 4, p.x))
+                p.y = math.max(4, math.min(ph - 4, p.y))
             end
+            local a = math.sin(math.pi * k) * 0.85
+            if p.flicker then
+                a = a * (0.78 + 0.22 * math.sin(p.age * 9 + p.sway))
+            end
+            local s = p.size * (0.65 + 0.35 * math.sin(math.pi * k))
             local t = p.tex
             t:ClearAllPoints()
             t:SetPoint("CENTER", e.parent, "BOTTOMLEFT", p.x, p.y)
-            t:SetSize(p.size, p.size)
+            t:SetSize(s, s)
             t:SetVertexColor(p.r, p.g, p.b)
             t:SetAlpha(a)
             t:Show()
@@ -260,10 +284,10 @@ local function NewEdge(frame)
     return edge
 end
 
-local function ShowEdge(edge, on, r, g, b)
+local function ShowEdge(edge, on, r, g, b, alpha)
     for _, t in ipairs(edge) do
         if on then
-            t:SetColorTexture(r, g, b, 0.5)
+            t:SetColorTexture(r, g, b, alpha or 0.5)
         end
         t:SetShown(on)
     end

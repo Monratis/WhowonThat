@@ -13,10 +13,13 @@ local PAD = 8
 local DEFAULT_W, MIN_W, MAX_W = 300, 220, 600 -- the width can be dragged at the lower right corner
 local FOOT = 12             -- bottom margin: room for the resize grip under the last row
 local MIN_SCALE, MAX_SCALE = 0.6, 1.8         -- Ctrl + mouse wheel
-local ROLL_HEAD = 70        -- item icon, item name, item details, status line and the timer bar
+local ROLL_HEAD = 74        -- item icon, item name, item details, status line and the timer bar
 local ICON = 40
 local BOARD_HEAD = 30
 local ROW_H = 22
+local METER_H = 2             -- height of the roll meter along the bottom of a row
+local STRIP_H = 16            -- the caption strip with the roll state under the item
+local FX_H = 9                -- height of the class effect light over that meter
 local BOARD_ROW_H = 34       -- name over the surname, item icons beside them
 local TILE, TILE_GAP = 20, 4
 local NAME_COL_MIN, NAME_COL_MAX = 104, 160 -- class icon + name column of the board (grows with the width)
@@ -57,7 +60,6 @@ local RW = {
     queue = {},
     results = {},
     rollTimers = {},
-    TieArrow = " \194\187",
 }
 ns.RW = RW
 
@@ -140,11 +142,12 @@ end
 
 -- A player's name on a row: the first name on top and, when the game gave one, the surname under it a little
 -- fainter. `x` is the name's left edge, `dy` how far apart the two lines sit from the row's middle.
-local SURNAME_ALPHA = 0.6
-local function MakeName(row, x, dy)
+local SURNAME_ALPHA = 0.78 -- readable on the dark panel, still clearly the minor part of the name
+local function MakeName(row, x, dy, inline)
     row.name = Text(row, 12)
     row.name:SetJustifyH("LEFT")
-    row.surname = Text(row, 9)
+    row.surname = Text(row, inline and 10 or 9)
+    row.nameInline = inline
     row.surname:SetJustifyH("LEFT")
     row.surname:SetAlpha(SURNAME_ALPHA)
     row.nameX, row.nameDy = x, dy
@@ -153,13 +156,31 @@ end
 local function SetName(row, full, class, width)
     local shown = ns.DisplayName(full)
     local first, rest = shown:match("^(%S+)%s+(.+)$")
-    row.name:SetWidth(width)
-    row.surname:SetWidth(width)
     row.name:SetText(first or shown)
     SetClassColor(row.name, class)
     row.name:ClearAllPoints()
-    row.name:SetPoint("LEFT", row.nameX, rest and row.nameDy or 0)
     row.surname:SetShown(rest ~= nil)
+    if row.nameInline then
+        -- one line: the name, then the surname smaller and fainter right after it
+        local nameW = math.min(row.name:GetStringWidth() or 0, rest and width * 0.7 or width)
+        row.name:SetWidth(nameW + 1)
+        row.name:SetPoint("LEFT", row.nameX, row.nameDy)
+        row.nameEnd = nameW
+        if rest then
+            row.surname:SetText(rest)
+            SetClassColor(row.surname, class)
+            local room = math.max(1, width - nameW - 5)
+            row.surname:SetWidth(room)
+            row.surname:ClearAllPoints()
+            row.surname:SetPoint("LEFT", row.name, "LEFT", nameW + 5, row.nameDy - 1)
+            row.nameEnd = nameW + 5 + math.min(row.surname:GetStringWidth() or 0, room)
+        end
+        return
+    end
+    row.name:SetWidth(width)
+    row.surname:SetWidth(width)
+    row.name:SetPoint("LEFT", row.nameX, rest and row.nameDy or 0)
+    row.nameEnd = math.min(row.name:GetStringWidth() or 0, width)
     if rest then
         row.surname:SetText(rest)
         SetClassColor(row.surname, class)
@@ -221,16 +242,32 @@ local function MakeRollRow()
     row:SetSize(INNER, ROW_H - 2)
     row.bg = row:CreateTexture(nil, "BACKGROUND")
     row.bg:SetAllPoints()
-    row.fill = row:CreateTexture(nil, "BORDER")
-    row.fill:SetPoint("TOPLEFT")
+    row.lit = row:CreateTexture(nil, "BACKGROUND", nil, 1) -- a faint hairline on the top edge lifts the row off the panel
+    row.lit:SetPoint("TOPLEFT")
+    row.lit:SetPoint("TOPRIGHT")
+    row.lit:SetHeight(1)
+    row.lit:SetColorTexture(1, 1, 1, 0.05)
+    -- The roll is a slim meter along the row's bottom edge (a track of 0 to 100 and the class colored bar on it),
+    -- so a class colored name never sits on a bar of its own color.
+    row.track = row:CreateTexture(nil, "BORDER")
+    row.track:SetPoint("BOTTOMLEFT")
+    row.track:SetPoint("BOTTOMRIGHT")
+    row.track:SetHeight(METER_H)
+    row.track:SetColorTexture(1, 1, 1, 0.07)
+    row.track:Hide()
+    row.ticks = {} -- quarter marks on the track: the scale of the meter, 0 to 100
+    for i = 1, 3 do
+        local tick = row:CreateTexture(nil, "BORDER", nil, 2)
+        tick:SetSize(1, METER_H)
+        tick:SetColorTexture(0, 0, 0, 0.45)
+        tick:Hide()
+        row.ticks[i] = tick
+    end
+    row.fill = row:CreateTexture(nil, "BORDER", nil, 1)
     row.fill:SetPoint("BOTTOMLEFT")
+    row.fill:SetHeight(METER_H)
     row.fill:SetWidth(1)
-    -- a soft light on the bar's upper half and a bright edge at its end: the bar reads as a lit meter
-    row.sheen = row:CreateTexture(nil, "BORDER", nil, 1)
-    row.sheen:SetPoint("TOPLEFT", row.fill, "TOPLEFT")
-    row.sheen:SetPoint("TOPRIGHT", row.fill, "TOPRIGHT")
-    row.sheen:SetHeight(math.floor((ROW_H - 2) / 2))
-    Gradient(row.sheen, "VERTICAL", 1, 1, 1, 0, 1, 1, 1, 0.09) -- bottom to top
+    -- a bright edge at the bar's end
     row.cap = row:CreateTexture(nil, "BORDER", nil, 1)
     row.cap:SetWidth(2)
     row.cap:SetPoint("TOPRIGHT", row.fill, "TOPRIGHT")
@@ -243,6 +280,9 @@ local function MakeRollRow()
     row.sweep = row:CreateTexture(nil, "BORDER", nil, 3) -- light running once over the winner's row (uncommon and up)
     row.sweep:SetBlendMode("ADD")
     row.sweep:Hide()
+    row.sweepHead = row:CreateTexture(nil, "BORDER", nil, 3)
+    row.sweepHead:SetBlendMode("ADD")
+    row.sweepHead:Hide()
     row.edge = row:CreateTexture(nil, "ARTWORK")
     row.edge:SetWidth(2)
     row.edge:SetPoint("TOPLEFT")
@@ -262,7 +302,7 @@ local function MakeRollRow()
         row.crown:SetColorTexture(1, 0.82, 0, 1)
     end
     row.crownPop = MakePop(row.crown, 2.6, 0.45)
-    MakeName(row, 26, 4)
+    MakeName(row, 26, 1, true)
     row.ninja = row:CreateTexture(nil, "OVERLAY")
     row.ninja:SetSize(12, 12)
     row.ninja:SetPoint("LEFT", 162, 0)
@@ -290,7 +330,7 @@ local function MakeRollRow()
     row.num = Text(row.box, 16, true)
     row.num:SetPoint("RIGHT")
     row.num:SetJustifyH("RIGHT")
-    row.numPop = MakePop(row.box, 1.9, 0.35)
+    row.numPop = MakePop(row.box, 1.55, 0.3, true, "RIGHT")
     row.from = Text(row, 11, true) -- the tied number, left of the extra roll ("55 »")
     row.from:SetPoint("RIGHT", row.num, "LEFT", -3, 0)
     row.tie = Text(row, 9, true)   -- the TIE badge after the name
@@ -445,10 +485,10 @@ local function ApplyWidth(w)
     rp.name:SetWidth(INNER - ICON - 8 - 44)
     rp.details:SetWidth(INNER - ICON - 8 - 50)
     rp.status:SetWidth(INNER - ICON - 8 - 8)
-    rp.qglow:SetWidth(math.floor(W * 0.8))
+    rp.qglow:SetWidth(W - 4)
     rp.timerBg:SetWidth(INNER)
+    rp.strip:SetWidth(INNER)
     rp.selfSep:SetWidth(INNER)
-    rp.shine.move:SetOffset(INNER + 60, 0)
     bp.line:SetWidth(INNER)
     bp.hint:SetWidth(INNER - 8)
 end
@@ -548,6 +588,9 @@ local function SetMode(m)
 end
 
 local function BuildRollPane(rp)
+    if rp.SetClipsChildren then
+        rp:SetClipsChildren(true)
+    end
     -- a wash of the item's quality color behind the header (it breathes for epic and better items)
     rp.qglow = rp:CreateTexture(nil, "BACKGROUND", nil, 2)
     rp.qglow:SetPoint("TOPLEFT", 2, -2)
@@ -556,6 +599,7 @@ local function BuildRollPane(rp)
     rp.item:SetSize(ICON, ICON)
     rp.item:SetPoint("TOPLEFT", PAD, -PAD)
     MakeSlot(rp.item, ICON)
+    rp.itemPop = MakePop(rp.item, 0.86, 0.22, true)
     rp.item:SetScript("OnEnter", ns.ItemButtonEnter)
     rp.item:SetScript("OnLeave", ns.ItemButtonLeave)
     rp.item:SetScript("OnClick", ns.ItemButtonClick)
@@ -564,10 +608,10 @@ local function BuildRollPane(rp)
     rp.burst:SetPoint("CENTER", rp.item, "CENTER")
     if TrySetFile(rp.burst, ART.glow) then
         rp.burst:SetBlendMode("ADD")
+        rp.burstAnim = MakeFlash(rp.burst, 1, 0.9, 0.6, 1.2) -- stays around the icon, never over the window
     else
-        rp.burst:SetColorTexture(1, 1, 1, 0.4)
+        rp.burst:Hide()
     end
-    rp.burstAnim = MakeFlash(rp.burst, 1, 0.9, 0.6, 1.2) -- stays around the icon, never over the window
     -- rare and up: the icon glows softly in its quality color; legendary: slow rays behind it after the win
     rp.iconGlow = rp:CreateTexture(nil, "ARTWORK", nil, -1)
     rp.iconGlow:SetSize(ICON * 1.9, ICON * 1.9)
@@ -578,15 +622,25 @@ local function BuildRollPane(rp)
     end
     rp.iconGlow:Hide()
     rp.rays = RollFX.NewRays(rp, rp.item, ICON * 2.2)
-    rp.name = Text(rp, 13)
+    rp.name = Text(rp, 14)
     rp.name:SetPoint("TOPLEFT", rp.item, "TOPRIGHT", 8, -1)
     rp.name:SetJustifyH("LEFT")
     rp.details = Text(rp, 11)
     rp.details:SetPoint("TOPLEFT", rp.name, "BOTTOMLEFT", 0, -3)
     rp.details:SetJustifyH("LEFT")
-    rp.status = Text(rp, 11)
-    rp.status:SetPoint("TOPLEFT", rp.details, "BOTTOMLEFT", 0, -4)
+    -- the state of the roll sits on its own caption strip under the item, so the item and the state read apart
+    rp.strip = rp:CreateTexture(nil, "BACKGROUND", nil, 3)
+    rp.strip:SetPoint("TOPLEFT", PAD, -(PAD + ICON + 3))
+    rp.strip:SetSize(INNER, STRIP_H)
+    rp.strip:SetColorTexture(0, 0, 0, 0.28)
+    rp.status = Text(rp, 12)
+    rp.status:SetPoint("LEFT", rp.strip, "LEFT", 6, 0)
     rp.status:SetJustifyH("LEFT")
+    rp.win = Text(rp, 13, true) -- the winner announcement: larger, pops in once
+    rp.win:SetPoint("LEFT", rp.strip, "LEFT", 6, 0)
+    rp.win:SetJustifyH("LEFT")
+    rp.win:Hide()
+    rp.winPop = MakePop(rp.win, 1.3, 0.28, true, "LEFT")
     rp.queue = Text(rp, 11)
     rp.queue:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -28, -11)
     rp.more = Text(rp, 11) -- "+N" under the last row when a big raid has more players than fit on the screen
@@ -624,29 +678,14 @@ local function BuildRollPane(rp)
     rp.topR:SetPoint("TOPLEFT", rp, "TOP", 0, -3)
     rp.topR:SetPoint("TOPRIGHT", -3, -3)
     rp.topR:SetHeight(2)
-    -- a light sweeping over the header every few seconds while the roll is open (like a slot machine's glass)
-    local clip = CreateFrame("Frame", nil, rp)
-    clip:SetPoint("TOPLEFT", 2, -2)
-    clip:SetPoint("TOPRIGHT", -2, -2)
-    clip:SetHeight(ROLL_HEAD - 8)
-    if clip.SetClipsChildren then
-        clip:SetClipsChildren(true)
-    end
-    local shine = clip:CreateTexture(nil, "OVERLAY")
-    shine:SetSize(48, ROLL_HEAD)
-    shine:SetPoint("RIGHT", clip, "LEFT", 0, 0)
-    Gradient(shine, "HORIZONTAL", 1, 1, 1, 0, 1, 0.95, 0.8, 0.16)
-    shine:SetBlendMode("ADD")
-    rp.shine = NewAnim(shine) or { Play = function() end, Stop = function() end }
-    if rp.shine.SetLooping then
-        rp.shine:SetLooping("REPEAT")
-        rp.shine.move = AddAnim(rp.shine, "Translation", 1.1)
-        if rp.shine.move and rp.shine.move.SetStartDelay then
-            rp.shine.move:SetStartDelay(1.6)
+    rp.fadeIn = NewAnim(rp)
+    if rp.fadeIn then
+        local a = AddAnim(rp.fadeIn, "Alpha", 0.18)
+        if a then
+            a:SetFromAlpha(0.7)
+            a:SetToAlpha(1)
         end
     end
-    rp.shine.move = rp.shine.move or { SetOffset = function() end }
-    rp.fadeIn = MakePop(rp, 1, 0.2)
 end
 
 -- The grip at the lower right corner drags the width (the height always follows the content).
@@ -885,18 +924,17 @@ end
 
 local function PaintFill(row, p, width, winner)
     local r, g, b = BarColor(p)
-    local s = winner and 0.6 or 0.42
-    Gradient(row.fill, "HORIZONTAL", r * s, g * s, b * s, 0.95, r * s * 0.55, g * s * 0.55, b * s * 0.55, 0.8)
-    row.fill:SetWidth(math.max(1, width))
+    local s = winner and 1 or 0.78
+    local w = math.max(1, math.min(INNER, width))
+    row.fill:SetColorTexture(r * s, g * s, b * s, 1)
+    row.fill:SetWidth(w)
     row.fill:Show()
     row.cap:SetColorTexture(r, g, b, winner and 1 or 0.8)
-    row.sheen:Show()
     row.cap:Show()
 end
 
 local function HideFill(row)
     row.fill:Hide()
-    row.sheen:Hide()
     row.cap:Hide()
 end
 
@@ -906,14 +944,19 @@ local function PlaceRow(row)
 end
 
 -- ===== class effects: each of WoW Forever's classes lands its bar in its own way =====
--- a soft band of light over part of a bar, x and width in pixels from the bar's left end
-local function Band(row, x, width, r, g, b, a, hard)
-    x = math.max(0, x)
-    width = math.max(1, width)
-    row.fx:ClearAllPoints()
-    row.fx:SetPoint("TOPLEFT", row, "TOPLEFT", x, 0)
-    row.fx:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x, 0)
-    row.fx:SetWidth(width)
+-- a soft band of light clipped cleanly to [0, maxW] so nothing leaks outside the bar or row
+local function ClippedBand(row, x, width, r, g, b, a, hard, maxW)
+    local limit = maxW or INNER
+    local left = math.max(0, x)
+    local right = math.min(limit, x + width)
+    if right - left < 1 then
+        row.fx:Hide()
+        return
+    end
+    row.fx:ClearAllPoints() -- the light plays on the meter and just above it, not over the player's name
+    row.fx:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", left, 0)
+    row.fx:SetHeight(FX_H)
+    row.fx:SetWidth(right - left)
     if hard then
         row.fx:SetColorTexture(r, g, b, a)
     else
@@ -922,72 +965,76 @@ local function Band(row, x, width, r, g, b, a, hard)
     row.fx:Show()
 end
 
--- Each effect gets the progress t (0 to 1), the bar's full width w and the class color, draws its light and
+-- Each effect gets the progress t (0 to 1), the bar's current width w and the class color, draws its light and
 -- returns the bar width for this frame (some classes bend the bar itself).
 local FX = {}
 function FX.WARRIOR(row, t, w, r, g, b) -- slam: the bar overshoots, the row shakes, a hard flash
-    row.dx = math.sin(t * 40) * 3 * (1 - t) ^ 2
-    Band(row, 0, w, r, g, b, 0.5 * (1 - t) ^ 3, true)
-    return w * (1 + 0.1 * math.sin(t * math.pi * 3) * (1 - t))
+    row.dx = math.sin(t * 36) * 2.5 * (1 - t) ^ 2
+    ClippedBand(row, 0, w, r, g, b, 0.5 * (1 - t) ^ 3, true, INNER)
+    return math.min(INNER, w * (1 + 0.08 * math.sin(t * math.pi * 2.5) * (1 - t)))
 end
 function FX.ROGUE(row, t, w, r, g, b) -- two quick dashes run along the bar
     local phase = (t * 2) % 1
-    Band(row, phase * w - 34, 34, math.min(1, r + 0.4), math.min(1, g + 0.4), math.min(1, b + 0.4), 0.8 * (1 - t))
+    ClippedBand(row, phase * (w + 34) - 34, 34, math.min(1, r + 0.4), math.min(1, g + 0.4), math.min(1, b + 0.4),
+        0.8 * (1 - t), false, w)
     return w
 end
 function FX.HUNTER(row, t, w, r, g, b) -- an arrow flies to the end of the bar and hits
-    if t < 0.55 then
-        Band(row, w * t / 0.55 - 44, 44, 1, 1, 0.85, 0.85)
+    if t < 0.52 then
+        ClippedBand(row, (w + 36) * (t / 0.52) - 36, 36, 1, 1, 0.85, 0.85, false, w)
     else
-        Band(row, w - 16, 16, r, g, b, 0.9 * (1 - (t - 0.55) / 0.45), true)
+        ClippedBand(row, math.max(0, w - 18), 18, r, g, b, 0.85 * (1 - (t - 0.52) / 0.48), true, w)
     end
     return w
 end
 function FX.MAGE(row, t, w) -- a frosty shimmer drifts across
-    Band(row, t * (w + 60) - 60, 60, 0.65, 0.9, 1, 0.6 * math.sin(math.pi * t))
+    ClippedBand(row, t * (w + 60) - 60, 60, 0.65, 0.9, 1, 0.6 * math.sin(math.pi * t), false, w)
     return w
 end
 function FX.PRIEST(row, t, w) -- the whole bar glows with holy light
-    Band(row, 0, w, 1, 0.97, 0.85, 0.45 * math.sin(math.pi * t), true)
+    ClippedBand(row, 0, w, 1, 0.97, 0.85, 0.45 * math.sin(math.pi * t), true, w)
     return w
 end
 function FX.PALADIN(row, t, w) -- golden radiance spreads from the left
-    Band(row, 0, w * math.min(1, t * 1.6), 1, 0.82, 0.35, 0.55 * (1 - t))
+    ClippedBand(row, 0, w * math.min(1, t * 1.5), 1, 0.82, 0.35, 0.55 * (1 - t), false, w)
     return w
 end
-function FX.DRUID(row, t, w, r, g, b) -- the bar grows like a plant, with a little sway
-    Band(row, 0, w, r * 0.6, g, b * 0.6, 0.3 * (1 - t), true)
-    return w * (1 + 0.14 * math.sin(t * 13) * (1 - t))
+function FX.DRUID(row, t, w, r, g, b) -- the bar surges organically with a gentle sway
+    ClippedBand(row, 0, w, r * 0.6, g, b * 0.6, 0.32 * (1 - t), true, INNER)
+    return math.min(INNER, w * (1 + 0.1 * math.sin(t * 12) * (1 - t)))
 end
-function FX.SHAMAN(row, t, w) -- lightning strobes over the bar
-    if math.floor(t * 14) % 3 == 0 then
-        Band(row, 0, w, 0.55, 0.75, 1, 0.65 * (1 - t), true)
-    else
-        row.fx:Hide()
-    end
+function FX.SHAMAN(row, t, w) -- two electric surges race across the bar
+    local phase = (t * 2) % 1
+    ClippedBand(row, phase * (w + 40) - 40, 40, 0.55, 0.85, 1, 0.85 * (1 - t * 0.6), false, w)
     return w
 end
-function FX.WARLOCK(row, t, w) -- fel fire flickers
-    Band(row, 0, w, 0.45, 1, 0.3, math.random() * 0.45 * (1 - t), true)
+function FX.WARLOCK(row, t, w) -- creeping fel fire wave
+    local wave = 0.25 + 0.22 * math.sin(t * 14) * math.cos(t * 8)
+    ClippedBand(row, 0, w, 0.45, 1, 0.3, wave * (1 - t * 0.5), true, w)
     return w
 end
 local function DefaultFX(row, t, w, r, g, b) -- an unknown class: a sweep in its own color
-    Band(row, t * (w + 50) - 50, 50, r, g, b, 0.7 * math.sin(math.pi * t))
+    ClippedBand(row, t * (w + 50) - 50, 50, r, g, b, 0.7 * math.sin(math.pi * t), false, w)
     return w
 end
 
 -- One frame of a landed bar's effect; false once it is over (the bar is then left as PaintRollRow drew it).
 local function ClassFX(row, p, now, winner)
     local t = (now - row.fxStart) / FX_TIME
-    local w = FillWidth(p.roll)
+    local targetW = FillWidth(p.roll)
     if t >= 1 then
         row.fxStart = nil
+        row.fillFrom = nil
+        row.fillW = targetW
         row.fx:Hide()
         row.dx = 0
         PlaceRow(row)
-        PaintFill(row, p, w, winner)
+        PaintFill(row, p, targetW, winner)
         return false
     end
+    local settleK = math.min(1, (now - row.fxStart) / 0.22)
+    local ease = 1 - (1 - settleK) ^ 3
+    local w = (row.fillFrom or targetW) + (targetW - (row.fillFrom or targetW)) * ease
     local r, g, b = BarColor(p)
     local fx = (type(p.class) == "string" and FX[p.class]) or DefaultFX
     PaintFill(row, p, fx(row, t, w, r, g, b), winner)
@@ -1037,7 +1084,7 @@ local function MissedBy(d)
     if not (me and w and me ~= w and RW.Rolls(me) and RW.Rolls(w) and me.st.rank == w.st.rank) then
         return ""
     end
-    if me.tieRoll and w.tieRoll and me.roll == w.roll then
+    if me.tieRolls and w.tieRolls and me.roll == w.roll then
         return "  " .. ns.CODES.bad .. L("rw_tie_lost") .. "|r"
     end
     local diff = w.roll - me.roll
@@ -1100,16 +1147,22 @@ end
 
 local function PaintRollRow(row, p, d, leader, index)
     local st = p.st
+    local now = GetTime()
     -- a pass, a Greed that cannot win against a Need, or a player who is not here to roll
     local passed = p.away or (st and (st.kind == "pass" or p.out))
     local isWinner = d.celebrated and d.winner == p and not d.allPassed
     local ar, ag, ab = Theme.Accent()
+    local lockAt = p.lockAt or p.revealAt
+    local locking = p.revealAt ~= nil and not p.shown and now >= lockAt
+    local inSuspense = d.suspenseOn and p.suspense and not p.shown and locking
     local dimmed = d.suspenseOn and d.look and d.look.tier.dim and not (p.suspense and not p.shown)
-    row:SetAlpha(passed and 0.45 or (dimmed and 0.5) or 1)
-    if p.isSelf then
-        row.bg:SetColorTexture(ar, ag, ab, 0.07)
-    else
-        row.bg:SetColorTexture(1, 1, 1, index % 2 == 0 and 0.035 or 0.012)
+    row:SetAlpha(passed and 0.62 or (dimmed and 0.6) or 1)
+    if not inSuspense then
+        if p.isSelf then
+            row.bg:SetColorTexture(ar, ag, ab, 0.07)
+        else
+            row.bg:SetColorTexture(1, 1, 1, index % 2 == 0 and 0.035 or 0.012)
+        end
     end
     row:SetWidth(INNER)
     local nameW = INNER - 132
@@ -1128,7 +1181,7 @@ local function PaintRollRow(row, p, d, leader, index)
     if ninja or offSpec then
         row.ninja:SetVertexColor(1, ninja and 1 or 0.82, ninja and 1 or 0.25)
         row.ninja:ClearAllPoints()
-        row.ninja:SetPoint("LEFT", row.name, "LEFT", math.min(row.name:GetStringWidth() or 0, nameW) + 4, 0)
+        row.ninja:SetPoint("LEFT", row.name, "LEFT", row.nameEnd + 4, 0)
     end
     local tied = RW.TieTied(d, p)
     row.tie:SetShown(tied)
@@ -1137,14 +1190,15 @@ local function PaintRollRow(row, p, d, leader, index)
         row.tie:SetTextColor(ns.RGB("near"))
         row.tie:ClearAllPoints()
         row.tie:SetPoint("LEFT", row.name, "LEFT",
-            math.min(row.name:GetStringWidth() or 0, nameW) + 4 + ((ninja or offSpec) and 16 or 0), 0)
+            row.nameEnd + 4 + ((ninja or offSpec) and 16 or 0), 0)
     end
     -- the extra roll under way or landed: the tied number moves left of it ("55 » 87"), the choice icon makes room
-    local extra = p.shown and RW.Rolls(p) and p.tieRevealAt ~= nil
+    local from, tieNum = RW.TieView(p, now)
+    local extra = p.shown and RW.Rolls(p) and from ~= nil
     row.from:SetShown(extra)
     row.choice:ClearAllPoints()
     if extra then
-        row.from:SetText(p.roll .. RW.TieArrow)
+        row.from:SetText(from)
         row.from:SetTextColor(ns.RGB("muted"))
         row.choice:SetPoint("RIGHT", row.from, "LEFT", -4, 0)
     else
@@ -1174,7 +1228,14 @@ local function PaintRollRow(row, p, d, leader, index)
         row.tag:SetTextColor(ns.RGB("dim"))
     end
     HideFill(row)
-    row.numBg:SetShown(not passed and (p.shown and RW.Rolls(p) or p.revealAt ~= nil or RW.IdleSpin(p, d)))
+    local hasNumber = not passed and (p.shown and RW.Rolls(p) or p.revealAt ~= nil or RW.IdleSpin(p, d))
+    row.numBg:SetShown(hasNumber)
+    row.track:SetShown(hasNumber)
+    for i, tick in ipairs(row.ticks) do
+        tick:ClearAllPoints()
+        tick:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", math.floor(INNER * i / 4), 0)
+        tick:SetShown(hasNumber)
+    end
     if not row.fxStart then
         row.fx:Hide()
     end
@@ -1182,25 +1243,34 @@ local function PaintRollRow(row, p, d, leader, index)
         row.num:SetText(p.out and "-" or "")
         row.num:SetTextColor(ns.RGB("dim"))
     elseif p.shown and RW.Rolls(p) then
-        row.num:SetText(extra and (p.tieShown and p.tieRoll or "?") or p.roll) -- the spin is drawn by OnUpdate
-        if extra and not p.tieShown then
-            row.num:SetTextColor(ns.RGB("muted"))
-        elseif isWinner then
-            row.num:SetTextColor(ns.RGB("good"))
-        elseif leader == p then
-            row.num:SetTextColor(ar, ag, ab)
+        local tieAt = RW.TieNext(p)
+        local tieSpinning = extra and not tieNum and tieAt and now >= tieAt
+        if tieSpinning then
+            row.tieSpinNum = row.tieSpinNum or math.random(1, 100)
+            row.num:SetText(row.tieSpinNum)
+            row.num:SetTextColor(1, 0.9, 0.65)
         else
-            row.num:SetTextColor(ns.RGB("text"))
+            row.num:SetText(extra and (tieNum or "?") or p.roll)
+            if extra and not tieNum then
+                row.num:SetTextColor(ns.RGB("muted"))
+            elseif isWinner then
+                row.num:SetTextColor(ns.RGB("good"))
+            elseif leader == p then
+                row.num:SetTextColor(ar, ag, ab)
+            else
+                row.num:SetTextColor(ns.RGB("text"))
+            end
         end
         if not row.fxStart then
             PaintFill(row, p, FillWidth(p.roll), isWinner)
         end
     elseif p.revealAt then
-        row.num:SetText("?") -- the spin itself is drawn by the OnUpdate animation
-        row.num:SetTextColor(ns.RGB("muted"))
-        row.fill:SetWidth(1)
+        row.spinNum = row.spinNum or math.random(1, 100)
+        row.num:SetText(row.spinNum) -- keeps spinning smoothly across RenderRoll redraws
+        row.num:SetTextColor(ns.RGB(locking and "text" or "muted")) -- no bar while it spins: it would suggest a result
     elseif RW.IdleSpin(p, d) then
-        row.num:SetText(math.random(1, 100)) -- the OnUpdate animation keeps it turning
+        row.spinNum = row.spinNum or math.random(1, 100)
+        row.num:SetText(row.spinNum) -- the OnUpdate animation keeps it turning
         row.num:SetTextColor(ns.RGB("dim"))
     elseif st then
         row.num:SetText(d.done and "-" or "?")
@@ -1216,7 +1286,7 @@ local function PaintRollRow(row, p, d, leader, index)
     row.edge:SetShown(isWinner or (leader == p and not d.celebrated))
     row.edge:SetColorTexture(mr, mg, mb, 0.9)
     if isWinner then
-        Gradient(row.glow, "HORIZONTAL", mr, mg, mb, 0.35, mr, mg, mb, 0)
+        row.glow:SetColorTexture(mr, mg, mb, 0.14)
         row.glow:Show()
     else
         row.glow:Hide()
@@ -1260,16 +1330,41 @@ function RenderRoll()
         return
     end
     local rp = win.rollPane
+    local hadDrop = rp.headerOf ~= nil
+    local newDrop = rp.headerOf ~= d
     if Rarity.HeaderStale(rp, d) then
         Rarity.RenderHeader(rp, d)
     end
+    if newDrop then
+        rp.qglowSettled = nil
+        Play(rp.itemPop)
+        if hadDrop and mode == "roll" then
+            Play(rp.fadeIn)
+        end
+    end
     local look = d.look
     local tier = look.tier
-    rp.status:SetText(StatusText(d))
-    Gradient(rp.qglow, "HORIZONTAL", look.r, look.g, look.b, tier.wash, look.r, look.g, look.b, 0)
+    local state = StatusText(d)
+    local won = d.celebrated == true
+    rp.status:SetShown(not won)
+    rp.win:SetShown(won)
+    if won then
+        rp.status:SetText("")
+        rp.win:SetText(state)
+        if rp.winFor ~= d then
+            rp.winFor = d
+            Play(rp.winPop)
+        end
+    else
+        rp.status:SetText(state)
+    end
+    rp.qglow:SetColorTexture(look.r, look.g, look.b, tier.wash * 0.55)
     rp.iconGlow:SetShown(rp.iconGlow.ok and tier.iconGlow == true)
-    rp.iconGlow:SetVertexColor(look.r, look.g, look.b, 0.45)
-    if tier.reveal and not d.nameFadeAt and not d.celebrated then
+    if not d.celebratedAt then
+        rp.iconGlow:SetVertexColor(look.r, look.g, look.b, 0.45)
+    end
+    if tier.reveal and not d.nameRevealed and not d.celebrated then
+        d.nameRevealed = true -- once per drop: without the flag every redraw restarted the fade and the name blinked
         d.nameFadeAt = GetTime() -- the name of a legendary fades in slowly
     elseif not d.nameFadeAt then
         rp.name:SetAlpha(1)
@@ -1285,13 +1380,8 @@ function RenderRoll()
     rp.timerSpark:SetShown(not d.done)
     rp.timerSpark:SetVertexColor(ar, ag, ab)
     local lineA = look.quality >= 2 and 0.9 or 0.45
-    Gradient(rp.topL, "HORIZONTAL", look.r, look.g, look.b, 0, look.r, look.g, look.b, lineA)
-    Gradient(rp.topR, "HORIZONTAL", look.r, look.g, look.b, lineA, look.r, look.g, look.b, 0)
-    if d.done then
-        rp.shine:Stop()
-    elseif not (rp.shine.IsPlaying and rp.shine:IsPlaying()) then
-        rp.shine:Play()
-    end
+    rp.topL:SetColorTexture(look.r, look.g, look.b, lineA)
+    rp.topR:SetColorTexture(look.r, look.g, look.b, lineA)
     local order = {}
     for i, p in ipairs(d.list) do
         order[i] = p
@@ -1330,7 +1420,10 @@ function RenderRoll()
                 row = Take(rollRows)
                 row.shownSt, row.y, row.fxStart, row.dx = nil, nil, nil, 0
                 row.sweepStart, row.nextSpin, row.nextTieSpin = nil, nil, nil
+                row.spinNum, row.tieSpinNum = nil, nil
                 row.sweep:Hide()
+                row.sweepHead:Hide()
+                row:SetFrameLevel(rp:GetFrameLevel() + 1)
                 for _, anim in ipairs({ row.flashAnim, row.crownPop, row.choicePop, row.letterPop, row.numPop }) do
                     if anim and anim.Stop then
                         anim:Stop()
@@ -1349,6 +1442,7 @@ function RenderRoll()
             PaintRollRow(row, p, d, leader, slot)
         elseif p.row then
             p.row.fxStart = nil
+            p.row.dx = 0
             p.row:Hide()
         end
     end
@@ -1539,21 +1633,33 @@ function RenderBoard()
 end
 
 -- ===== animation (OnUpdate, only while something moves) =====
+local function NextSpinNum(prev)
+    local n = math.random(1, 100)
+    if n == prev then
+        n = (n % 100) + 1
+    end
+    return n
+end
+
 local function Tick(self, elapsed)
     local now = GetTime()
     local busy = false
     local d = RW.current
     if mode == "roll" and d then
         local rp = self.rollPane
+        local look = d.look
+        if look and look.tier.breathe and (not d.celebratedAt or now - d.celebratedAt < 3.5) then
+            -- the epic wash breathes slowly through the roll and finale. Redrawn here rather than with an alpha
+            -- animation: on this client an animated gradient texture loses its colors and flashes white.
+            busy = true
+            local a = look.tier.wash * (0.6 + 0.2 * (math.sin(now * 1.75) + 1))
+            rp.qglow:SetColorTexture(look.r, look.g, look.b, a * 0.55)
+        elseif look and look.tier.breathe and not rp.qglowSettled then
+            rp.qglow:SetColorTexture(look.r, look.g, look.b, look.tier.wash * 0.55)
+            rp.qglowSettled = true
+        end
         if not d.done then
             busy = true
-            local look = d.look
-            if look and look.tier.breathe then
-                -- the epic wash breathes slowly. Redrawn here rather than with an alpha animation: on this client
-                -- an animated gradient texture loses its colors and flashes white.
-                local a = look.tier.wash * (0.6 + 0.2 * (math.sin(now * 1.75) + 1))
-                Gradient(rp.qglow, "HORIZONTAL", look.r, look.g, look.b, a, look.r, look.g, look.b, 0)
-            end
             local t = RW.rollTimers[d.itemID]
             if t and t.endsAt > now then
                 local frac = math.min(1, (t.endsAt - now) / t.duration)
@@ -1579,46 +1685,60 @@ local function Tick(self, elapsed)
                 rp.timer:SetPoint("LEFT", rp.timerBg, "LEFT", (math.sin(now * 2.4) + 1) / 2 * (INNER - seg), 0)
             end
         end
+        local baseLevel = rp:GetFrameLevel()
         for _, p in ipairs(d.list) do
             local row = p.row
             if row and row:IsShown() then
                 if row.y ~= row.ty then
                     busy = true
-                    row.y = row.y + (row.ty - row.y) * math.min(1, elapsed * 12)
+                    local rising = row.ty < row.y
+                    row.y = row.y + (row.ty - row.y) * math.min(1, elapsed * 14)
                     if math.abs(row.ty - row.y) < 0.5 then
                         row.y = row.ty
+                        row:SetFrameLevel(baseLevel + 1)
+                    else
+                        row:SetFrameLevel(baseLevel + (rising and 4 or 1))
                     end
                     PlaceRow(row)
                 end
                 if p.revealAt and not p.shown then
                     busy = true
-                    if now >= p.revealAt then
-                        local prog = math.min(1, (now - p.revealAt) / p.spin)
+                    local lockAt = p.lockAt or p.revealAt
+                    if now < lockAt then
                         if now >= (row.nextSpin or 0) then
-                            row.num:SetText(math.random(1, 100))
-                            local flicker = math.random()
-                            row.num:SetTextColor(1, 0.8 + 0.2 * flicker, 0.45 + 0.55 * flicker)
-                            row.nextSpin = now + 0.03 + 0.2 * prog * prog -- slows down like a slot machine reel
+                            row.spinNum = NextSpinNum(row.spinNum)
+                            row.num:SetText(row.spinNum)
+                            row.num:SetTextColor(ns.RGB("muted"))
+                            row.nextSpin = now + 0.08
+                        end
+                    else
+                        local dur = math.max(0.1, p.spin or 0.7)
+                        local prog = math.min(1, (now - lockAt) / dur)
+                        if now >= (row.nextSpin or 0) then
+                            row.spinNum = NextSpinNum(row.spinNum)
+                            row.num:SetText(row.spinNum)
+                            row.num:SetTextColor(ns.RGB("text"))
+                            local curve = p.suspense and (prog * prog * prog * 0.25) or (prog * prog * 0.18)
+                            row.nextSpin = now + 0.05 + curve -- slows down like a slot machine reel
                         end
                         if p.suspense then
-                            -- the deciding number: its row breathes (one breath in 1.4 s) until it lands, in the
-                            -- item's color from uncommon up
+                            -- the deciding number: its row breathes until it lands, in the item's color from uncommon up
                             Rarity.SuspenseOn(d, true)
                             local r, g, b = Theme.Accent()
-                            if d.look and d.look.quality >= 2 then
-                                r, g, b = d.look.fr, d.look.fg, d.look.fb
+                            if look and look.quality >= 2 then
+                                r, g, b = look.fr, look.fg, look.fb
                             end
-                            row.bg:SetColorTexture(r, g, b, 0.06 + 0.06 * (math.sin(now * 4.5) + 1))
+                            row.bg:SetColorTexture(r, g, b, 0.06 + 0.08 * (math.sin(now * 4.8) + 1))
                         end
-                        PaintFill(row, p, FillWidth(p.roll) * (1 - (1 - prog) ^ 3))
                     end
                 elseif p.shown and row.fxStart then
                     busy = ClassFX(row, p, now, d.celebrated and d.winner == p) or busy
                 elseif RW.IdleSpin(p, d) then
                     busy = true
                     if now >= (row.nextSpin or 0) then
-                        row.num:SetText(math.random(1, 100))
-                        row.nextSpin = now + 0.09
+                        row.spinNum = NextSpinNum(row.spinNum)
+                        row.num:SetText(row.spinNum)
+                        row.nextSpin = now + 0.08
                     end
                 elseif not p.st and not d.done then
                     busy = true
@@ -1627,14 +1747,15 @@ local function Tick(self, elapsed)
                         row.num:SetText(dots)
                     end
                 end
-                if p.shown and p.tieRevealAt and not p.tieShown then
+                local tieAt = p.shown and RW.TieNext(p)
+                if tieAt then
                     busy = true
-                    if now >= p.tieRevealAt and now >= (row.nextTieSpin or 0) then
-                        local prog = math.min(1, (now - p.tieRevealAt) / RW.TieSpin)
-                        local flicker = math.random()
-                        row.num:SetText(math.random(1, 100))
-                        row.num:SetTextColor(1, 0.8 + 0.2 * flicker, 0.45 + 0.55 * flicker)
-                        row.nextTieSpin = now + 0.03 + 0.25 * prog * prog
+                    if now >= tieAt and now >= (row.nextTieSpin or 0) then
+                        local prog = math.min(1, (now - tieAt) / RW.TieSpin)
+                        row.tieSpinNum = NextSpinNum(row.tieSpinNum)
+                        row.num:SetText(row.tieSpinNum)
+                        row.num:SetTextColor(ns.RGB("text"))
+                        row.nextTieSpin = now + 0.05 + 0.22 * prog * prog
                     end
                 end
             end
@@ -1657,7 +1778,15 @@ end
 -- ===== rarity effects (src/RollFX.lua decides which ones an item gets) =====
 -- y of a row's middle, counted from the bottom of the window (the particles are placed from its lower left corner)
 function Rarity.RowY(row)
-    return win:GetHeight() - (row.y or row.ty or 0) - (ROW_H - 2) / 2
+    return win:GetHeight() - (row.ty or row.y or 0) - (ROW_H - 2) / 2
+end
+
+function Rarity.EdgeOn(d)
+    if not d.look or not d.look.tier.edge then
+        return
+    end
+    d.edgeActive = true
+    RollFX.ShowEdge(win.edge, true, d.look.fr, d.look.fg, d.look.fb, 0.5)
 end
 
 -- The deciding number starts or stops spinning: epic and up dim the other rows and tint the window's edge.
@@ -1666,42 +1795,58 @@ function Rarity.SuspenseOn(d, on)
         return
     end
     d.suspenseOn = on
-    local tier, look = d.look.tier, d.look
+    local tier = d.look.tier
     if tier.edge and on then
-        RollFX.ShowEdge(win.edge, true, look.fr, look.fg, look.fb)
+        Rarity.EdgeOn(d)
     end
     if tier.dim and d == RW.current then
         RenderRoll()
     end
 end
 
--- light running once over the winner's row, its bright edge in front
+-- light running once over the winner's row, with a soft glowing front crest
 function Rarity.StepSweep(row, now, r, g, b)
     local k = (now - row.sweepStart) / 1.3
     if k >= 1 then
         row.sweepStart = nil
         row.sweep:Hide()
+        row.sweepHead:Hide()
         return false
     end
     if k >= 0 then
-        local band = INNER * 0.4
-        local right = (INNER + band) * (1 - (1 - k) ^ 3)
-        local left = math.max(0, right - band)
-        right = math.min(INNER, right)
-        if right - left >= 1 then
+        local band = INNER * 0.36
+        local crest = 8
+        local head = (INNER + band + crest) * (1 - (1 - k) ^ 3)
+        local left = math.max(0, head - band)
+        local bodyRight = math.min(INNER, head)
+        if bodyRight - left >= 1 then
             row.sweep:ClearAllPoints()
             row.sweep:SetPoint("TOPLEFT", row, "TOPLEFT", left, 0)
             row.sweep:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", left, 0)
-            row.sweep:SetWidth(right - left)
-            Gradient(row.sweep, "HORIZONTAL", r, g, b, 0, r, g, b, 0.45)
+            row.sweep:SetWidth(bodyRight - left)
+            Gradient(row.sweep, "HORIZONTAL", r, g, b, 0, r, g, b, 0.42)
             row.sweep:Show()
+        else
+            row.sweep:Hide()
+        end
+        local headRight = math.min(INNER, head + crest)
+        local headLeft = math.max(0, head)
+        if headRight - headLeft >= 1 then
+            row.sweepHead:ClearAllPoints()
+            row.sweepHead:SetPoint("TOPLEFT", row, "TOPLEFT", headLeft, 0)
+            row.sweepHead:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", headLeft, 0)
+            row.sweepHead:SetWidth(headRight - headLeft)
+            Gradient(row.sweepHead, "HORIZONTAL", r, g, b, 0.42, r, g, b, 0)
+            row.sweepHead:Show()
+        else
+            row.sweepHead:Hide()
         end
     end
     return true
 end
 
--- One frame of the effects that move: the legendary name fading in, embers, rays, the light over the winner's row,
--- the value counting up and every particle. True while something still moves.
+-- One frame of the effects that move: the legendary name fading in, embers, rays, border fade, icon glow pulse,
+-- the light over the winner's row, the value counting up and every particle. True while something still moves.
 function Rarity.Effects(d, now, dt)
     local look = d.look
     if not look then
@@ -1715,6 +1860,34 @@ function Rarity.Effects(d, now, dt)
             busy = true
         else
             d.nameFadeAt = nil
+        end
+    end
+    if d.celebratedAt and tier.iconGlow and rp.iconGlow.ok then
+        local since = now - d.celebratedAt
+        if since < 1.6 then
+            busy = true
+            rp.iconGlow:SetVertexColor(look.r, look.g, look.b, 0.45 + 0.35 * math.sin(math.pi * since / 1.6))
+        else
+            rp.iconGlow:SetVertexColor(look.r, look.g, look.b, 0.45)
+        end
+    end
+    if d.edgeActive and tier.edge then
+        if not d.celebratedAt then
+            busy = true
+            RollFX.ShowEdge(win.edge, true, look.fr, look.fg, look.fb, 0.42 + 0.14 * math.sin(now * 3.2))
+        else
+            local since = now - d.celebratedAt
+            if since < 1.6 then
+                busy = true
+                RollFX.ShowEdge(win.edge, true, look.fr, look.fg, look.fb, 0.45 + 0.15 * math.sin(now * 3.2))
+            elseif since < 3.0 then
+                busy = true
+                local k = (since - 1.6) / 1.4
+                RollFX.ShowEdge(win.edge, true, look.fr, look.fg, look.fb, 0.45 * (1 - k) * (1 - k))
+            else
+                d.edgeActive = nil
+                RollFX.ShowEdge(win.edge, false)
+            end
         end
     end
     if tier.embers and (not d.celebratedAt or now - d.celebratedAt < 3) then
@@ -1782,7 +1955,7 @@ function Rarity.ResultSound(d)
     end
     local me = Me(d)
     if me and me.st and me.st.kind ~= "pass" then
-        RollFX.SoundAny("UI_GARRISON_MISSION_COMPLETE_MISSION_FAIL_STINGER", "IG_QUEST_LOG_ABANDON_QUEST",
+        RollFX.SoundAny("IG_QUEST_LOG_ABANDON_QUEST", "UI_GARRISON_MISSION_COMPLETE_ENCOUNTER_FAIL",
             "IG_MAINMENU_CLOSE")
     else
         Sound("LOOT_WINDOW_COIN_SOUND")
@@ -1792,6 +1965,7 @@ end
 -- Effects that belong to the drop on screen end with it.
 function Rarity.ClearEffects(d)
     d.suspenseOn = nil
+    d.edgeActive = nil
     RollFX.ShowEdge(win.edge, false)
     RollFX.ClearEmitter(win.motes)
     if win.rollPane.rays then
@@ -1801,6 +1975,9 @@ function Rarity.ClearEffects(d)
 end
 
 local function FlashRow(row, r, g, b)
+    if not r then
+        r, g, b = Theme.Accent()
+    end
     row.flash:SetVertexColor(r, g, b)
     Play(row.flashAnim)
 end

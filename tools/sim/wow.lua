@@ -133,8 +133,16 @@ local function NewFrameClass(client)
     function Frame:IsEventRegistered(ev) return self._events[ev] == true end
 
     -- children
-    function Frame:CreateTexture(name) return make("Texture", name, self) end
-    function Frame:CreateFontString(name) return make("FontString", name, self) end
+    function Frame:CreateTexture(name, layer, _, sub)
+        local t = make("Texture", name, self)
+        t._layer, t._sub = layer or "ARTWORK", sub or 0
+        return t
+    end
+    function Frame:CreateFontString(name, layer)
+        local t = make("FontString", name, self)
+        t._layer, t._sub = layer or "OVERLAY", 0
+        return t
+    end
     function Frame:CreateAnimationGroup()
         local g = make("AnimationGroup", nil, self)
         function g:Play() self._playing = true end
@@ -143,7 +151,21 @@ local function NewFrameClass(client)
         function g:CreateAnimation() return make("Animation", nil, self) end
         return g
     end
-    function Frame:SetAllPoints() end
+    -- visual state: only remembered so tools/sim/snapshot.lua can draw the window (no behavior depends on it)
+    function Frame:SetColorTexture(r, g, b, a) self._color, self._grad, self._file = { r, g, b, a or 1 }, nil, nil end
+    function Frame:SetVertexColor(r, g, b, a) self._vcolor = { r, g, b, a or 1 } end
+    function Frame:SetTextColor(r, g, b, a) self._tcolor = { r, g, b, a or 1 } end
+    function Frame:SetGradientAlpha(o, r1, g1, b1, a1, r2, g2, b2, a2)
+        self._grad, self._color = { o, { r1, g1, b1, a1 }, { r2, g2, b2, a2 } }, nil
+    end
+    function Frame:SetGradient(o, c1, c2)
+        self._grad, self._color = { o, { c1.r, c1.g, c1.b, c1.a or 1 }, { c2.r, c2.g, c2.b, c2.a or 1 } }, nil
+    end
+    function Frame:SetJustifyH(h) self._justify = h end
+    function Frame:SetBlendMode(m) self._blend = m end
+    function Frame:SetDrawLayer(l, sub) self._layer, self._sub = l, sub or 0 end
+    function Frame:SetClipsChildren(v) self._clips = v end
+    function Frame:SetAllPoints(rel) self._allpoints = rel or true end
 
     -- texture files: a texture remembers its file; only file IDs and the files the scenario lists
     -- (opts.textures, any case) count as present in the game files

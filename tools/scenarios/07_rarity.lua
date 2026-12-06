@@ -315,14 +315,14 @@ return {
         w:drop(100, item(26, "Worn Axe")):roll("Brakk", "need", 90):roll("Monra", "need", 10)
             :roll("Seluna", "pass"):finish("Brakk")
         frames(w, me, 300)
-        t.ok(has(played, "UI_GARRISON_MISSION_COMPLETE_MISSION_FAIL_STINGER"), "your loss")
+        t.ok(has(played, "IG_QUEST_LOG_ABANDON_QUEST"), "your loss")
         t.ok(not has(played, "UI_EPICLOOT_TOAST"))
         for i = #played, 1, -1 do played[i] = nil end
         w:drop(100, item(27, "Worn Mace")):roll("Brakk", "need", 90):roll("Monra", "pass")
             :roll("Seluna", "pass"):finish("Brakk")
         frames(w, me, 300)
         t.ok(has(played, "LOOT_WINDOW_COIN_SOUND"), "not yours")
-        t.ok(not has(played, "UI_GARRISON_MISSION_COMPLETE_MISSION_FAIL_STINGER"))
+        t.ok(not has(played, "IG_QUEST_LOG_ABANDON_QUEST"))
     end },
 
     { "an expensive item shows its value and counts it up after the win", function(w, t)

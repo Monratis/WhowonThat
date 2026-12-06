@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.26.0
+
+- Roll window redesign: each roll is now a slim meter along the bottom of its row (a 0 to 100 track with quarter marks and a class colored bar), so names and numbers stay readable on a plain dark row instead of sitting on a bar of their own color.
+- Player names fit on one line (name, then the surname smaller and fainter); the minor part of the name is easier to read.
+- The state of the roll ("Choosing...", "Rolling...", your place) sits on its own caption strip under the item, and the winner is announced larger with the name in their class color.
+- Calmer motion: the item name no longer blinks (the legendary name fades in once), spinning numbers keep a steady color and no longer show a moving bar that could be mistaken for a result, and the looping light that swept over the header is gone. Flat colors replace most gradients in the header and on the bars.
+- Rolls land in an unpredictable order with a short suspense for the deciding number; class effects play on the bar, not over the player's name.
+- Rows of players who passed are easier to read.
+
 ## 4.25.0
 
 - Group announcements can be limited to item qualities: tick which ones are posted (grey/white, green, blue, purple, orange). The roll window still shows every item.
