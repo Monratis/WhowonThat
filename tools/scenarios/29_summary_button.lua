@@ -1,4 +1,4 @@
--- The end-of-run button: text only (no icon tile), and a long item name widens the button instead of being cut.
+-- The end-of-run button: dungeon picture, title, won item with its icon, and a long item name widens the button instead of being cut.
 local World = require("world")
 local item = World.item
 
@@ -18,7 +18,7 @@ local function winAndEnd(w, me, b, name)
 end
 
 return {
-    { "the button is text only: the dungeon and the item you won, no icon tile", function(w, t)
+    { "the button shows the dungeon with its picture and the item you won with its icon", function(w, t)
         local me = w:addClient({ name = "Monra", class = "MAGE", savedVariables = { summary = "everyone" },
             textures = { "Interface\\LFGFrame\\LFGIcon-Deadmines" } })
         local b = w:addClient({ name = "Brakk", class = "WARRIOR" })
@@ -28,8 +28,7 @@ return {
         t.ok(sb and sb:IsShown(), "summary button visible")
         t.eq(sb.text:GetText(), "Deadmines")
         t.has(sb.hint:GetText(), "Pattern: Wisdom's Leather Armor")
-        t.eq(sb.icon, nil, "no icon tile")
-        t.eq(sb.iconUnder, nil, "no bag under it")
+        t.ok(sb.itemFrame:IsShown(), "the won item's icon is shown")
         t.eq(#me.errors, 0)
     end },
 
@@ -39,7 +38,7 @@ return {
         local sb = winAndEnd(w, me, b, "Pattern: Wisdom's Leather Armor of the Long Name")
         t.ok(sb and sb:IsShown(), "summary button visible")
         local width = sb:GetWidth()
-        t.ok(width > 290 and width <= 430, "wider, within the limit: " .. tostring(width))
+        t.ok(width > 330 and width <= 470, "wider, within the limit: " .. tostring(width))
         t.eq(#me.errors, 0)
     end },
 }

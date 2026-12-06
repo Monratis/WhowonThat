@@ -170,4 +170,5 @@ end
 
 -- ===== shared with the other files =====
 ns.AddRosterName, ns.InstanceRunInfo, ns.NewRun, ns.PlainNumber = AddRosterName, InstanceRunInfo, NewRun, PlainNumber
+ns.SUMMARY_LATE_RECORD = SUMMARY_LATE_RECORD
 ns.RecordWin, ns.RefreshSummaryWindow, ns.SnapshotRoster, ns.VisibleCount = RecordWin, RefreshSummaryWindow, SnapshotRoster, VisibleCount

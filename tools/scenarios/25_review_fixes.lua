@@ -83,12 +83,31 @@ return {
         local board = run.board -- leaving packs the run into the log; this is the table the window held
         w:enterInstance({ me, b }, nil)
         w:leaveGroup(me)
-        w:advance(1)
+        w:advance(100) -- past the short window in which late rolls still count
         t.eq(me.ns.summaryRun, nil, "the run ended with the group")
         me.slash("/wwt window")
         w:drop(343, item(42, "Open World Boots")):roll("Monra", "need", 60):finish("Monra")
         w:advance(20)
         t.eq(#board, 1, "the old run's board did not get the new win")
+        t.eq(#me.errors, 0)
+    end },
+    { "a roll that finishes just after leaving the group still counts for the dungeon", function(w, t)
+        local me = w:addClient({ name = "Monra", class = "MAGE", savedVariables = { summary = "everyone" } })
+        local b = w:addClient({ name = "Brakk", class = "WARRIOR" })
+        w:formGroup({ me, b })
+        w:enterInstance({ me, b }, DM_EAST)
+        w:encounter(343, "Zevrim")
+        w:drop(343, item(41, "Dungeon Ring")):roll("Brakk", "need", 70):finish("Brakk")
+        w:advance(20)
+        local run = me.ns.summaryRun
+        w:enterInstance({ me, b }, nil)
+        w:leaveGroup(me)
+        w:advance(1)
+        w:drop(343, item(42, "Late Boots")):roll("Monra", "need", 60):finish("Monra")
+        w:advance(3)
+        t.eq(#run.drops, 2, "the late win is in the dungeon's summary")
+        w:advance(100)
+        t.eq(me.ns.summaryRun, nil, "the run is filed afterwards")
         t.eq(#me.errors, 0)
     end },
 }

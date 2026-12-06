@@ -1,4 +1,9 @@
-# Changelog
+﻿# Changelog
+
+## 4.27.1
+
+- The end-of-dungeon pop-up is redesigned: the dungeon's picture in a framed tile (left out when a dungeon has none), the name centered above a thin accent rule, a small label above the name, the most valuable drop of the run (highest price, else highest quality) with its icon and winner, a stats line (value, items, players, run time) and a fade-in.
+- Rolls that finish shortly after you leave the party now still count in that dungeon's summary; the pop-up waits a few seconds for them.
 
 ## 4.27.0
 
