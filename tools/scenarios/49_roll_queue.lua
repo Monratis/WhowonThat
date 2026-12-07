@@ -115,4 +115,22 @@ return {
         me.shift = false
         t.eq(me.ns.RW.current.item, a.link, "the window stays on the first item")
     end },
+    { "your own pick and number on the icon of an item that is not on screen", function(w, t)
+        local me = group(w)
+        local a = w:drop(100, item(25, "Worn Shortsword")):roll("Brakk", "need"):roll("Monra", "greed")
+        local b = w:drop(100, item(26, "Linen Boots")):roll("Brakk", "pass"):roll("Monra", "need", 77)
+        w:advance(0.5)
+        local RW = me.ns.RW
+        t.eq(RW.current.item, a.link, "the sword is on screen")
+        local lines = stripLines(me)
+        t.ok(not lines[1].mine:IsShown(), "nothing on the item the window shows")
+        t.ok(lines[2].mine:IsShown(), "your Need on the boots' corner")
+        t.eq(lines[2].mineNum:GetText(), "77", "and your number on the icon")
+        lines[2]:GetScript("OnClick")(lines[2])
+        lines = stripLines(me)
+        t.ok(not lines[2].mine:IsShown(), "the boots on screen: the window shows it itself")
+        t.ok(lines[1].mine:IsShown(), "your Greed now on the sword's corner")
+        t.ok(not lines[1].mineNum:IsShown(), "no number before the game gives one")
+        t.eq(#me.errors, 0)
+    end },
 }

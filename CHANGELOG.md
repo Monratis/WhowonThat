@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 4.28.1
+
+- The panel beside the roll window shows your own roll on items that are not on screen: your pick (Need, Greed or Pass) on the icon's corner and your number on the icon, like a stack count.
+
 ## 4.28.0
 
 - Several items rolled at once: a slim panel sticks to the side of the roll window (the side with more room on screen) with one line per item - its icon and how many players chose Need and Greed. The item on screen is highlighted; decided ones are faded.
