@@ -119,8 +119,16 @@ local function ShowHelp()
     end
     tip:ClearLines()
     tip:AddLine(L("ml_link"), ns.RGB("caution"))
-    for i = 1, 3 do
-        tip:AddLine(L("ml_help_" .. i), 1, 1, 1, true)
+    for i = 1, 4 do
+        if i > 1 then
+            tip:AddLine(" ")
+        end
+        -- the fair-play part (3 and 4) a little quieter than how it works
+        local r, g, b = 1, 1, 1
+        if i > 2 then
+            r, g, b = ns.RGB("muted")
+        end
+        tip:AddLine(L("ml_help_" .. i), r, g, b, true)
     end
     if state and state.master then
         tip:AddLine(" ")
