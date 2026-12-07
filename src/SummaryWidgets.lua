@@ -301,8 +301,10 @@ local function ItemButtonEnter(self)
     if self.cantUse then
         GameTooltip:AddLine(ns.L("ninja_tip"), WARN_R, WARN_G, WARN_B, true)
     end
+    -- the value line is left out while the player gave item values in tooltips to a price addon that shows its own
+    -- (feature tooltip.itemValue, Conflicts.lua)
     local price, source = ns.ItemPrice(self.link)
-    if price then
+    if price and not ns.Conflicts.Yields("tooltip.itemValue") then
         local label = source == "vendor" and "vendor_value" or source == "disenchant" and "disenchant_value"
             or "auction_value"
         GameTooltip:AddLine(ns.L(label, ns.FormatMoney(price)), 1, 1, 1)

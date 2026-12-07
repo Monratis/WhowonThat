@@ -23,3 +23,9 @@ ignore:
   - "tools"
   - "*.gif"
   - "*.zip"
+
+optional-dependencies:
+  - monra-bag-system
+  - qtp
+  - pawn
+  - auctionator

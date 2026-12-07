@@ -11,7 +11,11 @@ local addFilter = ns.addFilter
 -- Settings are per character (WhoWonThatCharDB, ns.db); WhoWonThatDB (ns.accountDB) keeps what the whole account
 -- shares: the run history, the wishlists (by character), boss looks, the newest version heard of, and the template a
 -- new character's settings start from (the last settings used on any character).
-local ACCOUNT_KEYS = { runLog = true, wishlist = true, bossLooks = true, newestVersion = true, charTemplate = true }
+local ACCOUNT_KEYS = { runLog = true, wishlist = true, bossLooks = true, newestVersion = true, charTemplate = true,
+    conflictMarks = true }
+-- Kept by each character alone, never handed to a new character through the template: the answers about features
+-- another addon does too, and which of those this character was told about (see Conflicts.lua).
+local CHARACTER_ONLY = { conflictChoice = true, conflictAsked = true, conflictSig = true, conflictMarks = true }
 
 local function CopyTable(t)
     local out = {}
@@ -25,7 +29,7 @@ end
 local function SettingsOf(t)
     local out = {}
     for k, v in pairs(t) do
-        if not ACCOUNT_KEYS[k] then
+        if not ACCOUNT_KEYS[k] and not CHARACTER_ONLY[k] then
             out[k] = type(v) == "table" and CopyTable(v) or v
         end
     end
@@ -145,6 +149,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         ApplyDetail()
         -- no switches in the panel for these: always the intended behavior
         ns.db.byBoss, ns.db.flagUnusable = true, true
+        SummaryCall(ns.Conflicts.Apply) -- the player's choices about other addons, before their own login code
         RegisterPanel()
         RegisterComm() -- addon message prefix "WWT" (skipped quietly if the API is missing)
         ns.Specs.Start() -- group members' talent specs, for the off-spec flag
@@ -161,6 +166,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
                 func = function() SummaryCall(ns.LootBook.Toggle) end,
             })
         end
+        SummaryCall(ns.Conflicts.Start) -- features another addon does too: applied again, then told or asked
         ns.RegisterMovers() -- after every addon has loaded, so the UI addons' mover screens exist
         SummaryCall(ns.MinimapButton.Apply)
         ns.RemindNewerVersion() -- a newer version heard of in an earlier session
@@ -300,6 +306,18 @@ end
 -- Public read/integration bridge for companion addons (e.g. Quest Tracker Pro).
 _G.WhoWonThatAPI = {
     version = 1,
+    conflictProtocol = 1,
+    -- The features another addon does too and who does them now (a new array on every call):
+    -- { feature, owner, off, auto, note } (owner / off = addon folder names; auto = false when the player chose).
+    GetHandledConflicts = function()
+        local out = {}
+        if ns.Conflicts then
+            for _, e in ipairs(ns.Conflicts.List()) do
+                out[#out + 1] = { feature = e.feature, owner = e.owner, off = e.off, auto = e.auto, note = e.note }
+            end
+        end
+        return out
+    end,
     IsWished = function(item)
         return ns.Wishlist and ns.Wishlist.Has(item) or false
     end,

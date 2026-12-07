@@ -17,6 +17,7 @@ local function Help()
     Print(L("help_window"))
     Print(L("help_demo"))
     Print(L("help_minvalue"))
+    Print(L("help_conflicts"))
 end
 
 -- Introduces the roll window once to a player who updated from a version without it (new players meet it in the
@@ -178,6 +179,8 @@ local function HandleSlash(input)
                 Print(r.name .. ": " .. (r.price and ns.FormatMoney(r.price) or L("price_none")))
             end
         end
+    elseif cmd == "conflicts" then
+        SummaryCall(ns.Conflicts.Slash, ((input or ""):match("^%s*%S+%s+(%S+)") or ""):lower())
     elseif cmd == "minvalue" then
         if not ns.SetMinValue((input or ""):match("^%s*%S+%s+(%S+)")) then
             Print(L("help_minvalue"))
