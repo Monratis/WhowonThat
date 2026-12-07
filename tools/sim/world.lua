@@ -75,16 +75,30 @@ local function fullName(c) return c.name .. "-" .. c.realm:gsub("%s", "") end
 
 -- Puts the given clients into one group (they see each other as party1..4 / raid1..n).
 -- kind: "party" (default), "raid" or "instance" (an instance group: LFG / looking-for-dungeon).
-function World:formGroup(list, kind)
+-- loot: optional { method = LootMethod value, looter = name } the group already uses (default Group Loot).
+function World:formGroup(list, kind, loot)
     kind = kind or "party"
     for _, c in ipairs(list) do
         local members = {}
         for _, o in ipairs(list) do
             if o ~= c then members[#members + 1] = { name = o.name, realm = o.realm, class = o.class, surname = o.surname } end
         end
-        c.group = { members = members, raid = kind == "raid", instance = kind == "instance", list = list }
+        c.group = { members = members, raid = kind == "raid", instance = kind == "instance", list = list,
+            leader = list[1].name,
+            lootMethod = loot and loot.method, looter = loot and loot.looter }
     end
     for _, c in ipairs(list) do c.fire("GROUP_ROSTER_UPDATE") end
+    self:advance(0)
+end
+
+-- The group's leader changes the loot method (2 = Master Loot, with `looter` handing it out).
+function World:setLootMethod(method, looter)
+    for _, c in ipairs(self.clients) do
+        if c.group then
+            c.group.lootMethod, c.group.looter = method, looter
+            c.fire("PARTY_LOOT_METHOD_CHANGED")
+        end
+    end
     self:advance(0)
 end
 

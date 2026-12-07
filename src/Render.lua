@@ -65,10 +65,12 @@ local KIND_ICON = {
     need = "|TInterface\\Buttons\\UI-GroupLoot-Dice-Up:14:14:0:0|t",
     greed = "|TInterface\\Buttons\\UI-GroupLoot-Coin-Up:14:14:0:0|t",
     pass = "|TInterface\\Buttons\\UI-GroupLoot-Pass-Up:14:14:0:0|t",
+    master = "|TInterface\\GroupFrame\\UI-Group-MasterLooter:14:14:0:0|t", -- handed out by Master Loot, no roll
 }
 
 -- Roll type colors: Need warm orange, Greed light blue, Pass grey
-local LABEL_COLOR = { need = ns.HexOf(ns.COLORS.need), greed = ns.HexOf(ns.COLORS.greed), pass = ns.HexOf(ns.COLORS.pass) }
+local LABEL_COLOR = { need = ns.HexOf(ns.COLORS.need), greed = ns.HexOf(ns.COLORS.greed), pass = ns.HexOf(ns.COLORS.pass),
+    master = ns.HexOf(ns.COLORS.caution) }
 
 -- With the "letters" setting Need and Greed show as a colored N and G: the dice and the coin are easy to mix up
 -- at a glance. Pass keeps its icon.

@@ -41,6 +41,7 @@ local DEFAULTS = {
     autoJunk = true,    -- auto Greed on materials, gems, consumables and gear below the item level you wear
     autoMarkedJunk = "greed", -- with Monra Bag System: auto roll on items marked as junk there: "off", "greed" or "pass"
     autoDelay = 20,     -- seconds the countdown on a button runs before an auto roll is made
+    masterLootAlert = true, -- warn when the group turns Master Loot on or off (and on joining a group that uses it)
 }
 
 local TYPE_LABEL = { need = "Need", greed = "Greed", de = "Disenchant", pass = "Pass" }
@@ -358,3 +359,4 @@ end
 ns.ClassColor, ns.DEFAULTS, ns.Emit, ns.OpenChat = ClassColor, DEFAULTS, Emit, OpenChat
 ns.Filter, ns.HAS_HISTORY, ns.Parse, ns.Print = Filter, HAS_HISTORY, Parse, Print
 ns.RollNumber, ns.STALE_SECONDS, ns.items = RollNumber, STALE_SECONDS, items
+ns.CompileFormat = Compile -- a game format string as a Lua pattern (src/MasterLoot.lua)

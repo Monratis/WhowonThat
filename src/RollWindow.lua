@@ -284,7 +284,14 @@ local function ChatLine(d)
     end
     local w = d.winner
     local text
-    if d.allPassed or not w then
+    if d.master then
+        local by = ns.MasterLoot.Link()
+        text = w.isSelf and L("chat_ml_you", d.item, by)
+            or L("chat_ml", d.item, ClassText(ns.DisplayName(w.full), w.class), by)
+        if w.roll then
+            text = text .. " " .. MUTED .. "(/roll " .. w.roll .. ")|r"
+        end
+    elseif d.allPassed or not w then
         text = L("chat_passed", d.item)
     else
         text = w.isSelf and L("chat_you_won", d.item) or L("chat_won", d.item, ClassText(ns.DisplayName(w.full), w.class))
@@ -361,7 +368,7 @@ local function Celebrate(d)
             Rarity.ResultSound(d)
         end
     end
-    if p and p.isSelf and not d.allPassed and not d.replay and ns.LootFrames then
+    if p and p.isSelf and not d.allPassed and not d.replay and not d.master and ns.LootFrames then
         ns.LootFrames.Toast(d.item, look, p.st, p.roll)
     end
     Follow.Hold(d)
@@ -804,7 +811,8 @@ local function Remember(key, value)
 end
 
 local function NewDrop(key, item, demo)
-    local d = { key = key, item = item, itemID = ns.ItemIDOf(item), players = {}, list = {}, demo = demo }
+    local d = { key = key, item = item, itemID = ns.ItemIDOf(item), players = {}, list = {}, demo = demo,
+        seenAt = GetTime() }
     d.look = RollFX.Look(item)
     if #queue >= MAX_QUEUE then
         Retire(queue[#queue] ~= current and queue[#queue] or queue[1]) -- a flood: the newest waiting one goes
@@ -1006,6 +1014,158 @@ local function Update(key, info, finished, demo)
     end
 end
 
+-- Master Loot: an item the master looter took or handed to someone ("X receives loot" in chat). Nobody rolled, so
+-- the window shows it at once with who got it; the board counts it like a win. An item the loot history already
+-- showed as a roll for the same player is not shown twice.
+local MASTER_ST = { kind = "master", rank = 0 }
+local MASTER_SAME = 120 -- seconds within which a loot history drop of the same item and player is the same item
+
+local function ShownAsRoll(itemID, short)
+    local now = GetTime()
+    local function Same(d)
+        return not d.master and d.itemID == itemID and d.winner and d.winner.short == short
+            and now - (d.seenAt or now) <= MASTER_SAME
+    end
+    for _, d in ipairs(queue) do
+        if Same(d) then
+            return true
+        end
+    end
+    for _, d in ipairs(history) do
+        if Same(d) then
+            return true
+        end
+    end
+    return false
+end
+
+local masterSeq = 0
+local ROLL_ST = { kind = "roll", rank = 1 } -- a /roll for an item the master looter put up
+local masterActive -- the item put up last: the /rolls that come in are for it
+
+-- An item put up for /roll that the master looter has not handed out yet.
+local function OpenMasterRoll(itemID)
+    for _, d in ipairs(queue) do
+        if d.mlRoll and not d.done and not d.retired and d.itemID == itemID then
+            return d
+        end
+    end
+    return nil
+end
+
+-- The master looter (or the leader) put an item up in chat: the window shows it at once and the /rolls land on it.
+-- `high`: the top of the roll range the message asked for ("/roll 10"), or nil for the range of the first /roll.
+local function MasterAnnounce(item, high)
+    if not Enabled() or not UsableName(item) or #item > 512 or not ns.ItemIDOf(item) or Skipped(item) then
+        return
+    end
+    local d = OpenMasterRoll(ns.ItemIDOf(item))
+    if not d then
+        masterSeq = masterSeq + 1
+        d = NewDrop("masterroll:" .. masterSeq, item)
+        d.master, d.mlRoll = true, true
+    end
+    if high then
+        d.rollLow, d.rollHigh = 1, high
+    end
+    masterActive = d
+    d.dismissed = false
+    if current ~= d then
+        Follow.Pick(d) -- what the group rolls on right now takes the window
+    end
+end
+
+-- A /roll of a group member while an item is up: the first one of each player counts, in the range the item asks
+-- for (the one the message named, else the one of the first /roll: usually 1-100, sometimes "/roll 10").
+local function MasterRoll(full, class, isSelf, roll, low, high)
+    local d = masterActive
+    if not d or d.done or d.retired or not UsableName(full) or not PlainNumber(roll) then
+        return
+    end
+    if not d.rollHigh then
+        d.rollLow, d.rollHigh = low, high
+    elseif low ~= d.rollLow or high ~= d.rollHigh then
+        return -- a roll for something else
+    end
+    local short = ShortName(full)
+    local p = d.players[short]
+    if p and p.roll then
+        return
+    end
+    if not p then
+        if #d.list >= MAX_ROLLERS then
+            return
+        end
+        p = { full = full, short = short, order = #d.list + 1 }
+        d.players[short] = p
+        d.list[#d.list + 1] = p
+    end
+    p.class, p.isSelf, p.st, p.roll, p.rollTop = class, isSelf == true, ROLL_ST, roll, high
+    if current == d then
+        Present(d)
+    elseif current then
+        RenderRoll() -- the queue strip's count
+    end
+end
+
+-- The dice in the window: rolls for you in the item's range, once.
+local function RollForMaster(d)
+    if not d.mlRoll or d.done or d.iRolled or not RandomRoll then
+        return
+    end
+    d.iRolled = true
+    pcall(RandomRoll, d.rollLow or 1, d.rollHigh or 100)
+end
+RW.RollForMaster = RollForMaster
+
+local function MasterLooted(item, full, class, isSelf)
+    if not Enabled() or not UsableName(item) or not ns.ItemIDOf(item) or not UsableName(full) or Skipped(item) then
+        return false
+    end
+    local short = ShortName(full)
+    if ShownAsRoll(ns.ItemIDOf(item), short) then
+        return false
+    end
+    -- the item was put up for /roll: the one who got it wins that roll
+    local open = OpenMasterRoll(ns.ItemIDOf(item))
+    if open then
+        local p = open.players[short]
+        if not p then
+            p = { full = full, short = short, class = class, isSelf = isSelf == true, order = #open.list + 1,
+                st = MASTER_ST }
+            open.players[short] = p
+            open.list[#open.list + 1] = p
+        end
+        open.winner, open.done = p, true
+        if masterActive == open then
+            masterActive = nil
+        end
+        AddResult(open)
+        if current == open then
+            Present(open)
+        elseif current then
+            RenderRoll()
+            Follow.Later()
+        else
+            Advance()
+        end
+        return true
+    end
+    masterSeq = masterSeq + 1
+    local d = NewDrop("master:" .. masterSeq, item)
+    local p = { full = full, short = short, class = class, isSelf = isSelf == true, order = 1, st = MASTER_ST }
+    d.players[short], d.list[1] = p, p
+    d.master, d.done, d.winner = true, true, p
+    AddResult(d)
+    if current then
+        RenderRoll() -- the "+N" counter and the queue strip
+        Follow.Later()
+    else
+        Advance()
+    end
+    return true
+end
+
 -- Plays a finished drop again from the start (a click on its chat line): a copy, so the board does not count it
 -- twice.
 local function Replay(old)
@@ -1024,7 +1184,7 @@ local function Replay(old)
             d.winner = p
         end
     end
-    d.done, d.allPassed = true, old.allPassed
+    d.done, d.allPassed, d.master = true, old.allPassed, old.master
     old.replaying = d
     if current then
         RenderRoll() -- the "+N" counter; it comes after the roll on screen
@@ -1515,6 +1675,7 @@ ns.RollWindow = {
     OnPricesChanged = OnPricesChanged,
     OnProgress = OnProgress, OnFinished = OnFinished, OnStartRoll = OnStartRoll, OnRollGone = OnRollGone, OnZone = OnZone,
     OnChatLoot = Tie.OnChatLoot, Skipped = Skipped,
+    MasterLooted = MasterLooted, MasterAnnounce = MasterAnnounce, MasterRoll = MasterRoll,
     SetEnabled = SetEnabled, Open = Open, Toggle = Toggle, ResetPos = ResetPos, Demo = Demo,
 }
 -- used by Movers.lua

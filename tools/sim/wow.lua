@@ -25,6 +25,9 @@ local GLOBAL_STRINGS = {
     LOOT_ROLL_ALL_PASSED = "Everyone passed on: %s",
     LOOT_ITEM_SELF = "You receive loot: %s.",
     LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d.",
+    LOOT_ITEM = "%s receives loot: %s.",
+    RANDOM_ROLL_RESULT = "%s rolls %d (%d-%d)",
+    LOOT_ITEM_MULTIPLE = "%s receives loot: %sx%d.",
     UNITDIESOTHER = "%s dies.",
     SELFKILLOTHER = "You have slain %s!",
     MISCELLANEOUS = "Miscellaneous",
@@ -213,7 +216,7 @@ function Wow.new(opts)
         LFG_COMPLETION_REWARD CHALLENGE_MODE_COMPLETED SCENARIO_COMPLETED GROUP_ROSTER_UPDATE
         LOOT_HISTORY_UPDATE_DROP CHAT_MSG_LOOT CHAT_MSG_ADDON START_LOOT_ROLL GET_ITEM_INFO_RECEIVED
         CANCEL_LOOT_ROLL CANCEL_ALL_LOOT_ROLLS LOOT_ITEM_ROLL_WON PLAYER_EQUIPMENT_CHANGED PLAYER_LOGOUT
-        CONFIRM_LOOT_ROLL PLAYER_REGEN_ENABLED]]):gmatch("%S+") do
+        CONFIRM_LOOT_ROLL PLAYER_REGEN_ENABLED PARTY_LOOT_METHOD_CHANGED]]):gmatch("%S+") do
         client.knownEvents[ev] = true
     end
     for _, ev in ipairs(opts.unknownEvents or {}) do client.knownEvents[ev] = nil end
@@ -394,6 +397,19 @@ function Wow.new(opts)
         if category == 2 then return client.group.instance == true end
         return true
     end
+    -- /roll: "Name rolls N (low-high)" to everyone in the group (client.nextRoll fixes the number)
+    env.RandomRoll = function(low, high)
+        local n = client.nextRoll or math.random(low, high)
+        client.nextRoll = nil
+        local msg = string.format(GLOBAL_STRINGS.RANDOM_ROLL_RESULT, client.name, n, low, high)
+        for _, c in ipairs(client.group and client.group.list or { client }) do
+            c.fire("CHAT_MSG_SYSTEM", msg)
+        end
+    end
+    env.UnitIsGroupLeader = function(unit)
+        local m = client.unitMember(unit)
+        return m ~= nil and client.group ~= nil and client.group.leader == m.name
+    end
     env.IsInRaid = function() return client.group ~= nil and client.group.raid == true end
     env.GetNumGroupMembers = function() return client.group and (#client.group.members + 1) or 0 end
 
@@ -548,7 +564,31 @@ function Wow.new(opts)
 
     -- ----- loot history (Midnight engine structure) -----
     env.Enum = { EncounterLootDropRollState = { NeedMainSpec = 0, NeedOffSpec = 1, Transmog = 2, Greed = 3,
-        NoRoll = 4, Pass = 5 } }
+        NoRoll = 4, Pass = 5 },
+        LootMethod = { Freeforall = 0, Roundrobin = 1, Masterlooter = 2, Group = 3, Needbeforegreed = 4, Personal = 5 } }
+
+    -- ----- the group's loot method (World:setLootMethod; group.lootMethod, group.looter = a member's name) -----
+    env.LOOT_GROUP_LOOT, env.LOOT_NEED_BEFORE_GREED = "Group Loot", "Need Before Greed"
+    env.LOOT_FREE_FOR_ALL, env.LOOT_ROUND_ROBIN = "Free for All", "Round Robin"
+    env.C_PartyInfo = {
+        GetLootMethod = function()
+            local g = client.group
+            if not g then return 0 end
+            local method = g.lootMethod or 3
+            if method ~= 2 then return method end
+            if g.looter == client.name then return method, 0, nil end
+            for i, m in ipairs(g.members) do
+                if m.name == g.looter then
+                    if g.raid then return method, nil, i end
+                    return method, i, nil
+                end
+            end
+            return method
+        end,
+    }
+    client.raidNotices = {}
+    env.RaidWarningFrame = {}
+    env.RaidNotice_AddMessage = function(_, text) client.raidNotices[#client.raidNotices + 1] = text end
     client.loot = { encounters = {}, order = {}, nextKey = 1 }
     local function sortedDrop(d)
         local copy = { itemHyperlink = d.itemHyperlink, lootListKey = d.lootListKey, allPassed = d.allPassed,

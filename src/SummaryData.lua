@@ -158,7 +158,8 @@ local function RecordWin(info, encounterID, lootListKey)
         p.isSelf = true
     end
     local st = PlainNumber(winner.state) and STATE_INFO[winner.state] or nil
-    run.drops[#run.drops + 1] = { item = item, player = p, kind = st and st.kind, tag = st and st.tag,
+    -- winner.kind: an item handed out without a roll ("master", src/MasterLoot.lua)
+    run.drops[#run.drops + 1] = { item = item, player = p, kind = winner.kind or (st and st.kind), tag = st and st.tag,
         roll = ns.RollNumber(winner.roll), boss = ns.RunLog.DropBoss(run, encounterID),
         at = time and time() or nil }
     if dropKey then

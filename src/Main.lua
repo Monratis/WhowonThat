@@ -206,7 +206,8 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         -- (RegisterEvent raises an error for an unknown event).
         for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ENCOUNTER_END",
             "BOSS_KILL", "CHAT_MSG_COMBAT_HOSTILE_DEATH", "LFG_COMPLETION_REWARD", "CHALLENGE_MODE_COMPLETED", "SCENARIO_COMPLETED",
-            "START_LOOT_ROLL", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "PLAYER_LOGOUT" }) do
+            "START_LOOT_ROLL", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "PLAYER_LOGOUT",
+            "PARTY_LOOT_METHOD_CHANGED" }) do
             pcall(f.RegisterEvent, f, ev)
         end
         SummaryCall(ns.Summary.OnZone)
@@ -256,6 +257,9 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         end
         SummaryCall(ns.Summary.OnZone)
         SummaryCall(ns.RollWindow.OnZone) -- after the summary, which starts the run the board belongs to
+        SummaryCall(ns.MasterLoot.OnEnteringWorld, arg1) -- isInitialLogin
+    elseif event == "PARTY_LOOT_METHOD_CHANGED" then
+        SummaryCall(ns.MasterLoot.OnChanged)
     elseif event == "ZONE_CHANGED_NEW_AREA" then
         SummaryCall(ns.Summary.OnZone)
         SummaryCall(ns.RollWindow.OnZone)
@@ -279,6 +283,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         else
             SummaryCall(ns.Summary.OnRosterUpdate)
         end
+        SummaryCall(ns.MasterLoot.OnRoster)
     elseif event == "PLAYER_LOGOUT" then
         SummaryCall(ns.RunLog.Stamp) -- also on /reload: the saved run can pick up where it was
         ns.accountDB.charTemplate = SettingsOf(ns.db) -- a new character starts from these settings
