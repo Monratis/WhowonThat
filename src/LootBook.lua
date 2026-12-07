@@ -862,8 +862,14 @@ local questCache = {} -- [name] = result from QuestTrackerProAPI.GetDungeonQuest
 
 local function QTPReady()
     local qtp = _G.QuestTrackerProAPI
-    return type(qtp) == "table" and type(qtp.GetDungeonQuests) == "function"
-        and (type(qtp.IsReady) ~= "function" or qtp.IsReady() == true)
+    if type(qtp) ~= "table" or type(qtp.GetDungeonQuests) ~= "function" then
+        return false
+    end
+    if type(qtp.IsReady) ~= "function" then
+        return true
+    end
+    local ok, ready = pcall(qtp.IsReady)
+    return ok and ready == true
 end
 
 local function DungeonQuests(e)
@@ -1197,6 +1203,37 @@ end
 -- An item row of the summary window, with columns spread over the book's wider list.
 local function MakeItemRow()
     local row = MakeDetailRow(content, book and book.styled)
+    -- The item's tooltip, plus how many you already have from Monra Bag System: in the bags (live) and in the bank
+    -- (from its last bank visit; no line when it has none). Nothing when you have none, or that addon is missing,
+    -- cannot tell (an older version) or fails. (Kept inside: this file's main chunk is at Lua's limit of locals.)
+    row:SetScript("OnEnter", function(self)
+        ns.ItemButtonEnter(self)
+        local api, link = _G.MonraBagSystemAPI, self.link
+        if not (GameTooltip and type(api) == "table" and type(api.GetItemCounts) == "function" and type(link) == "string") then
+            return
+        end
+        local id = tonumber(link:match("item:(%d+)"))
+        local ok, bags, bank = false, nil, nil
+        if id then
+            ok, bags, bank = pcall(api.GetItemCounts, id)
+        end
+        bags, bank = type(bags) == "number" and bags or 0, type(bank) == "number" and bank or nil
+        -- Monra Bag System adds its own "In Bank: X" line to every item tooltip when that option is on: no second one.
+        if ok and bank and type(api.ShowsBankCountTooltip) == "function" then
+            local okShows, shows = pcall(api.ShowsBankCountTooltip)
+            if okShows and shows == true then
+                bank = nil
+            end
+        end
+        if not ok or (bags == 0 and (bank or 0) == 0) then
+            return
+        end
+        GameTooltip:AddLine(ns.L("book_in_bags", bags), MUTED_R, MUTED_G, MUTED_B)
+        if bank then
+            GameTooltip:AddLine(ns.L("book_in_bank", bank), MUTED_R, MUTED_G, MUTED_B)
+        end
+        GameTooltip:Show()
+    end)
     row.item:SetWidth(WON_X - 40)
     row.cls:ClearAllPoints()
     row.cls:SetPoint("LEFT", WON_X, 0)
@@ -2166,6 +2203,7 @@ do
     end
     BookArt.OnFaceLearned(RedrawSoon)
     onPawnDone = RedrawSoon
+    Defer.RedrawSoon = RedrawSoon -- also for Quest Tracker Pro's quest log changes (see OnQuestChanged)
 
     -- Ahead of the first open: the loot of the dungeons in your level range is loaded and Pawn is asked about it in the
     -- background, so their cards show their upgrades right away. Again a little after your gear changes (Pawn forgets
@@ -2330,11 +2368,17 @@ local function OpenBoss(instanceName, bossName, npcID)
     end
 end
 
+-- Quest Tracker Pro reports every quest log update, often several in a row (each kill or loot of a quest item):
+-- the answers are dropped at once, the open book is redrawn once for the burst.
 local function OnQuestChanged()
     wipe(questCache)
     needCache = nil
     if book and book:IsShown() then
-        Render(true)
+        if C_Timer and C_Timer.After then
+            Defer.RedrawSoon()
+        else
+            Render(true)
+        end
     end
 end
 

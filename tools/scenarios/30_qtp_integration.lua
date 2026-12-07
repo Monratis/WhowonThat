@@ -146,6 +146,28 @@ return {
             local tip = table.concat(me.env.GameTooltip._lines or {}, "\n")
             t.has(tip, "Needed for quest", "Tooltip shows active quest need")
             t.has(tip, "Brakk (0/1)", "Tooltip shows party member quest progress")
+
+            -- QTP's own item tooltip already lists Brakk's progress ("Name 0/1" in class colours): no second line.
+            local gt = me.env.GameTooltip
+            local SetHyperlink, SetLootRollItem, NumLines, GetName = gt.SetHyperlink, gt.SetLootRollItem, gt.NumLines, gt.GetName
+            local function withQTP(orig)
+                return function(self, ...)
+                    if orig then orig(self, ...) end
+                    self._lines[#self._lines + 1] = "      |cffc79c6eBrakk|r 0/1"
+                end
+            end
+            gt.SetHyperlink, gt.SetLootRollItem = withQTP(SetHyperlink), withQTP(SetLootRollItem)
+            gt.NumLines = function(self) return #self._lines end
+            gt.GetName = function() return "GameTooltip" end
+            for i = 1, 30 do
+                me.env["GameTooltipTextLeft" .. i] = { GetText = function() return gt._lines[i] end }
+            end
+            gt._lines = {}
+            slotBtn:GetScript("OnEnter")(slotBtn)
+            tip = table.concat(gt._lines, "\n")
+            t.has(tip, "|cffc79c6eBrakk|r 0/1", "QTP's line is there")
+            t.lacks(tip, "Brakk (0/1)", "no second party line when QTP shows it")
+            gt.SetHyperlink, gt.SetLootRollItem, gt.NumLines, gt.GetName = SetHyperlink, SetLootRollItem, NumLines, GetName
         end
         t.eq(#me.errors, 0)
     end },

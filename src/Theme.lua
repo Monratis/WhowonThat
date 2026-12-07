@@ -29,12 +29,25 @@ local euiSkin
 local restyleHooks = {}
 local activeRestyleTag
 local restyling = false
-local resolvingQTP = false
+-- Accents that follow a companion addon's theme: the setting's value and the addon's public API. While one is being
+-- read its flag is up, so an addon that follows ours back (A asks B, B asks A) gets the default instead of a loop.
+local FOLLOWED = { qtp = "QuestTrackerProAPI", mbs = "MonraBagSystemAPI" }
+local resolving = {}
+-- The followed accent as last read: { choice, r, g, b, at }. The roll prompts and the roll window ask for the accent
+-- every frame, and each companion GetTheme builds new tables (Quest Tracker Pro's whole theme), so the answer is
+-- kept until the companion reports a change (or any restyle), and at most FOLLOW_KEEP seconds as a safety net.
+local FOLLOW_KEEP = 1
+local followed = {}
+
+local function ForgetFollowed()
+    followed.choice = nil
+end
 
 local function RunRestyleHooks()
     if restyling then
         return
     end
+    ForgetFollowed()
     restyling = true
     for _, h in ipairs(restyleHooks) do
         local ok, err = pcall(h.fn)
@@ -114,6 +127,31 @@ local function UIAccent()
     return nil
 end
 
+-- The accent of a companion addon (Quest Tracker Pro, Monra Bag System), or nil when it is missing, broken or is
+-- asking us for ours right now.
+local function FollowedAccent(choice)
+    if resolving[choice] then
+        return nil
+    end
+    local now = GetTime and GetTime() or 0
+    if followed.choice == choice and now - followed.at < FOLLOW_KEEP then
+        return followed.r, followed.g, followed.b
+    end
+    local api = _G[FOLLOWED[choice]]
+    if type(api) ~= "table" or type(api.GetTheme) ~= "function" then
+        return nil
+    end
+    resolving[choice] = true
+    local ok, theme = pcall(api.GetTheme)
+    resolving[choice] = false
+    local a = ok and type(theme) == "table" and theme.accent
+    if type(a) == "table" and type(a[1]) == "number" and type(a[2]) == "number" and type(a[3]) == "number" then
+        followed.choice, followed.r, followed.g, followed.b, followed.at = choice, a[1], a[2], a[3], now
+        return a[1], a[2], a[3]
+    end
+    return nil
+end
+
 -- The highlight color of the addon's windows, as the player chose it (the "accent" setting): a preset, their own
 -- color, or the UI's accent; the addon's gold whenever the choice cannot be met (no such UI, a broken color).
 local function Accent()
@@ -123,16 +161,10 @@ local function Accent()
         if r then
             return r, g, b
         end
-    elseif choice == "qtp" and not resolvingQTP then
-        local qtp = _G.QuestTrackerProAPI
-        if type(qtp) == "table" and type(qtp.GetTheme) == "function" then
-            resolvingQTP = true
-            local ok, qt = pcall(qtp.GetTheme)
-            resolvingQTP = false
-            local a = ok and type(qt) == "table" and qt.accent
-            if type(a) == "table" and type(a[1]) == "number" and type(a[2]) == "number" and type(a[3]) == "number" then
-                return a[1], a[2], a[3]
-            end
+    elseif FOLLOWED[choice] then
+        local r, g, b = FollowedAccent(choice)
+        if r then
+            return r, g, b
         end
     elseif choice == "custom" then
         local r, g, b = ns.ParseHex(ns.db.accentCustom)
@@ -494,5 +526,5 @@ end
 ns.Theme = {
     Kind = Kind, Accent = Accent, UIAccent = UIAccent, FontInfo = FontInfo, SetFont = SetFont, MatchFont = MatchFont, Panel = Panel, CloseButton = CloseButton,
     SkinButton = SkinButton, IsFlat = IsFlat, OnRestyle = OnRestyle, Restyle = RunRestyleHooks,
-    ClearRestyle = ClearRestyle, WithRestyleTag = WithRestyleTag,
+    ClearRestyle = ClearRestyle, WithRestyleTag = WithRestyleTag, ForgetFollowed = ForgetFollowed,
 }

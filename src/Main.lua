@@ -95,6 +95,9 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if ns.db.autoUnusable ~= "off" and ns.db.autoUnusable ~= "greed" and ns.db.autoUnusable ~= "pass" then
             ns.db.autoUnusable = DEFAULTS.autoUnusable
         end
+        if ns.db.autoMarkedJunk ~= "off" and ns.db.autoMarkedJunk ~= "greed" and ns.db.autoMarkedJunk ~= "pass" then
+            ns.db.autoMarkedJunk = DEFAULTS.autoMarkedJunk
+        end
         if type(ns.db.autoGreedBelow) ~= "number" or ns.db.autoGreedBelow < 0 then
             ns.db.autoGreedBelow = 0
         end
@@ -206,6 +209,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if type(qtp) == "table" then
             if type(qtp.OnThemeChanged) == "function" then
                 pcall(qtp.OnThemeChanged, function()
+                    SummaryCall(ns.Theme.ForgetFollowed) -- the kept companion accent is out of date
                     if ns.db and ns.db.accent == "qtp" then
                         SummaryCall(ns.Theme.Restyle)
                         SummaryCall(ns.Summary.Refresh)
@@ -220,6 +224,19 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
                     end
                 end)
             end
+        end
+        -- Monra Bag System's accent, followed live while the "mbs" accent is chosen (a loop back through its own
+        -- "Who Won That" accent ends in Theme's resolving guard and the restyle guard)
+        local mbs = _G.MonraBagSystemAPI
+        if type(mbs) == "table" and type(mbs.OnThemeChanged) == "function" then
+            pcall(mbs.OnThemeChanged, function()
+                SummaryCall(ns.Theme.ForgetFollowed)
+                if ns.db and ns.db.accent == "mbs" then
+                    SummaryCall(ns.Theme.Restyle)
+                    SummaryCall(ns.Summary.Refresh)
+                    SummaryCall(ns.LootBook.Refresh)
+                end
+            end)
         end
     elseif event == "CHAT_MSG_PARTY" or event == "CHAT_MSG_PARTY_LEADER" or event == "CHAT_MSG_RAID"
         or event == "CHAT_MSG_RAID_LEADER" or event == "CHAT_MSG_INSTANCE_CHAT"

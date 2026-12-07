@@ -24,6 +24,7 @@ end
 
 local dbKeysByLink, dbKeyCount = {}, 0 -- Auctionator database keys by item link
 local priceMemory, priceCount = {}, 0 -- remembered values by item link (see ItemPrice)
+local materialMemory = {} -- remembered auction prices of disenchant materials by item ID (see DisenchantValue)
 local PROVIDERS = {
     { -- Auctionator: the last seen auction house listing
         name = "Auctionator",
@@ -49,6 +50,7 @@ local PROVIDERS = {
                             dbKeysByLink[link] = keys
                             dbKeyCount = dbKeyCount + 1
                             priceMemory[link] = nil -- a value remembered before the keys came may lack the auction price
+                            materialMemory[ItemIDOf(link) or link] = nil
                         end
                     end)
                 end
@@ -223,17 +225,36 @@ end
 
 local BIND_ON_PICKUP = 1
 
--- The item's own data: its vendor price and whether it binds when picked up. nil while the client has not loaded it.
+-- The item's own data: whether the client has loaded it, its vendor price and whether it binds when picked up
+-- (plain values, no table: bag addons ask this for every slot).
 local function ItemFacts(link)
     local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     if not getInfo then
-        return nil
+        return false
     end
     local ok, name, _, _, _, _, _, _, _, _, _, sellPrice, _, _, bindType = pcall(getInfo, link)
     if not ok or type(name) ~= "string" then
-        return nil
+        return false
     end
-    return { vendor = Positive(sellPrice), bop = bindType == BIND_ON_PICKUP }
+    return true, Positive(sellPrice), bindType == BIND_ON_PICKUP
+end
+
+local PRICE_KEEP = 60 -- seconds a looked-up value is kept (see ItemPrice)
+
+-- Auction house price of a disenchant material. Every piece of gear of a bracket shares the same few materials, so
+-- a bag full of gear would otherwise ask the price addons for them again and again.
+local function MaterialPrice(id, now)
+    local m = materialMemory[id]
+    if m and now - m.at < PRICE_KEEP then
+        return m.price
+    end
+    local price = AuctionPrice("item:" .. id)
+    if m then
+        m.at, m.price = now, price
+    else
+        materialMemory[id] = { at = now, price = price }
+    end
+    return price
 end
 
 -- What disenchanting the item is worth: each material's expected amount at its auction house price. Only for a
@@ -247,8 +268,9 @@ local function DisenchantValue(link)
         return nil
     end
     local total, priced = 0, false
+    local now = GetTime and GetTime() or 0
     for _, r in ipairs(results) do
-        local price = AuctionPrice("item:" .. r[1])
+        local price = MaterialPrice(r[1], now)
         if price then
             total, priced = total + price * r[2], true
         end
@@ -262,16 +284,13 @@ end
 -- auction house price). nil when the option is off or nothing is known.
 -- The windows redraw often (each roll, each frame while one is resized) and ask the value of every item they show:
 -- a price addon lookup plus each disenchant material's price. Answers are kept for a while; prices barely move.
-local PRICE_KEEP = 60 -- seconds
 local PRICE_MAX = 400 -- links kept before the memory starts over
 
 local function ComputePrice(link)
-    local facts = ItemFacts(link)
-    local bound = facts ~= nil and facts.bop
+    local loaded, vendor, bound = ItemFacts(link)
     local auction = not bound and AuctionPrice(link) or nil
     local best, source = auction, auction and "auction" or nil
-    if facts then
-        local vendor = facts.vendor
+    if loaded then
         if vendor and (not best or vendor > best) then
             best, source = vendor, "vendor"
         end
@@ -280,7 +299,28 @@ local function ComputePrice(link)
             best, source = disenchant, "disenchant"
         end
     end
-    return best, source, auction, bound, facts ~= nil
+    return best, source, auction, bound or false, loaded
+end
+
+-- Auctionator says when its prices change (a search or a full scan): the remembered values are dropped then, so a
+-- bag addon that asks for every slot does not keep an old price for a minute. Registered once, on the first ask
+-- after Auctionator is there (it may load after this addon).
+local watchingAuctionator = false
+local function WatchAuctionator()
+    if watchingAuctionator then
+        return
+    end
+    local auctionator = _G.Auctionator
+    local api = type(auctionator) == "table" and type(auctionator.API) == "table" and auctionator.API.v1
+    if type(api) ~= "table" or type(api.RegisterForDBUpdate) ~= "function" then
+        return
+    end
+    watchingAuctionator = true
+    pcall(api.RegisterForDBUpdate, CALLER_ID, function()
+        if ns.ForgetPrices then
+            ns.ForgetPrices()
+        end
+    end)
 end
 
 local function ItemPrice(link, ignoreSetting)
@@ -293,15 +333,18 @@ local function ItemPrice(link, ignoreSetting)
     if m and now - m.at < PRICE_KEEP then
         return m.best, m.source, m.auction, m.bound
     end
+    WatchAuctionator()
     local best, source, auction, bound, loaded = ComputePrice(link)
     if loaded then -- an item still loading has no vendor price or binding yet: asked again next time
-        if not m then
+        if m then -- an expired answer: its table is filled again
+            m.at, m.best, m.source, m.auction, m.bound = now, best, source, auction, bound
+        else
             if priceCount >= PRICE_MAX then
                 priceMemory, priceCount = {}, 0
             end
             priceCount = priceCount + 1
+            priceMemory[link] = { at = now, best = best, source = source, auction = auction, bound = bound }
         end
-        priceMemory[link] = { at = now, best = best, source = source, auction = auction, bound = bound }
     end
     return best, source, auction, bound
 end
@@ -322,9 +365,9 @@ local function PriceReport(link)
         report[#report + 1] = { name = ns.L("value_tag_group"), price = group.price }
     end
     -- the other values the window may show instead (it shows the highest)
-    local facts = ItemFacts(link)
-    if facts then
-        report[#report + 1] = { name = ns.L("value_tag_vendor"), price = facts.vendor }
+    local loaded, vendor = ItemFacts(link)
+    if loaded then
+        report[#report + 1] = { name = ns.L("value_tag_vendor"), price = vendor }
         if ns.CanDisenchant() then
             report[#report + 1] = { name = ns.L("value_tag_de"), price = DisenchantValue(link) }
         end
@@ -392,6 +435,7 @@ end
 -- Drops the remembered values, so the next ask reads the price addons (and the group's scans) again.
 local function ForgetPrices()
     priceMemory, priceCount = {}, 0
+    materialMemory = {}
 end
 
 -- ===== shared with the other files =====
