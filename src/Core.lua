@@ -324,6 +324,10 @@ local function Filter(_, _, msg, ...)
     if not (ns.db and ns.db.rollWindow) or type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then
         return false
     end
+    -- roll results left to another addon (Conflicts.lua): the game's own lines stay in chat
+    if ns.Conflicts and ns.Conflicts.Yields("roll.window") then
+        return false
+    end
     local p = Parse(msg)
     if p ~= nil then
         return p.kind ~= "other"

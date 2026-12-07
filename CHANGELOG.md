@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 4.27.7
+
+- Handled conflicts: no feature runs twice. With Monra Bag System or Quest Tracker Pro, the addon that owns a shared feature does it and Who Won That leaves its own copy out by itself (the Loot Book's bank count, party quest progress), and takes it back when that addon is gone. You get one chat line about it per character.
+- With other addons that do some of the same (EllesmereUI's or ElvUI's roll buttons and roll results, Auctionator's or TradeSkillMaster's item values in tooltips), Who Won That asks you once who should do it and changes nothing until you answer. Change your answer later with /wwt conflicts choose or on the Integrations page.
+- New /wwt conflicts lists what is handled and who does it; the Integrations page has the same list under "Handled conflicts".
+- For other addons and conflict checkers: WhoWonThatAPI.GetHandledConflicts() and conflictProtocol = 1, and the .toc says which addons Who Won That steps aside for.
+- The Integrations page links to Quest Tracker Pro's real CurseForge page (the old link was broken). On CurseForge, Monra Bag System, Quest Tracker Pro, Pawn and Auctionator are listed as optional companions.
+
 ## 4.27.6
 
 - No doubled tooltip lines with the companion addons: the Loot Book leaves out its own bank count while Monra Bag System already shows "In Bank" in the tooltip, and a party member's quest progress that Quest Tracker Pro already lists is not repeated.

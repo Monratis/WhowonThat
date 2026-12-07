@@ -53,8 +53,9 @@ Tie.ARROW = " \194\187"  -- " »" between the tied number and the extra roll (in
 Tie.FROM_MAX = 2         -- earlier numbers shown left of the extra roll; a longer chain starts with ".."
 RW.TieSpin = Tie.SPIN
 
+-- Off as well while the player gave roll results to another addon's roll list (feature roll.window, Conflicts.lua).
 local function Enabled()
-    return ns.db ~= nil and ns.db.rollWindow ~= false
+    return ns.db ~= nil and ns.db.rollWindow ~= false and not ns.Conflicts.Yields("roll.window")
 end
 
 -- Seconds a result stays on screen; 0 means the window never fades away on its own.

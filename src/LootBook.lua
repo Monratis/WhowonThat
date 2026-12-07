@@ -1218,12 +1218,10 @@ local function MakeItemRow()
             ok, bags, bank = pcall(api.GetItemCounts, id)
         end
         bags, bank = type(bags) == "number" and bags or 0, type(bank) == "number" and bank or nil
-        -- Monra Bag System adds its own "In Bank: X" line to every item tooltip when that option is on: no second one.
-        if ok and bank and type(api.ShowsBankCountTooltip) == "function" then
-            local okShows, shows = pcall(api.ShowsBankCountTooltip)
-            if okShows and shows == true then
-                bank = nil
-            end
+        -- Monra Bag System owns the bank count: while its own "In Bank: X" line is in every item tooltip, no second one
+        -- (feature tooltip.bankCount, Conflicts.lua).
+        if ok and bank and ns.Conflicts.Yields("tooltip.bankCount") then
+            bank = nil
         end
         if not ok or (bags == 0 and (bank or 0) == 0) then
             return
