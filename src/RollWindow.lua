@@ -46,6 +46,7 @@ RW.rollTimers = rollTimers
 local Advance, Idle, Retire
 local Early = {}  -- a roll shown from its very start: the window opens at START_LOOT_ROLL, reels spin at once
 local Follow = {} -- several rolls at once: the window shows the drops the game has already decided first
+Follow.chosen = nil -- the drop the player clicked in the queue strip: it stays on screen until it is over
 local Tie = {}    -- two best numbers alike: the game rolls again for those players, the window shows that extra roll
 Tie.PAUSE = 0.4          -- seconds the tie is on screen before the game's extra roll starts spinning
 Tie.SPIN = SPIN          -- the extra roll spins like any other number
@@ -258,6 +259,7 @@ RW.Enabled = Enabled
 RW.CheckRun = CheckRun
 RW.ShortName = ShortName
 RW.OnClose = Close
+RW.PickDrop = function(d) Follow.Pick(d) end
 RW.Rolls = Rolls
 RW.Better = Better
 RW.Leader = Leader
@@ -300,6 +302,10 @@ end
 
 local function Celebrate(d)
     if d.retired then
+        return
+    end
+    if d ~= current then
+        d.celebrateAt = nil -- the player switched to another item: the result plays in full once this one is back
         return
     end
     local wait = (d.lastLanding or 0) - GetTime()
@@ -358,14 +364,31 @@ local function Celebrate(d)
     if p and p.isSelf and not d.allPassed and not d.replay and ns.LootFrames then
         ns.LootFrames.Toast(d.item, look, p.st, p.roll)
     end
+    Follow.Hold(d)
+end
+
+-- How long a result stays on screen before the window moves on.
+local function HoldTime(d)
     local fade = FadeAfter()
     local hold = fade > 0 and fade or HOLD_NO_FADE
     if #queue > 1 then
         hold = math.min(hold, HOLD_BUSY)
     end
-    hold = hold + tier.hold
-    After(hold, function()
-        Retire(d)
+    return hold + d.look.tier.hold
+end
+
+-- The result stays a while, then the drop leaves. A drop the player switched away from in the meantime stays in
+-- the queue and gets its full time again when it is back on screen (see Advance).
+function Follow.Hold(d)
+    After(HoldTime(d), function()
+        if d.retired then
+            return
+        end
+        if d == current then
+            Retire(d)
+        else
+            d.heldAway = true
+        end
     end)
 end
 
@@ -395,6 +418,11 @@ end
 -- choosing on does not hold up the ones already decided behind it. Otherwise simply the first. (Decided, not "all
 -- chose": the loot history may list only the players who have chosen so far.)
 function Follow.Next()
+    local chosen = Follow.chosen
+    if chosen and not chosen.retired then
+        return chosen
+    end
+    Follow.chosen = nil
     for _, d in ipairs(queue) do
         if d.done then
             return d
@@ -418,7 +446,7 @@ end
 -- Never in the middle of a spinning number.
 function Follow.Switch()
     local d = current
-    if not d or d.done or Spinning(d) then
+    if not d or d.done or d == Follow.chosen or Spinning(d) then
         return false
     end
     local nextDrop = Follow.Next()
@@ -428,6 +456,20 @@ function Follow.Switch()
     Follow.Leave(d)
     Advance()
     return true
+end
+
+-- A click on an item in the queue strip: that roll takes the window at once (a number still spinning on the one
+-- it leaves keeps landing in the background and shows when that one comes back) and stays until it is over.
+function Follow.Pick(d)
+    if not d or d.retired or d == current then
+        return
+    end
+    Follow.chosen = d
+    d.dismissed = false
+    if current then
+        Follow.Leave(current)
+    end
+    Advance()
 end
 
 -- Loot history updates come in batches (one per drop): the switch is decided once the whole batch is merged, so
@@ -706,6 +748,10 @@ function Advance()
     RW.current = d
     SetMode("roll")
     Present(d)
+    if d.heldAway then
+        d.heldAway = nil
+        Follow.Hold(d)
+    end
     if not d.dismissed then
         ShowWindow()
     end

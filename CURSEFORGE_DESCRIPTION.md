@@ -22,6 +22,8 @@ When something drops, the window pops up above your chat. You see the item, who 
 
 If anyone needs, greed rolls don't count, so those players are greyed out right away.
 
+When several items are rolled at once, a slim panel sticks to the side of the window with each item and how many players chose Need and Greed. Hover a line to see who picked what, click it to watch that roll right away.
+
 You also see where you stand ("You lead!", "You: #2 of 4"), and if you lose by a point or two, it tells you that too.
 
 Between rolls the window shows who won what so far, with each player's average and best roll for the run. The luckiest one gets a star, the unluckiest a skull. And if a priest needs a plate helm, they get a ninja icon.

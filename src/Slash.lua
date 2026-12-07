@@ -31,9 +31,11 @@ local function WindowIntro()
 end
 
 -- The /wwt test show: every window the addon has, one after the other, the way a dungeon brings them. The roll
--- buttons first (if this client uses them), then a roll you win in the roll window (its toast follows on its own),
--- then the end-of-dungeon pop-up, and its summary window if the pop-up was not clicked by then.
-local DEMO_STEPS = { buttons = 0, roll = 1.5, popup = 15, window = 21 }
+-- buttons first (if this client uses them), then a roll you win in the roll window (its toast follows on its own)
+-- with two more items rolled at the same time (the queue strip beside the window lists all three, and they play
+-- after it), then the end-of-dungeon pop-up, and its summary window if the pop-up was not clicked by then.
+local DEMO_STEPS = { buttons = 0, roll = 1.5, more = { 1.8, 2.1 }, popup = 28, window = 34 }
+local DEMO_MORE = { "rare", "uncommon" } -- the items rolled together with the first one
 local demoToken = 0
 
 local function PlayDemo()
@@ -54,6 +56,9 @@ local function PlayDemo()
     end
     At(DEMO_STEPS.buttons, ns.LootFrames.Demo)
     At(DEMO_STEPS.roll, function() ns.RollWindow.Demo("epic win") end)
+    for i, quality in ipairs(DEMO_MORE) do
+        At(DEMO_STEPS.more[i], function() ns.RollWindow.Demo(quality) end)
+    end
     At(DEMO_STEPS.popup, function() ns.ShowSummaryButton(run) end)
     At(DEMO_STEPS.window, function()
         local btn = ns.summaryBtn
