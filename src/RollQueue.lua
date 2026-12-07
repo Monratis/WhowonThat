@@ -1,6 +1,7 @@
 -- Who Won That: the queue strip. While several items are rolled at once, a slim panel sticks to the side of the
 -- roll window (the side with more room on screen): one line per item with its icon and how many players chose
--- Need and Greed. The mouse over a line lists who chose what; a click shows that roll in the window.
+-- Need and Greed. On an item that is not on screen, your own pick sits on the icon's corner and your number in it
+-- like a stack count. The mouse over a line lists who chose what; a click shows that roll in the window.
 local _, ns = ...
 
 local L = ns.L
@@ -17,7 +18,9 @@ local DONE_ALPHA = 0.5      -- a decided item stays listed, faded, until the win
 local KIND_TEXTURE = {
     need = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
     greed = "Interface\\Buttons\\UI-GroupLoot-Coin-Up",
+    pass = "Interface\\Buttons\\UI-GroupLoot-Pass-Up",
 }
+local MINE = 13             -- your own pick on the icon's corner
 local KIND_LABEL = { need = "chat_need", greed = "chat_greed", pass = "auto_pass" }
 
 local Render
@@ -136,6 +139,49 @@ local function SetMark(line, which, kind, count)
     end
 end
 
+-- You in this drop, or nil.
+local function Me(d)
+    for _, p in ipairs(d.list) do
+        if p.isSelf then
+            return p
+        end
+    end
+    return nil
+end
+
+-- Your pick and number on the icon of an item the window does not show right now (it shows them itself).
+local function SetMine(line, d)
+    local me = d ~= RW.current and Me(d) or nil
+    local kind = me and me.st and me.st.kind
+    local letter = kind and ns.KindLetter(kind)
+    line.mine:SetShown(kind ~= nil and letter == nil)
+    line.mineLetter:SetShown(letter ~= nil)
+    if letter then
+        local c = ns.COLORS[kind]
+        line.mineLetter:SetText(letter)
+        line.mineLetter:SetTextColor(c[1], c[2], c[3])
+    elseif kind then
+        TrySetFile(line.mine, KIND_TEXTURE[kind])
+    end
+    local roll = kind and kind ~= "pass" and not me.out and me.roll or nil
+    line.mineNum:SetText(roll and tostring(roll) or "")
+    line.mineNum:SetShown(roll ~= nil)
+end
+
+local function MakeMine(line)
+    local over = CreateFrame("Frame", nil, line.slot) -- above the icon's quality frame
+    over:SetAllPoints()
+    over:SetFrameLevel(line.slot:GetFrameLevel() + 2)
+    line.mine = over:CreateTexture(nil, "OVERLAY")
+    line.mine:SetSize(MINE, MINE)
+    line.mine:SetPoint("CENTER", over, "TOPLEFT", 2, -2)
+    line.mineLetter = RW.Text(over, 12, true)
+    line.mineLetter:SetPoint("CENTER", over, "TOPLEFT", 3, -3)
+    line.mineNum = RW.Text(over, 11, true)
+    line.mineNum:SetPoint("BOTTOMRIGHT", over, "BOTTOMRIGHT", 2, -1)
+    line.mineNum:SetTextColor(1, 1, 1)
+end
+
 local function MakeMark(line, which, kind, x)
     local mark = line:CreateTexture(nil, "ARTWORK")
     mark:SetSize(MARK, MARK)
@@ -169,6 +215,7 @@ local function MakeLine(i)
     line.slot:SetSize(ICON, ICON)
     line.slot:SetPoint("LEFT", 2, 0)
     RW.MakeSlot(line.slot, ICON)
+    MakeMine(line)
     local x = 2 + ICON + 6
     MakeMark(line, "need", "need", x)
     MakeMark(line, "greed", "greed", x + MARK + 2 + COUNT_W + 4)
@@ -237,6 +284,7 @@ function Render()
         local need, greed = Counts(d)
         SetMark(line, "need", "need", need)
         SetMark(line, "greed", "greed", greed)
+        SetMine(line, d)
         local isCurrent = d == RW.current
         line.current:SetColorTexture(ar, ag, ab, isCurrent and 0.16 or 0)
         line.bar:SetColorTexture(ar, ag, ab, isCurrent and 0.9 or 0)
