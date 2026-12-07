@@ -16,7 +16,7 @@
 ## X-Handles-Conflicts-With: MonraBagSystem, QuestTrackerPro, EllesmereUIQoL, ElvUI, Auctionator, TradeSkillMaster
 ## IconTexture: Interface/AddOns/WhoWonThat/icon.tga
 ## Author: Monratis
-## Version: 4.27.8
+## Version: 4.28.0
 ## X-Curse-Project-ID: 1807384
 ## X-Website: https://github.com/Monratis/WhowonThat
 ## SavedVariables: WhoWonThatDB
@@ -54,6 +54,7 @@ src/SummaryButton.lua
 src/Theme.lua
 src/RollFX.lua
 src/RollWindowUI.lua
+src/RollQueue.lua
 src/RollWindow.lua
 src/LootFrames.lua
 src/Movers.lua

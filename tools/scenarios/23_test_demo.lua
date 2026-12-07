@@ -1,5 +1,6 @@
 -- /wwt test plays every window one after the other: the roll buttons (with an auto roll), a roll you win in the
--- roll window and its toast, the end-of-dungeon pop-up, then its summary window.
+-- roll window and its toast (with two more items rolled at once, listed in the queue strip), the end-of-dungeon
+-- pop-up, then its summary window.
 local World = require("world")
 
 local function solo(w)
@@ -40,9 +41,16 @@ return {
         t.has(World.screen(me), "Blackened Defias Armor")
         frames(w, me, 3)
         t.ok(shown(me, "WhoWonThatRollWindow"), "then the roll window")
+        local strip = 0
+        for _, f in ipairs(me.frames) do
+            if f.needMark and f.drop and f:IsVisible() then strip = strip + 1 end
+        end
+        t.eq(strip, 3, "three items at once: the queue strip lists them all")
         frames(w, me, 7.5)
         t.ok(shown(me, "WhoWonThatLootToast"), "your win brings the toast once the numbers land")
         frames(w, me, 5)
+        t.ok(not (me.ns.summaryBtn and me.ns.summaryBtn:IsVisible()), "the other items play before the pop-up")
+        frames(w, me, 13)
         t.ok(me.ns.summaryBtn and me.ns.summaryBtn:IsVisible(), "then the pop-up")
         frames(w, me, 6)
         t.ok(me.ns.summaryFrame and me.ns.summaryFrame:IsVisible(), "then the summary window")
@@ -72,10 +80,10 @@ return {
     { "a second /wwt test drops the first one's steps", function(w, t)
         local me = solo(w)
         me.slash("/wwt test")
-        frames(w, me, 16)
+        frames(w, me, 29)
         me.ns.summaryBtn:Hide()
         me.slash("/wwt test")
-        frames(w, me, 6) -- the first show's window step (at 21 s) falls here and is dropped
+        frames(w, me, 6) -- the first show's window step (at 34 s) falls here and is dropped
         t.ok(not (me.ns.summaryFrame and me.ns.summaryFrame:IsVisible()), "no summary window from the old show")
         t.eq(#me.errors, 0)
     end },

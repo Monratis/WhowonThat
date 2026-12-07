@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 4.28.0
+
+- Several items rolled at once: a slim panel sticks to the side of the roll window (the side with more room on screen) with one line per item - its icon and how many players chose Need and Greed. The item on screen is highlighted; decided ones are faded.
+- Hover a line to see who chose Need, Greed or Pass and their numbers. Click it to show that roll in the window right away; it stays there until it is over, and the item you left comes back afterwards with its full result. Shift-click still links the item.
+- /wwt test now rolls three items at once, so you can see the panel.
+
 ## 4.27.8
 
 - One "Who does what" window for Who Won That, Monra Bag System and Quest Tracker Pro: every feature another addon does too, from all three addons, in one place and one look. Questions waiting for your answer come first, then your choices, then what the three addons settle among themselves.

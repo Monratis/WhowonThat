@@ -593,6 +593,9 @@ local function SetMode(m)
     mode = m
     win.rollPane:SetShown(m == "roll")
     win.boardPane:SetShown(m == "board")
+    if m ~= "roll" then
+        RW.HideQueue()
+    end
     Play(m == "roll" and win.rollPane.fadeIn or win.boardPane.fadeIn)
 end
 
@@ -1383,6 +1386,7 @@ function RenderRoll()
         Rarity.SetValue(rp, look, 1)
     end
     rp.queue:SetText(#RW.queue > 1 and (MUTED .. "+" .. (#RW.queue - 1) .. "|r") or "")
+    RW.RenderQueue() -- the strip beside the window with every item rolled at once (src/RollQueue.lua)
     local ar, ag, ab = Theme.Accent()
     rp.timer:SetColorTexture(ar, ag, ab, 0.9)
     rp.timerBg:SetShown(not d.done)
@@ -2020,6 +2024,9 @@ RW.After = After
 RW.Sound = Sound
 RW.ClassText = ClassText
 RW.ItemLabel = ItemLabel
+RW.Text = Text
+RW.MakeSlot = MakeSlot
+RW.SetSlotItem = SetSlotItem
 RW.Play = Play
 RW.Win = function() return win end
 RW.Mode = function() return mode end
