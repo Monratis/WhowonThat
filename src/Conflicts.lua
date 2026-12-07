@@ -1,10 +1,11 @@
 -- Who Won That: features another addon does too (cross-addon conflict protocol 1).
 --  * Monra Bag System and Quest Tracker Pro (the author's companion addons): one owner per feature, decided by the
 --    shared owner list. Who Won That leaves its copy out by itself while the owner does it, and takes it back as
---    soon as the owner is gone or its option is off. Never a question; one chat line per character the first time.
+--    soon as the owner is gone or its option is off. Never a question; told once per character.
 --  * Any other addon: never decided alone. The player is asked once per character who does each feature, Who Won
---    That or the other addon; until they answer, Who Won That keeps its default. The answer can be changed on the
---    Integrations page or with /wwt conflicts.
+--    That or the other addon; until they answer, Who Won That keeps its default.
+-- The window, the login question and the chat line belong to the shared "who does what" window of the author's
+-- addons (libs/MonraConflictCenter.lua); this file hands it Who Won That's rows. /wwt conflicts opens it.
 -- WhoWonThatAPI.GetHandledConflicts() hands the list in effect to other addons and conflict-checking tools.
 local _, ns = ...
 
@@ -252,11 +253,11 @@ function C.Yields(feature)
     return false
 end
 
--- who: "us" or "them". Returns true when a /reload is needed.
+-- who: "us", "them", or nil to ask again (their old value comes back). Returns true when a /reload is needed.
 function C.Choose(key, who)
     local e = byKey[key]
-    local p = e and ProfileOf(e)
-    if not p or (who ~= "us" and who ~= "them") then
+    local p = ns.db and e and ProfileOf(e)
+    if not p or (who ~= nil and who ~= "us" and who ~= "them") then
         return false
     end
     Store("conflictChoice")[key] = who
@@ -300,16 +301,14 @@ function C.List()
     return list
 end
 
--- External features another loaded addon has. askable: only those both sides do now and the player was never asked.
-local function Open(askable)
+-- External features another loaded addon has. shared: only those both sides do now, or that the player chose about.
+local function Open(shared)
     local list = {}
-    local asked = Store("conflictAsked")
     for _, e in ipairs(EXTERNAL) do
         local p = ProfileOf(e)
         if p then
             local ok, mine = pcall(e.ours)
-            local both = ok and mine and TheirsOn(e, p)
-            if not askable or (both and Choice(e) == nil and not asked[e.key]) then
+            if not shared or Choice(e) ~= nil or (ok and mine and TheirsOn(e, p)) then
                 list[#list + 1] = e
             end
         end
@@ -317,7 +316,7 @@ local function Open(askable)
     return list
 end
 
--- One line per entry, for chat and the Integrations page.
+-- One line per entry, for /wwt conflicts list.
 function C.Lines()
     local lines = {}
     for _, entry in ipairs(C.List()) do
@@ -335,156 +334,40 @@ function C.Lines()
     return lines
 end
 
-function C.HasChoices()
-    return #Open(false) > 0
-end
-
--- ===== the choice window =====
-local ROW = 26
-local win
-
-local function Reload()
-    if C_UI and C_UI.Reload then
-        C_UI.Reload()
-    elseif ReloadUI then
-        ReloadUI()
-    end
-end
-
-local function PickButton(parent)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(110, 20)
-    return b
-end
-
-local function BuildWindow()
-    local f = CreateFrame("Frame", "WhoWonThatConflicts", UIParent, "BasicFrameTemplateWithInset")
-    f:SetPoint("CENTER", 0, 80)
-    f:SetFrameStrata("DIALOG")
-    f:SetMovable(true)
-    f:EnableMouse(true)
-    f:SetClampedToScreen(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    if type(UISpecialFrames) == "table" then
-        table.insert(UISpecialFrames, "WhoWonThatConflicts")
-    end
-    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    f.title:SetPoint("TOP", 0, -5)
-    f.title:SetText("Who Won That")
-    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    f.text:SetPoint("TOPLEFT", 16, -34)
-    f.text:SetPoint("RIGHT", -16, 0)
-    f.text:SetJustifyH("LEFT")
-    f.rows = {}
-    f.apply = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.apply:SetSize(160, 22)
-    f.apply:SetPoint("BOTTOM", 0, 12)
-    f.apply:SetText(L("cf_apply"))
-    return f
-end
-
--- Rows: the feature, then [Who Won That] [the other addon]; the picked side is lit and green.
-local function Show(list)
-    if #list == 0 or not CreateFrame then
-        return
-    end
-    win = win or BuildWindow()
-    local f = win
-    local names, seen = {}, {}
-    for _, e in ipairs(list) do
-        if not seen[e.name] then
-            seen[e.name] = true
-            names[#names + 1] = e.name
-        end
-    end
-    f.text:SetText(L("cf_ask", table.concat(names, ", "), ns.CODES.title .. "/wwt conflicts|r"))
-    f:SetSize(520, 110 + #list * ROW + 40)
-    local picked = {}
-    for _, row in ipairs(f.rows) do
-        row:Hide()
-    end
-    for i, e in ipairs(list) do
-        local row = f.rows[i]
-        if not row then
-            row = CreateFrame("Frame", nil, f)
-            row:SetSize(488, ROW)
-            row.label = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-            row.label:SetPoint("LEFT", 0, 0)
-            row.them = PickButton(row)
-            row.them:SetPoint("RIGHT", 0, 0)
-            row.us = PickButton(row)
-            row.us:SetPoint("RIGHT", row.them, "LEFT", -4, 0)
-            f.rows[i] = row
-        end
-        row:SetPoint("TOPLEFT", 16, -94 - (i - 1) * ROW)
-        row.label:SetText(L(e.label) .. " (" .. e.name .. ")")
-        local function Paint(button, text, on)
-            button:SetText((on and "|cff40ff40" or "|cff909090") .. text .. "|r")
-            if on then
-                button:LockHighlight()
-            else
-                button:UnlockHighlight()
-            end
-        end
-        local function Mark()
-            Paint(row.us, "Who Won That", picked[e.key] == "us")
-            Paint(row.them, e.name, picked[e.key] == "them")
-        end
-        -- what runs now: the saved choice, else the default
-        picked[e.key] = Choice(e) or (e.undecided == "them" and "them" or "us")
-        row.us:SetScript("OnClick", function() picked[e.key] = "us"; Mark() end)
-        row.them:SetScript("OnClick", function() picked[e.key] = "them"; Mark() end)
-        Mark()
-        row:Show()
-    end
-    f.apply:SetScript("OnClick", function()
-        local reload = false
-        for _, e in ipairs(list) do
-            if C.Choose(e.key, picked[e.key]) then
-                reload = true
-            end
-        end
-        f:Hide()
-        if reload then
-            ns.Print(L("cf_reload"))
-            Reload()
-        end
-    end)
-    f:Show()
-end
-C.Window = function() return win end
-
--- From /wwt conflicts and the Integrations page: every feature another loaded addon shares, to change the choice.
-function C.OpenChoices()
-    Show(Open(false))
-end
-
--- Asked once per character: the features both sides do now that were never asked about. Waits for the setup guide
--- and for combat to end.
-function C.AskUndecided()
+-- ===== the shared "who does what" window (libs/MonraConflictCenter.lua) =====
+-- Rows for the window: the player's choices with other addons, then what the companion addons settle by themselves.
+function C.Rows()
+    local rows = {}
     if not ns.db then
-        return
-    end
-    local list = Open(true)
-    if #list == 0 then
-        return
-    end
-    if ns.db.setupDone == false or (InCombatLockdown and InCombatLockdown()) then
-        if C_Timer and C_Timer.After then
-            C_Timer.After(5, C.AskUndecided)
-        end
-        return
+        return rows
     end
     local asked = Store("conflictAsked")
-    for _, e in ipairs(list) do
-        asked[e.key] = true
+    for _, e in ipairs(Open(true)) do
+        local choice = Choice(e)
+        local note
+        if choice == nil then
+            note = e.undecided == "them" and L("cf_default_them", e.name) or L("cf_default_both")
+        end
+        rows[#rows + 1] = { id = e.key, label = L(e.label), us = "Who Won That", them = e.name, choice = choice,
+            asked = asked[e.key] == true, note = note }
     end
-    Show(list)
+    for _, s in ipairs(SIBLINGS) do
+        local ok, on = pcall(s.active)
+        if ok and on then
+            rows[#rows + 1] = { id = s.feature, label = L(s.label), us = "Who Won That", them = s.ownerName,
+                auto = true, note = L("cf_auto_note", s.ownerName) }
+        end
+    end
+    return rows
 end
 
--- ===== the chat line for an automatic one, once per character =====
+function C.MarkAsked(key)
+    if ns.db and byKey[key] then
+        Store("conflictAsked")[key] = true
+    end
+end
+
+-- The companion addons' automatic ones this character was not told about yet, marked as told (conflictSig).
 local function SignatureSet()
     local set = {}
     if type(ns.db.conflictSig) == "string" then
@@ -495,23 +378,22 @@ local function SignatureSet()
     return set
 end
 
-function C.Notice()
+function C.NewNotes()
+    local notes = {}
     if not ns.db then
-        return
+        return notes
     end
     local seen = SignatureSet()
-    local changed = false
     for _, entry in ipairs(C.List()) do
         if entry.auto and entry.off == ME and not entry.key then
             local key = entry.feature .. ">" .. entry.owner
             if not seen[key] then
                 seen[key] = true
-                changed = true
-                ns.Print(L("cf_notice", L(entry.label), entry.ownerName, ns.CODES.title .. "/wwt conflicts|r"))
+                notes[#notes + 1] = L("cf_notice", L(entry.label), entry.ownerName)
             end
         end
     end
-    if changed then
+    if #notes > 0 then
         local keys = {}
         for key in pairs(seen) do
             keys[#keys + 1] = key
@@ -519,16 +401,51 @@ function C.Notice()
         table.sort(keys)
         ns.db.conflictSig = table.concat(keys, ";")
     end
+    return notes
 end
 
--- /wwt conflicts: the list in chat; "/wwt conflicts choose" opens the choice window.
+local function Center()
+    local center = _G.MonraConflictCenter
+    return type(center) == "table" and type(center.Register) == "function" and center or nil
+end
+
+-- Registered at load: the center's login check runs 6 s after PLAYER_LOGIN.
+do
+    local center = Center()
+    if center then
+        center:Register({
+            folder = ME, title = "Who Won That", command = "/wwt conflicts",
+            Rows = C.Rows, Choose = C.Choose, MarkAsked = C.MarkAsked, NewNotes = C.NewNotes,
+            -- the login line and question wait while the first-use setup guide is open
+            Busy = function() return ns.db ~= nil and ns.db.setupDone == false end,
+        })
+    end
+end
+
+function C.OpenCenter()
+    local center = Center()
+    if center then
+        center:Open()
+    end
+end
+
+-- The Integrations page: how many rows the window has, per section.
+function C.Summary()
+    local center = Center()
+    if not center then
+        return L("cf_none")
+    end
+    local ask, chosen, auto = center:Collect()
+    if #ask + #chosen + #auto == 0 then
+        return L("cf_none")
+    end
+    return L("cf_summary", #ask, #chosen, #auto)
+end
+
+-- /wwt conflicts (and /wwt conflicts choose) opens the window; /wwt conflicts list prints the list in chat.
 function C.Slash(rest)
-    if rest == "choose" then
-        if C.HasChoices() then
-            C.OpenChoices()
-        else
-            ns.Print(L("cf_none"))
-        end
+    if rest ~= "list" then
+        C.OpenCenter()
         return
     end
     local lines = C.Lines()
@@ -539,20 +456,8 @@ function C.Slash(rest)
     for _, line in ipairs(lines) do
         ns.Print("  " .. line)
     end
-    if C.HasChoices() then
-        ns.Print(L("cf_hint", ns.CODES.title .. "/wwt conflicts choose|r"))
-    end
-end
-
--- At login, once the other addons have started: the chat line, then the question.
-function C.Start()
-    C.Apply()
-    if C_Timer and C_Timer.After then
-        C_Timer.After(5, function() ns.SummaryCall(C.Notice) end)
-        C_Timer.After(7, function() ns.SummaryCall(C.AskUndecided) end)
-    else
-        C.Notice()
-        C.AskUndecided()
+    if #Open(true) > 0 then
+        ns.Print(L("cf_hint", ns.CODES.title .. "/wwt conflicts|r"))
     end
 end
 

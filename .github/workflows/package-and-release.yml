@@ -36,7 +36,7 @@ jobs:
 
       - name: Compile & Check Lua Syntax (.toc + src)
         run: |
-          for f in src/*.lua src/locales/*.lua; do
+          for f in libs/*.lua src/*.lua src/locales/*.lua; do
             echo "$f"
             luac -p "$f" || exit 1
           done

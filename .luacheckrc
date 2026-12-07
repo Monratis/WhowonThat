@@ -3,7 +3,7 @@ std = "lua54"
 max_line_length = false
 unused = false
 allow_defined_top = true
-exclude_files = { "src/libs" } -- third-party libraries are used as they are
+exclude_files = { "src/libs", "libs" } -- shared and third-party libraries are used as they are
 
 -- Ignore certain warnings common in WoW addons
 ignore = {
@@ -149,6 +149,7 @@ globals = {
     "WhoWonThatCharDB",
     "QuestTrackerProAPI",
     "WhoWonThatAPI",
+    "MonraConflictCenter",
 
     -- Global table
     "_G",

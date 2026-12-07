@@ -211,8 +211,8 @@ local function BuildPage()
         end
         y = y + 6
     end
-    -- Handled conflicts: what another addon does instead of Who Won That (or the other way round), and the button
-    -- to change the player's choices
+    -- Handled conflicts: only the counts here (the full list would make the page too tall); the button opens the
+    -- shared "who does what" window of the author's addons
     local conflictsHeader = page:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     conflictsHeader:SetPoint("TOPLEFT", page, "TOPLEFT", 14, -(y + 6))
     conflictsHeader:SetText(L("cf_title"))
@@ -221,24 +221,20 @@ local function BuildPage()
     choose:SetPoint("TOPRIGHT", page, "TOPRIGHT", -14, -(y + 2))
     choose:SetText(L("cf_choose"))
     choose:SetScript("OnClick", function()
-        ns.SummaryCall(ns.Conflicts.OpenChoices)
+        ns.SummaryCall(ns.Conflicts.OpenCenter)
     end)
     y = y + HEADER_H
     local conflicts = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     conflicts:SetPoint("TOPLEFT", page, "TOPLEFT", 18, -y)
     conflicts:SetPoint("RIGHT", page, "RIGHT", -14, 0)
     conflicts:SetJustifyH("LEFT")
-    conflicts:SetSpacing(3)
     -- statuses are read each time the page opens: an addon may have been turned on or off since
     page:SetScript("OnShow", function()
         for _, row in ipairs(rows) do
             row.Refresh()
         end
-        local ok, lines = pcall(ns.Conflicts.Lines)
-        lines = ok and lines or {}
-        conflicts:SetText(#lines > 0 and table.concat(lines, "\n") or (GREY .. L("cf_none") .. "|r"))
-        local okChoices, any = pcall(ns.Conflicts.HasChoices)
-        choose:SetShown(okChoices and any == true)
+        local ok, summary = pcall(ns.Conflicts.Summary)
+        conflicts:SetText(ok and summary or (GREY .. L("cf_none") .. "|r"))
     end)
     page.conflicts, page.chooseConflicts = conflicts, choose
     page:Hide()

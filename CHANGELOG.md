@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 4.27.8
+
+- One "Who does what" window for Who Won That, Monra Bag System and Quest Tracker Pro: every feature another addon does too, from all three addons, in one place and one look. Questions waiting for your answer come first, then your choices, then what the three addons settle among themselves.
+- /wwt conflicts (and /wwt conflicts choose) opens that window; /wwt conflicts list still prints the list in chat. A choice takes effect as soon as you click it, and "Ask again" brings back the default.
+- At login there is one chat line and at most one question for all three addons, not one per addon. It waits while the first-use setup guide is open. Your earlier choices are kept.
+- The Integrations page is shorter: "Handled conflicts" shows the counts and a "Who does what..." button instead of the whole list.
+
 ## 4.27.7
 
 - Handled conflicts: no feature runs twice. With Monra Bag System or Quest Tracker Pro, the addon that owns a shared feature does it and Who Won That leaves its own copy out by itself (the Loot Book's bank count, party quest progress), and takes it back when that addon is gone. You get one chat line about it per character.

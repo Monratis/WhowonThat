@@ -9,8 +9,9 @@ stub = setmetatable({}, {
   __len = function() return 0 end,
   __lt = function() return false end, __le = function() return false end,
 })
+-- MonraConflictCenter: the shared lib reuses an existing global table, so a stub there would take its fields.
 setmetatable(_G, { __index = function(_, k)
-  if k == "C_LootHistory" or k == "Enum" then return nil end
+  if k == "C_LootHistory" or k == "Enum" or k == "MonraConflictCenter" then return nil end
   return stub
 end })
 
