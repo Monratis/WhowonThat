@@ -4,10 +4,12 @@
 --  * Junk: every gem (Malachite, Tiger's Eye...), material and consumable (often with no known value), poor quality
 --    and miscellaneous odds and ends, Forever's supply crates (Waylaid Supplies), and gear at least JUNK_ILVL_GAP item
 --    levels below what you wear in every slot it fits: Greed.
+--  * Items marked as junk in Monra Bag System (only with that addon): Greed or Pass.
 -- The addon never rolls Need for you. An auto roll waits Delay() seconds (a setting) with a countdown on its button,
 -- so the player can still pick by hand; the countdown is drawn and fired by LootFrames. Items on the wishlist are always
 -- left to the player, and so are recipes for a profession you have and do not know yet, and Pawn upgrades, unless you would never wear the item (wrong class or spec). A Greed on a bind on pickup item (the game asks to bind) is only made for
--- junk that is not gear and for gear you would never wear: binding those costs nothing; LootFrames confirms it.
+-- junk that is not gear, for gear you would never wear and for items marked as junk in Monra Bag System: binding those
+-- costs nothing; LootFrames confirms it.
 local _, ns = ...
 
 local L = ns.L
@@ -217,6 +219,33 @@ local function RecipeKnown(link)
     return false
 end
 
+-- Monra Bag System's junk: items the player marked as junk there (and its greys). Asked at roll time only, through
+-- its public API; false when the addon is missing or its answer fails.
+local function MarkedJunk(link)
+    local api = _G.MonraBagSystemAPI
+    if type(api) ~= "table" or type(api.IsJunk) ~= "function" then
+        return false
+    end
+    local ok, junk = pcall(api.IsJunk, link)
+    return ok and junk == true
+end
+
+-- The roll the Monra Bag System junk rule makes ("greed" or "pass"), or nil while it is off.
+local function MarkedJunkRule()
+    local choice = ns.db and ns.db.autoMarkedJunk
+    return (choice == "greed" or choice == "pass") and choice or nil
+end
+
+-- The rule's setting is offered with Monra Bag System loaded, or once the player chose something other than the
+-- default (it is on by default, so "on" alone says nothing about a choice).
+local function MarkedJunkOffered()
+    if type(_G.MonraBagSystemAPI) == "table" then
+        return true
+    end
+    local choice = ns.db and ns.db.autoMarkedJunk
+    return choice ~= nil and choice ~= ns.DEFAULTS.autoMarkedJunk
+end
+
 -- A recipe for a profession you have, that you do not know yet: worth more to you than its price says.
 local function WantedRecipe(link, classID, subClassID)
     local skillLine = classID == RECIPE_CLASS and RECIPE_SKILL[subClassID]
@@ -236,7 +265,8 @@ local function NeverWorn(link, class)
     return spec ~= nil and not ns.FitsSpec(class, spec, link)
 end
 
--- The roll an active rule picks for this item (GREED or PASS) and why, or nil to leave it to the player.
+-- The roll an active rule picks for this item (GREED or PASS) and why, or nil to leave it to the player. A third
+-- value true marks the player's own choice (junk marked in Monra Bag System), which the value limit does not hold back.
 -- info: what GetLootRollItemInfo gave (5 = bind on pickup, 7 = can Greed).
 local function Pick(link, info)
     local db = ns.db
@@ -273,6 +303,16 @@ local function Pick(link, info)
         -- Pawn gives no firm "no" for a gem or a material, which would hold back every auto roll on them
         return nil
     end
+    -- The player's own word in Monra Bag System comes before the guesses below: Pass is honored even where a junk
+    -- rule would Greed, and a Greed binds nothing the player wants (it is junk to them, so it may bind on pickup).
+    local marked = MarkedJunkRule()
+    if marked and MarkedJunk(link) then
+        if marked == "pass" then
+            return PASS, L("auto_why_marked")
+        elseif mayGreed then
+            return GREED, L("auto_why_marked"), true
+        end
+    end
     if db.autoJunk and mayGreed then
         local why = OddsAndEnds(link, info[4], classID, subClassID)
         if why then
@@ -305,8 +345,8 @@ local function OverValue(link)
 end
 
 local function Decide(link, info)
-    local rollType, why = Pick(link, info)
-    if rollType == GREED and OverValue(link) then
+    local rollType, why, chosen = Pick(link, info)
+    if rollType == GREED and not chosen and OverValue(link) then
         return nil
     end
     return rollType, why
@@ -407,8 +447,9 @@ end
 local function Active()
     local db = ns.db
     return db ~= nil and ((tonumber(db.autoGreedBelow) or 0) > 0 or db.autoJunk == true
-        or db.autoUnusable == "greed" or db.autoUnusable == "pass")
+        or db.autoUnusable == "greed" or db.autoUnusable == "pass"
+        or (MarkedJunkRule() ~= nil and type(_G.MonraBagSystemAPI) == "table"))
 end
 
 -- ===== shared with the other files =====
-ns.AutoRoll = { Decide = Decide, Active = Active, Diagnose = Diagnose, Delay = Delay }
+ns.AutoRoll = { Decide = Decide, Active = Active, Diagnose = Diagnose, Delay = Delay, MarkedJunkOffered = MarkedJunkOffered }

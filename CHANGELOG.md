@@ -1,5 +1,16 @@
 ﻿# Changelog
 
+## 4.27.6
+
+- No doubled tooltip lines with the companion addons: the Loot Book leaves out its own bank count while Monra Bag System already shows "In Bank" in the tooltip, and a party member's quest progress that Quest Tracker Pro already lists is not repeated.
+- With Monra Bag System: items you marked as junk there get an auto Greed (or Pass, your choice) after the usual countdown. Never Need; wishlist items, quest items and Pawn upgrades are still left to you. The option is on the Roll buttons page and shows only with Monra Bag System.
+- With Monra Bag System: the Loot Book's item tooltips show how many you have in your bags and in your bank (the bank from Monra Bag System's last bank visit).
+- New accent color "Monra Bag System": the windows follow Monra Bag System's accent, also when you change it there. Listed only with Monra Bag System.
+- The Integrations page lists Monra Bag System next to Quest Tracker Pro.
+- Less work with the companion addons: the "Monra Bag System" and "Quest Tracker Pro" accents are no longer read from that addon every frame while roll buttons are shown; a change there still shows at once.
+- Item values: a bag addon pricing every slot no longer makes the price addon look up the same disenchant materials again for every piece of gear, and values refresh right after an Auctionator scan.
+- The open Loot Book redraws once for a burst of Quest Tracker Pro quest log updates instead of once per update.
+
 ## 4.27.5
 
 - Shared prices: everyone in the group now ends up with the same price. A roll window that was already open kept the price it was opened with and never showed the group's newer scan; it now updates when the scan arrives.

@@ -614,9 +614,16 @@ function Wow.new(opts)
             return s
         end,
         CreateCheckbox = function() return widget() end,
-        CreateDropdown = function() return widget() end,
+        -- a dropdown's choices are kept on its setting (setting.choices = the values, in menu order)
+        CreateDropdown = function(_, setting, options)
+            if type(setting) == "table" and type(options) == "function" then
+                setting.choices = options()
+            end
+            return widget()
+        end,
         CreateControlTextContainer = function()
-            return { Add = function() end, GetData = function() return {} end }
+            local values = {}
+            return { Add = function(_, value) values[#values + 1] = value end, GetData = function() return values end }
         end,
         OpenToCategory = function(id) client.openedCategory = id end,
         CreateSettingsButtonInitializer = function() return widget() end,

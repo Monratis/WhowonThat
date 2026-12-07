@@ -39,6 +39,7 @@ local DEFAULTS = {
     autoUnusable = "greed", -- auto roll on items your class would not use (ninja loot): "off", "greed" or "pass"
     autoGreedBelow = 100, -- auto Greed on items worth less than this many silver (0 = off); never auto Need
     autoJunk = true,    -- auto Greed on materials, gems, consumables and gear below the item level you wear
+    autoMarkedJunk = "greed", -- with Monra Bag System: auto roll on items marked as junk there: "off", "greed" or "pass"
     autoDelay = 20,     -- seconds the countdown on a button runs before an auto roll is made
 }
 

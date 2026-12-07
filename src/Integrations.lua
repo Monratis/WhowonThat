@@ -47,9 +47,12 @@ local GROUPS = {
         { name = "Class Colors", folder = "!ClassColors", feature = "int_feat_colors", active = Global("CUSTOM_CLASS_COLORS"),
             url = CURSE .. "classcolors" },
     } },
-    { header = "int_hdr_quests", icon = "Interface\\GossipFrame\\AvailableQuestIcon", entries = {
+    -- the author's companion addons; an entry's own icon stands in while its addon is not installed
+    { header = "int_hdr_companions", icon = "Interface\\GossipFrame\\AvailableQuestIcon", entries = {
         { name = "Quest Tracker Pro", folder = "QuestTrackerPro", feature = "int_feat_quests", active = Global("QuestTrackerProAPI"),
             url = CURSE .. "quest-tracker-pro" },
+        { name = "Monra Bag System", folder = "MonraBagSystem", feature = "int_feat_mbs", active = Global("MonraBagSystemAPI"),
+            icon = "Interface\\Icons\\INV_Misc_Bag_08", url = CURSE .. "monra-bag-system" },
     } },
 }
 
@@ -75,7 +78,7 @@ local STATUS_TEXT = {
     missing = function() return GREY .. L("int_missing") .. "|r" end,
 }
 
--- The addon's own icon when it is installed, otherwise the group's.
+-- The addon's own icon when it is installed, otherwise the entry's or the group's.
 local function IconOf(entry, fallback)
     local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     if getMeta then
@@ -84,7 +87,17 @@ local function IconOf(entry, fallback)
             return icon
         end
     end
-    return fallback
+    return entry.icon or fallback
+end
+
+-- The text of a link's button: the site it opens.
+local function LinkLabel(url)
+    if url:find("curseforge.com", 1, true) then
+        return "CurseForge"
+    elseif url:find("tukui.org", 1, true) then
+        return "tukui.org"
+    end
+    return url:match("^%a+://([^/]+)") or url
 end
 
 -- A box with the link selected, so Ctrl+C copies it. Typing cannot change the address.
@@ -155,7 +168,7 @@ local function MakeRow(page, entry, group, y, stripe)
     local link = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
     link:SetSize(96, 20)
     link:SetPoint("RIGHT", -2, 0)
-    link:SetText(entry.url:find("curseforge", 1, true) and "CurseForge" or "tukui.org")
+    link:SetText(LinkLabel(entry.url))
     link:SetScript("OnClick", function()
         ShowLink(entry.name, entry.url)
     end)
@@ -220,4 +233,5 @@ end
 -- ===== shared with the other files =====
 ns.RegisterIntegrations = RegisterIntegrations
 -- the setup guide shows the same list: what was found, what it adds, and links to the recommended ones
-ns.Integrations = { GROUPS = GROUPS, Status = Status, STATUS_TEXT = STATUS_TEXT, IconOf = IconOf, ShowLink = ShowLink }
+ns.Integrations = { GROUPS = GROUPS, Status = Status, STATUS_TEXT = STATUS_TEXT, IconOf = IconOf, ShowLink = ShowLink,
+    LinkLabel = LinkLabel }

@@ -106,16 +106,17 @@ end
 -- True when this character knows Disenchant (has Enchanting). Only a plain "yes" counts: an older-style answer of 0,
 -- or a table or string from another addon's replacement of these calls, must not give every character a disenchant
 -- value (that once showed a 70 silver green as worth 2 gold).
-local function CanDisenchant()
-    for _, known in ipairs({ _G.IsPlayerSpell, C_SpellBook and C_SpellBook.IsSpellKnown, _G.IsSpellKnown }) do
-        if type(known) == "function" then
-            local ok, yes = pcall(known, DISENCHANT_SPELL)
-            if ok and not (issecretvalue and issecretvalue(yes)) and (yes == true or yes == 1) then
-                return true
-            end
-        end
+-- Asked for every item that is priced (a bag addon prices each slot), so no list of the checks is built per call.
+local function Knows(known)
+    if type(known) ~= "function" then
+        return false
     end
-    return false
+    local ok, yes = pcall(known, DISENCHANT_SPELL)
+    return ok and not (issecretvalue and issecretvalue(yes)) and (yes == true or yes == 1)
+end
+
+local function CanDisenchant()
+    return Knows(_G.IsPlayerSpell) or Knows(C_SpellBook and C_SpellBook.IsSpellKnown) or Knows(_G.IsSpellKnown)
 end
 
 -- ===== shared with the other files =====

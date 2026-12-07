@@ -622,7 +622,7 @@ local function AddonRow(p, entry, group, why, showLink)
     name:SetText(entry.name)
     local right
     if showLink then
-        right = ns.SummaryChrome.MakeButton(row, entry.url:find("curseforge", 1, true) and "CurseForge" or "tukui.org", 96)
+        right = ns.SummaryChrome.MakeButton(row, I.LinkLabel(entry.url), 96)
         right:SetPoint("RIGHT")
         right:SetScript("OnClick", function() I.ShowLink(entry.name, entry.url) end)
     else

@@ -40,7 +40,8 @@ local function RGB(name)
 end
 
 -- The accent colors the player can choose from (the "accent" setting), in menu order. "ui" takes the accent of
--- EllesmereUI / ElvUI and "custom" the player's own color (the "accentCustom" setting, "rrggbb").
+-- EllesmereUI / ElvUI, "qtp" / "mbs" the accent of Quest Tracker Pro / Monra Bag System, and "custom" the player's own
+-- color (the "accentCustom" setting, "rrggbb").
 local ACCENTS = {
     { id = "gold", rgb = COLORS.gold },
     { id = "ui" },
@@ -50,6 +51,7 @@ local ACCENTS = {
     { id = "red", rgb = { 1, 0.42, 0.36 } },
     { id = "silver", rgb = { 0.84, 0.86, 0.90 } },
     { id = "qtp" },
+    { id = "mbs" },
     { id = "custom" },
 }
 

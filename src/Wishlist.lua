@@ -221,13 +221,18 @@ local function AddQuestTooltip(tip, item)
         end
     end
     if type(info.neededByParty) == "table" and #info.neededByParty > 0 then
+        -- A member whose progress the tooltip already shows (Quest Tracker Pro writes "Name 1/3" in class colours,
+        -- the game's own quest block a line with the name) is left out; the line goes only when someone remains.
         local parts = {}
         for _, p in ipairs(info.neededByParty) do
-            parts[#parts + 1] = string.format("%s (%d/%d)", p.name or "?", p.ful or 0, p.req or 0)
+            local name, ful, req = p.name or "?", p.ful or 0, p.req or 0
+            if not (TipHasText(tip, name .. "|r " .. ful .. "/" .. req) or TipHasText(tip, name .. " " .. ful .. "/" .. req)
+                or TipHasText(tip, string.format("%s (%d/%d)", name, ful, req))) then
+                parts[#parts + 1] = string.format("%s (%d/%d)", name, ful, req)
+            end
         end
-        local line = table.concat(parts, ", ")
-        if not TipHasText(tip, parts[1]) then
-            tip:AddLine(L("quest_party_need", line), 0.55, 0.76, 1, true)
+        if #parts > 0 then
+            tip:AddLine(L("quest_party_need", table.concat(parts, ", ")), 0.55, 0.76, 1, true)
         end
     end
 end

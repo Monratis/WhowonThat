@@ -92,12 +92,15 @@ local function QualityLabel(slot)
     return QualityName(slot)
 end
 
+-- Accents that follow another addon, listed only while that addon is loaded (or already chosen).
+local ACCENT_ADDON = { qtp = "QuestTrackerProAPI", mbs = "MonraBagSystemAPI" }
+
 -- The menu of accent colors: { value, label } in the order of ns.ACCENTS
 local function AccentChoices()
     local list = {}
-    local hasQTP = type(_G.QuestTrackerProAPI) == "table"
     for _, a in ipairs(ns.ACCENTS) do
-        if a.id ~= "qtp" or hasQTP or (ns.db and ns.db.accent == "qtp") then
+        local api = ACCENT_ADDON[a.id]
+        if not api or type(_G[api]) == "table" or (ns.db and ns.db.accent == a.id) then
             list[#list + 1] = { a.id, L("accent_" .. a.id) }
         end
     end
@@ -336,6 +339,14 @@ local function RegisterPanel()
         { "pass", L("auto_pass"), "" },
     })
     AddBool(buttons, "autoJunk", L("auto_junk"), L("auto_junk_tip", ns.AutoRoll.Delay()) .. "\n\n" .. L("auto_crate_note"))
+    -- items marked as junk in Monra Bag System: only offered with that addon (or once it is on and the addon is gone)
+    if ns.AutoRoll.MarkedJunkOffered() then
+        AddChoice(buttons, "autoMarkedJunk", L("auto_marked"), L("auto_marked_tip", ns.AutoRoll.Delay()), {
+            { "off", L("off"), "" },
+            { "greed", L("auto_greed"), "" },
+            { "pass", L("auto_pass"), "" },
+        })
+    end
     if hasSlider then
         AddSlider(buttons, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip", ns.AutoRoll.Delay()), 0, 500, 5, Money)
         AddSlider(buttons, "autoDelay", L("auto_delay"), L("auto_delay_tip"), 3, 60, 1, function(v)
