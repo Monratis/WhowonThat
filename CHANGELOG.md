@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 4.29.0
+
+- Master Loot warning: a card at the top of the screen, a sound and a chat line when the group turns Master Loot on or off, and as soon as you join a group that already uses it (also at login). It sits under Quest Tracker Pro's alert when one is on screen.
+- Click the card, or the [Master Loot] word in the chat line, to see what Master Loot means for you.
+- Master Loot rolls in the roll window: when the master looter (or the leader) puts an item up in raid, party, instance, raid warning or say chat, the window shows it at once. Every /roll from the group spins in like a normal roll, and once the item is handed out the window shows who got it and moves on. Several items in one message go to the queue panel.
+- A dice button in the window rolls for you in the range the group uses: /roll 1-100, or e.g. "/roll 10" when the message asks for it.
+- Items handed out without a roll are shown too, and Master Loot items appear on the board, in the chat result line and in the dungeon summary.
+- New setting "Warn about Master Loot" on the roll window page (on by default).
+
 ## 4.28.1
 
 - The panel beside the roll window shows your own roll on items that are not on screen: your pick (Need, Greed or Pass) on the icon's corner and your number on the icon, like a stack count.

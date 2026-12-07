@@ -327,6 +327,7 @@ local function RegisterPanel()
         end)
     end
     AddBool(window, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
+    AddBool(window, "masterLootAlert", L("ml_opt"), L("ml_opt_tip"))
 
     -- ===== Roll buttons, and the auto rolls they make (every rule off until turned on; never Need) =====
     local buttons = Page(L("hdr_buttons"))

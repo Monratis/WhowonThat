@@ -30,11 +30,14 @@ local MISSED_BY = 5         -- you lost by this many points or less: the window 
 local CHAT_GAP_ABOVE, CHAT_GAP_BELOW = 36, -40 -- clear of the chat tabs above and the edit box below
 local FX_TIME = 0.9
 
-local KIND_RGB = { need = ns.COLORS.need, greed = ns.COLORS.greed, pass = ns.COLORS.pass }
+local KIND_RGB = { need = ns.COLORS.need, greed = ns.COLORS.greed, pass = ns.COLORS.pass, master = ns.COLORS.caution,
+    roll = ns.COLORS.caution }
 local KIND_TEXTURE = {
     need = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
     greed = "Interface\\Buttons\\UI-GroupLoot-Coin-Up",
     pass = "Interface\\Buttons\\UI-GroupLoot-Pass-Up",
+    master = "Interface\\GroupFrame\\UI-Group-MasterLooter", -- handed out by Master Loot, no roll
+    roll = "Interface\\Buttons\\UI-GroupLoot-Dice-Up", -- a /roll for an item the master looter put up
 }
 local CROWN = "Interface\\GroupFrame\\UI-Group-LeaderIcon"
 local TIMER_SPARK = "Interface\\CastingBar\\UI-CastingBar-Spark"
@@ -661,6 +664,38 @@ local function BuildRollPane(rp)
     rp.selfSep:SetHeight(1)
     rp.selfSep:SetWidth(INNER)
     rp.selfSep:Hide()
+    -- Master Loot: the item is up for /roll; a click on the dice rolls in the range the group uses
+    rp.dice = CreateFrame("Button", nil, rp)
+    rp.dice:SetSize(22, 22)
+    rp.dice:SetPoint("RIGHT", rp.strip, "RIGHT", -2, 0)
+    rp.dice:SetFrameLevel(rp:GetFrameLevel() + 5)
+    rp.dice.tex = rp.dice:CreateTexture(nil, "ARTWORK")
+    rp.dice.tex:SetAllPoints()
+    TrySetFile(rp.dice.tex, KIND_TEXTURE.need)
+    local diceHl = rp.dice:CreateTexture(nil, "HIGHLIGHT")
+    diceHl:SetAllPoints()
+    if TrySetFile(diceHl, KIND_TEXTURE.need) then
+        diceHl:SetBlendMode("ADD")
+        diceHl:SetAlpha(0.5)
+    end
+    rp.dicePop = MakePop(rp.dice, 1.6, 0.3)
+    rp.dice:SetScript("OnClick", function(self)
+        local d = RW.current
+        if d and RW.RollForMaster then
+            RW.RollForMaster(d)
+            self:Hide()
+        end
+    end)
+    rp.dice:SetScript("OnEnter", function(self)
+        local d = RW.current
+        if GameTooltip and d then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(L("ml_dice_tip", d.rollLow or 1, d.rollHigh or 100))
+            GameTooltip:Show()
+        end
+    end)
+    rp.dice:SetScript("OnLeave", ns.ItemButtonLeave)
+    rp.dice:Hide()
     rp.value = Text(rp, 11) -- the auction house value, when a price addon knows the item
     rp.value:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -10, -26)
     rp.value:SetJustifyH("RIGHT")
@@ -919,8 +954,10 @@ local function EnsureWindow()
 end
 
 -- ===== roll mode rendering =====
-local function FillWidth(roll)
-    return math.max(1, INNER * math.min(roll, 100) / 100)
+-- `top`: the highest number of the roll's range (100, or e.g. 10 for a "/roll 10" under Master Loot)
+local function FillWidth(roll, top)
+    top = (top and top > 0) and top or 100
+    return math.max(1, INNER * math.min(roll, top) / top)
 end
 
 -- A bar in a deep shade of the player's class color: the name on top is drawn in the full class color, so it
@@ -1033,7 +1070,7 @@ end
 -- One frame of a landed bar's effect; false once it is over (the bar is then left as PaintRollRow drew it).
 local function ClassFX(row, p, now, winner)
     local t = (now - row.fxStart) / FX_TIME
-    local targetW = FillWidth(p.roll)
+    local targetW = FillWidth(p.roll, p.rollTop)
     if t >= 1 then
         row.fxStart = nil
         row.fillFrom = nil
@@ -1107,6 +1144,23 @@ local function MissedBy(d)
 end
 
 local function StatusText(d)
+    if d.master and not d.done then -- put up by the master looter: the group types /roll
+        local rolled = 0
+        for _, p in ipairs(d.list) do
+            if p.roll then
+                rolled = rolled + 1
+            end
+        end
+        return ns.CODES.caution .. L("rw_ml_roll", rolled) .. "|r"
+    end
+    if d.master and d.celebrated then -- handed out by the master looter
+        local w = d.winner
+        if w and w.isSelf then
+            local r, g, b = Theme.Accent()
+            return Hex(r, g, b) .. L("rw_ml_you") .. "|r"
+        end
+        return L("rw_ml_to", w and ClassText(ns.DisplayName(w.full), w.class) or "?")
+    end
     if d.celebrated then
         if d.allPassed or not d.winner then
             return MUTED .. L("rw_all_passed") .. "|r"
@@ -1274,7 +1328,7 @@ local function PaintRollRow(row, p, d, leader, index)
             end
         end
         if not row.fxStart then
-            PaintFill(row, p, FillWidth(p.roll), isWinner)
+            PaintFill(row, p, FillWidth(p.roll, p.rollTop), isWinner)
         end
     elseif p.revealAt then
         row.spinNum = row.spinNum or math.random(1, 100)
@@ -1284,6 +1338,8 @@ local function PaintRollRow(row, p, d, leader, index)
         row.spinNum = row.spinNum or math.random(1, 100)
         row.num:SetText(row.spinNum) -- the OnUpdate animation keeps it turning
         row.num:SetTextColor(ns.RGB("dim"))
+    elseif st and st.kind == "master" then
+        row.num:SetText("") -- no roll: the icon says it was handed out
     elseif st then
         row.num:SetText(d.done and "-" or "?")
         row.num:SetTextColor(ns.RGB("dim"))
@@ -1387,6 +1443,14 @@ function RenderRoll()
     end
     rp.queue:SetText(#RW.queue > 1 and (MUTED .. "+" .. (#RW.queue - 1) .. "|r") or "")
     RW.RenderQueue() -- the strip beside the window with every item rolled at once (src/RollQueue.lua)
+    local me = Me(d)
+    local canRoll = d.mlRoll and not d.done and not d.iRolled and not (me and me.roll)
+    if canRoll and not rp.dice:IsShown() then
+        rp.dice:Show()
+        Play(rp.dicePop)
+    elseif not canRoll then
+        rp.dice:Hide()
+    end
     local ar, ag, ab = Theme.Accent()
     rp.timer:SetColorTexture(ar, ag, ab, 0.9)
     rp.timerBg:SetShown(not d.done)
