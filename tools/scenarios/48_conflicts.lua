@@ -1,6 +1,7 @@
 -- Handled conflicts (cross-addon conflict protocol 1): the automatic yields to the companion addons, the player's
--- choice with other addons (asked once, nothing changed before the answer), the API entries, /wwt conflicts and the
--- once-per-character chat line.
+-- choice with other addons (asked once, nothing changed before the answer), the API entries, /wwt conflicts, and Who
+-- Won That's provider for the shared "who does what" window (libs/MonraConflictCenter.lua): its rows, choices, the
+-- once-per-character chat line and the window itself.
 local World = require("world")
 
 local function FakeMBS(shows)
@@ -63,6 +64,48 @@ local function count(text, needle)
     end
 end
 
+-- The shared window and its parts.
+local function center(c)
+    return c.env.MonraConflictCenter
+end
+
+local function window(c)
+    return c.env.MonraConflictCenterFrame
+end
+
+local function shown(c)
+    local f = window(c)
+    return f ~= nil and f:IsShown()
+end
+
+-- The shown row of the window whose label is `label`.
+local function windowRow(c, label)
+    for key, r in pairs(window(c).pool) do
+        if key:sub(1, 1) == "r" and r:IsShown() and r.label:GetText() == label then
+            return r
+        end
+    end
+    return nil
+end
+
+local function rowOf(c, id)
+    for _, r in ipairs(c.ns.Conflicts.Rows()) do
+        if r.id == id then
+            return r
+        end
+    end
+    return nil
+end
+
+local function integrationsPage(c)
+    for _, sub in ipairs(c.settings.subcategories) do
+        if sub.name == "Integrations" then
+            return sub.frame
+        end
+    end
+    return nil
+end
+
 return {
     -- ----- the API -----
     { "the API publishes conflictProtocol 1 and GetHandledConflicts with only the protocol's fields", function(w, t)
@@ -85,15 +128,21 @@ return {
         end
         t.eq(keys, 5, "feature, owner, off, auto, note")
     end },
-    { "alone: no entries, nothing yields, /wwt conflicts says so", function(w, t)
+    { "alone: no entries, nothing yields, no window at login; /wwt conflicts opens the empty window", function(w, t)
         local c = me(w)
         t.eq(#c.env.WhoWonThatAPI.GetHandledConflicts(), 0)
         for _, f in ipairs({ "tooltip.bankCount", "roll.buttons", "roll.window", "tooltip.itemValue" }) do
             t.eq(c.ns.Conflicts.Yields(f), false, f)
         end
-        c.slash("/wwt conflicts")
+        c.advance(8)
+        t.eq(shown(c), false, "nothing to ask: no window")
+        t.lacks(chat(c), "Who does what", "and no chat line")
+        c.slash("/wwt conflicts list")
         t.has(chat(c), "Handled conflicts:")
         t.has(chat(c), "None: no other addon does what Who Won That does.")
+        c.slash("/wwt conflicts")
+        t.ok(shown(c), "the shared window opened")
+        t.has(World.screen(c), "Nothing is done twice. No conflicts right now.")
     end },
 
     -- ----- the companion addons: automatic, both ways -----
@@ -117,13 +166,15 @@ return {
         c.env.QuestTrackerProAPI = nil
         t.eq(find(c.env.WhoWonThatAPI.GetHandledConflicts(), "tooltip.partyQuestProgress"), nil, "QTP gone")
     end },
-    { "the chat line comes once per character, not on the next login, and again on a new character", function(w, t)
+    { "the shared chat line comes once per character, not on the next login, and again on a new character", function(w, t)
         local mbs = FakeMBS(true)
         local a = me(w, { MonraBagSystemAPI = mbs.api })
         a.advance(8)
         local line = "Bank count in item tooltips is off in Who Won That: Monra Bag System does it already."
         t.eq(count(chat(a), line), 1, "told once")
-        t.has(chat(a), "/wwt conflicts")
+        t.has(chat(a), "Who does what:")
+        t.has(chat(a), "Type /wwt conflicts to see who does what.")
+        t.eq(shown(a), false, "an automatic one opens no window")
         t.eq(a.ns.db.conflictSig, "tooltip.bankCount>MonraBagSystem", "the signature is saved")
         a.advance(30)
         t.eq(count(chat(a), line), 1, "not repeated in the session")
@@ -139,7 +190,7 @@ return {
     end },
 
     -- ----- other addons: the player's choice -----
-    { "EllesmereUI roll buttons: asked once; until then its roll list keeps them; the answer is applied", function(w, t)
+    { "EllesmereUI roll buttons: asked once in the shared window; until then its roll list keeps them", function(w, t)
         local eui = FakeEUI({ enabled = true, showRollList = false, showWinner = false })
         local c = me(w, { EllesmereUI = eui.global })
         t.eq(c.ns.Conflicts.Yields("roll.buttons"), true, "default: EllesmereUI's list keeps the game's roll route")
@@ -147,17 +198,26 @@ return {
         local e = find(c.env.WhoWonThatAPI.GetHandledConflicts(), "roll.buttons")
         t.eq(e and e.owner, "EllesmereUIQoL")
         t.eq(e and e.auto, true, "the default, not a choice")
-        c.advance(8)
-        local win = c.ns.Conflicts.Window()
-        t.ok(win ~= nil and win:IsShown(), "the choice window opened")
+        c.advance(5)
+        t.eq(shown(c), false, "not before the center's login check")
+        c.advance(3)
+        t.ok(shown(c), "the shared window opened")
         t.eq(c.ns.db.conflictAsked.rollButtons_eui, true, "remembered as asked")
-        -- pick Who Won That in the window, then Apply
-        local row = win.rows[1]
+        local label = "Roll buttons (Need / Greed / Pass)"
+        local row = windowRow(c, label)
+        t.ok(row ~= nil, "the row is in the window")
+        t.eq(row.us.label:GetText(), "Who Won That")
+        t.eq(row.them.label:GetText(), "EllesmereUI")
+        t.has(row.note:GetText(), "Until you choose, EllesmereUI does it.")
+        -- pick Who Won That: applied at once
         row.us:GetScript("OnClick")(row.us)
-        win.apply:GetScript("OnClick")(win.apply)
         t.eq(c.ns.db.conflictChoice.rollButtons_eui, "us")
         t.eq(eui.cfg.enabled, false, "their roll list is off")
         t.eq(c.ns.accountDB.conflictMarks.rollButtons_eui, true, "their old value is kept")
+        t.ok(window(c).reload:IsShown(), "the window offers the reload")
+        row = windowRow(c, label)
+        t.eq(row.us.selected, true, "Who Won That is lit")
+        t.eq(row.again:IsShown(), true, "Ask again offered")
         e = find(c.env.WhoWonThatAPI.GetHandledConflicts(), "roll.buttons")
         t.eq(e and e.owner, "WhoWonThat")
         t.eq(e and e.off, "EllesmereUIQoL")
@@ -171,18 +231,26 @@ return {
         e = find(c.env.WhoWonThatAPI.GetHandledConflicts(), "roll.buttons")
         t.eq(e and e.owner, "EllesmereUIQoL")
         t.eq(e and e.auto, false)
+        -- Ask again: the choice is gone, the default is back
+        c.ns.Conflicts.Choose("rollButtons_eui", "us")
+        row = windowRow(c, label)
+        row.again:GetScript("OnClick")(row.again)
+        t.eq(c.ns.db.conflictChoice.rollButtons_eui, nil, "no choice")
+        t.eq(eui.cfg.enabled, true, "their value is given back")
+        t.eq(c.ns.accountDB.conflictMarks.rollButtons_eui, nil)
+        t.eq(rowOf(c, "rollButtons_eui").choice, nil)
     end },
     { "the question is not asked again on the next login, and the choice is applied at load", function(w, t)
         local eui = FakeEUI({ enabled = true })
         local a = me(w, { EllesmereUI = eui.global })
         a.advance(8)
-        t.ok(a.ns.Conflicts.Window() ~= nil, "asked the first time")
-        a.ns.Conflicts.Window():Hide() -- closed without an answer: the default stays
+        t.ok(shown(a), "asked the first time")
+        window(a):Hide() -- closed without an answer: the default stays
         t.eq(a.ns.db.conflictChoice, nil, "no answer saved")
         local saved, char = a.reload()
         local b = me(w, { EllesmereUI = eui.global }, saved, char)
         b.advance(8)
-        t.eq(b.ns.Conflicts.Window(), nil, "not asked again")
+        t.eq(shown(b), false, "not asked again")
         t.eq(eui.cfg.enabled, true, "still nothing changed")
         b.ns.Conflicts.Choose("rollButtons_eui", "us")
         eui.cfg.enabled = true -- another character (or EllesmereUI's options) turned it on again
@@ -190,15 +258,19 @@ return {
         me(w, { EllesmereUI = eui.global }, saved2, char2)
         t.eq(eui.cfg.enabled, false, "this character's choice is applied again at login")
     end },
-    { "/wwt conflicts lists the choice and /wwt conflicts choose opens the window", function(w, t)
+    { "/wwt conflicts list prints the list; /wwt conflicts and /wwt conflicts choose open the window", function(w, t)
         local eui = FakeEUI({ enabled = true })
         local c = me(w, { EllesmereUI = eui.global })
         c.ns.db.conflictAsked = { rollButtons_eui = true, rollResults_eui = true }
-        c.slash("/wwt conflicts")
+        c.slash("/wwt conflicts list")
         t.has(chat(c), "Roll buttons (Need / Greed / Pass): done by EllesmereUI, Who Won That steps aside (default, not chosen yet).")
-        t.has(chat(c), "/wwt conflicts choose")
+        t.has(chat(c), "Change who does what: ")
+        t.eq(shown(c), false, "the list opens no window")
         c.slash("/wwt conflicts choose")
-        t.ok(c.ns.Conflicts.Window() ~= nil and c.ns.Conflicts.Window():IsShown(), "window open")
+        t.ok(shown(c), "window open")
+        window(c):Hide()
+        c.slash("/wwt conflicts")
+        t.ok(shown(c), "window open again")
     end },
     { "ElvUI roll bars: the choice turns its per-character option off and back", function(w, t)
         local engine = { private = { general = { lootRoll = true } } }
@@ -241,6 +313,7 @@ return {
         local auc = FakeAuctionator(true)
         local c = me(w, { Auctionator = auc.global })
         t.eq(c.ns.Conflicts.Yields("tooltip.itemValue"), false, "undecided: our line stays")
+        t.has(rowOf(c, "itemValue_auctionator").note, "Until you choose, both do it.")
         c.ns.Conflicts.Choose("itemValue_auctionator", "them")
         t.eq(c.ns.Conflicts.Yields("tooltip.itemValue"), true, "left to Auctionator")
         local e = find(c.env.WhoWonThatAPI.GetHandledConflicts(), "tooltip.itemValue")
@@ -263,20 +336,131 @@ return {
         t.eq(alt.ns.db.conflictChoice, nil, "no choice")
         t.eq(alt.ns.db.conflictAsked, nil, "not marked as asked")
     end },
-    { "the Integrations page shows the same list under Handled conflicts", function(w, t)
+    { "the Integrations page shows the counts and a button to the shared window", function(w, t)
         local mbs = FakeMBS(true)
         local c = me(w, { MonraBagSystemAPI = mbs.api })
-        local page
-        for _, sub in ipairs(c.settings.subcategories) do
-            if sub.name == "Integrations" then
-                page = sub.frame
-            end
-        end
+        local page = integrationsPage(c)
         t.ok(page ~= nil, "the page is registered")
         page:GetScript("OnShow")(page)
-        t.has(page.conflicts:GetText(), "Bank count in item tooltips: done by Monra Bag System")
+        t.eq(page.conflicts:GetText(), "0 waiting for your answer, 0 chosen, 1 settled automatically.")
         mbs.shows = false
         page:GetScript("OnShow")(page)
         t.has(page.conflicts:GetText(), "None: no other addon does what Who Won That does.")
+        t.eq(page.chooseConflicts:GetText(), "Who does what...")
+        page.chooseConflicts:GetScript("OnClick")(page.chooseConflicts)
+        t.ok(shown(c), "the button opens the window")
+    end },
+
+    -- ----- the provider for the shared window -----
+    { "the provider is registered at load, before the center's login check", function(w, t)
+        local c = w:addClient({ name = "Monra", class = "MAGE", login = false })
+        local providers = center(c).providers
+        t.eq(#providers, 1, "one provider")
+        local p = providers[1]
+        t.eq(p.folder, "WhoWonThat")
+        t.eq(p.title, "Who Won That")
+        t.eq(p.command, "/wwt conflicts")
+        for _, fn in ipairs({ "Rows", "Choose", "MarkAsked", "NewNotes" }) do
+            t.eq(type(p[fn]), "function", fn)
+        end
+        t.eq(center(c):Command(), "/wwt conflicts")
+    end },
+    { "Rows: the choices with other addons and the automatic ones, localized", function(w, t)
+        local eui = FakeEUI({ enabled = true, showRollList = false, showWinner = false })
+        local mbs = FakeMBS(true)
+        local c = me(w, { EllesmereUI = eui.global, MonraBagSystemAPI = mbs.api })
+        local r = rowOf(c, "rollButtons_eui")
+        t.eq(r.label, "Roll buttons (Need / Greed / Pass)")
+        t.eq(r.us, "Who Won That")
+        t.eq(r.them, "EllesmereUI")
+        t.eq(r.choice, nil)
+        t.eq(r.asked, false)
+        t.eq(r.auto, nil)
+        t.eq(rowOf(c, "rollResults_eui"), nil, "their roll results are off: no conflict, no row")
+        local s = rowOf(c, "tooltip.bankCount")
+        t.eq(s.auto, true)
+        t.eq(s.them, "Monra Bag System")
+        t.eq(s.note, "Monra Bag System does it, so Who Won That leaves its own copy out.")
+        c.ns.Conflicts.MarkAsked("rollButtons_eui")
+        c.ns.Conflicts.MarkAsked("tooltip.bankCount") -- not a question: ignored
+        t.eq(rowOf(c, "rollButtons_eui").asked, true)
+        t.eq(c.ns.db.conflictAsked["tooltip.bankCount"], nil)
+        t.eq(c.ns.Conflicts.Choose("rollButtons_eui", "maybe"), false, "an unknown answer is refused")
+        t.eq(c.ns.Conflicts.Choose("nope", "us"), false, "an unknown row is refused")
+        t.eq(c.ns.Conflicts.Choose("rollButtons_eui", "them"), false, "theirs stays on: no reload")
+        t.eq(rowOf(c, "rollButtons_eui").choice, "them")
+        eui.cfg.enabled = false
+        t.ok(rowOf(c, "rollButtons_eui") ~= nil, "a saved choice keeps its row, to change it")
+        local de = w:addClient({ name = "Hans", class = "WARRIOR", locale = "deDE",
+            globals = { EllesmereUI = FakeEUI({ enabled = true }).global } })
+        t.eq(rowOf(de, "rollButtons_eui").label, "Würfelknöpfe (Bedarf / Gier / Passen)")
+        t.eq(rowOf(de, "rollButtons_eui").note, "Bis du wählst, macht es EllesmereUI.")
+    end },
+    { "the question waits while the first-use setup guide is open, then comes", function(w, t)
+        local eui = FakeEUI({ enabled = true })
+        local c = me(w, { EllesmereUI = eui.global }, { setupDone = false })
+        t.eq(center(c):Busy(), true, "Who Won That holds the center back")
+        c.advance(20)
+        t.eq(shown(c), false, "no window over the guide")
+        t.eq(rowOf(c, "rollButtons_eui").asked, false, "not marked as asked")
+        c.ns.db.setupDone = true
+        c.advance(6)
+        t.ok(shown(c), "asked once the guide is done")
+        t.eq(rowOf(c, "rollButtons_eui").asked, true)
+    end },
+    { "NewNotes: each automatic one once, the signature saved", function(w, t)
+        local mbs = FakeMBS(true)
+        local c = me(w, { MonraBagSystemAPI = mbs.api }, nil, nil)
+        c.ns.db.conflictSig = nil
+        local notes = c.ns.Conflicts.NewNotes()
+        t.eq(#notes, 1)
+        t.eq(notes[1], "Bank count in item tooltips is off in Who Won That: Monra Bag System does it already.")
+        t.eq(#c.ns.Conflicts.NewNotes(), 0, "told once")
+        c.env.QuestTrackerProAPI = {}
+        notes = c.ns.Conflicts.NewNotes()
+        t.eq(#notes, 1, "only the new one")
+        t.has(notes[1], "Quest Tracker Pro")
+        t.eq(c.ns.db.conflictSig, "tooltip.bankCount>MonraBagSystem;tooltip.partyQuestProgress>QuestTrackerPro")
+        t.eq(#c.ns.Conflicts.NewNotes(), 0)
+    end },
+    { "the shared window: one window for every addon's rows, in sections, one chat line", function(w, t)
+        local eui = FakeEUI({ enabled = true, showRollList = false, showWinner = false })
+        local mbs = FakeMBS(true)
+        local c = me(w, { EllesmereUI = eui.global, MonraBagSystemAPI = mbs.api }, nil, nil)
+        -- a companion addon's provider, as Monra Bag System registers it
+        local mbsChoice
+        center(c):Register({
+            folder = "MonraBagSystem", title = "Monra Bag System", command = "/mbs conflicts",
+            Rows = function()
+                return { { id = "bags", label = "Bags", us = "Monra Bag System", them = "Bagnon", choice = mbsChoice,
+                    asked = true } }
+            end,
+            Choose = function(_, choice) mbsChoice = choice end,
+            NewNotes = function() return { "MBS note." } end,
+        })
+        c.advance(8)
+        t.ok(shown(c), "Who Won That's unasked question opened it")
+        t.eq(count(chat(c), "Who does what:"), 1, "one chat line for all addons")
+        t.has(chat(c), "MBS note.")
+        t.has(chat(c), "Bank count in item tooltips is off in Who Won That")
+        local screen = World.screen(c)
+        t.has(screen, "Who does what")
+        t.has(screen, "Needs your answer")
+        t.has(screen, "Settled automatically between our addons")
+        t.has(screen, "Bags")
+        t.has(screen, "Roll buttons (Need / Greed / Pass)")
+        t.has(screen, "Bank count in item tooltips")
+        local bags = windowRow(c, "Bags")
+        t.eq(bags.addon:GetText(), "Monra Bag System")
+        t.eq(windowRow(c, "Roll buttons (Need / Greed / Pass)").addon:GetText(), "Who Won That")
+        t.eq(windowRow(c, "Bank count in item tooltips").us:IsShown(), false, "an automatic row has no buttons")
+        bags.them:GetScript("OnClick")(bags.them)
+        t.eq(mbsChoice, "them", "each addon's row goes to its own provider")
+        t.has(World.screen(c), "Your choices")
+        t.eq(c.ns.db.conflictChoice, nil, "Who Won That's choices untouched")
+        local ask, chosen, auto = center(c):Collect()
+        t.eq(#ask, 1)
+        t.eq(#chosen, 1)
+        t.eq(#auto, 1)
     end },
 }

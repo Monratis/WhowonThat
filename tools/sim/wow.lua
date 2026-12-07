@@ -213,7 +213,7 @@ function Wow.new(opts)
         LFG_COMPLETION_REWARD CHALLENGE_MODE_COMPLETED SCENARIO_COMPLETED GROUP_ROSTER_UPDATE
         LOOT_HISTORY_UPDATE_DROP CHAT_MSG_LOOT CHAT_MSG_ADDON START_LOOT_ROLL GET_ITEM_INFO_RECEIVED
         CANCEL_LOOT_ROLL CANCEL_ALL_LOOT_ROLLS LOOT_ITEM_ROLL_WON PLAYER_EQUIPMENT_CHANGED PLAYER_LOGOUT
-        CONFIRM_LOOT_ROLL]]):gmatch("%S+") do
+        CONFIRM_LOOT_ROLL PLAYER_REGEN_ENABLED]]):gmatch("%S+") do
         client.knownEvents[ev] = true
     end
     for _, ev in ipairs(opts.unknownEvents or {}) do client.knownEvents[ev] = nil end
