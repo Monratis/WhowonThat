@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 4.29.1
+
+- The Master Loot explanation (click the card or the [Master Loot] word) now also covers fair play: Master Loot is a normal, allowed way to share loot and most groups use it fairly, but it lets one player keep items - so agree on the rules in chat before the boss. Game support usually does not step in on loot disputes; real scams or harassment can be reported with the game's Report option.
+
 ## 4.29.0
 
 - Master Loot warning: a card at the top of the screen, a sound and a chat line when the group turns Master Loot on or off, and as soon as you join a group that already uses it (also at login). It sits under Quest Tracker Pro's alert when one is on screen.
