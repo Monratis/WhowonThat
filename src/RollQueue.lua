@@ -21,11 +21,24 @@ local KIND_TEXTURE = {
     pass = "Interface\\Buttons\\UI-GroupLoot-Pass-Up",
 }
 local MINE = 13             -- your own pick on the icon's corner
-local KIND_LABEL = { need = "chat_need", greed = "chat_greed", pass = "auto_pass" }
+local KIND_LABEL = { need = "chat_need", greed = "chat_greed", pass = "auto_pass", master = "ml_link" }
+-- Master Loot: the group types /roll (no Need / Greed), or the item is handed out without a roll
+local KIND_FILE = { roll = "need" }
+local MASTER_ICON = "Interface\\GroupFrame\\UI-Group-MasterLooter"
 
 local Render
 local strip -- built on first use, a child of the roll window so it hides and scales with it
 local lines = {}
+
+local function Rolled(d)
+    local n = 0
+    for _, p in ipairs(d.list) do
+        if p.roll then
+            n = n + 1
+        end
+    end
+    return n
+end
 
 local function Counts(d)
     local need, greed = 0, 0
@@ -73,8 +86,8 @@ local function AddKindLines(d, kind)
         return
     end
     table.sort(list, RW.DisplayOrder)
-    local c = kind and ns.COLORS[kind]
-    local label = kind and L(KIND_LABEL[kind]) or L("rq_choosing")
+    local c = kind and (ns.COLORS[kind] or ns.COLORS.caution)
+    local label = kind == "roll" and "/roll" or (kind and L(KIND_LABEL[kind])) or L("rq_choosing")
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(label .. " (" .. #list .. ")", c and c[1] or 0.6, c and c[2] or 0.6, c and c[3] or 0.6)
     for _, p in ipairs(list) do
@@ -94,6 +107,8 @@ local function LineEnter(self)
     end
     GameTooltip:SetOwner(self, strip.onLeft and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
     GameTooltip:AddLine(RW.ItemLabel(d.item))
+    AddKindLines(d, "roll")
+    AddKindLines(d, "master")
     AddKindLines(d, "need")
     AddKindLines(d, "greed")
     AddKindLines(d, "pass")
@@ -119,8 +134,9 @@ local function LineClick(self)
     end
 end
 
-local function SetMark(line, which, kind, count)
-    local letter = ns.KindLetter(kind)
+-- `noLetter`: always the dice (a /roll under Master Loot is not a Need, so no "N")
+local function SetMark(line, which, kind, count, noLetter)
+    local letter = not noLetter and ns.KindLetter(kind) or nil
     local mark, text = line[which .. "Mark"], line[which .. "Letter"]
     if letter then
         local c = ns.COLORS[kind]
@@ -153,7 +169,7 @@ end
 local function SetMine(line, d)
     local me = d ~= RW.current and Me(d) or nil
     local kind = me and me.st and me.st.kind
-    local letter = kind and ns.KindLetter(kind)
+    local letter = kind and ns.KindLetter(kind) -- nil for a Master Loot /roll: the dice
     line.mine:SetShown(kind ~= nil and letter == nil)
     line.mineLetter:SetShown(letter ~= nil)
     if letter then
@@ -161,7 +177,7 @@ local function SetMine(line, d)
         line.mineLetter:SetText(letter)
         line.mineLetter:SetTextColor(c[1], c[2], c[3])
     elseif kind then
-        TrySetFile(line.mine, KIND_TEXTURE[kind])
+        TrySetFile(line.mine, kind == "master" and MASTER_ICON or KIND_TEXTURE[KIND_FILE[kind] or kind])
     end
     local roll = kind and kind ~= "pass" and not me.out and me.roll or nil
     line.mineNum:SetText(roll and tostring(roll) or "")
@@ -281,9 +297,18 @@ function Render()
         end
         line.drop, line.link = d, d.item
         RW.SetSlotItem(line.slot, d.item)
-        local need, greed = Counts(d)
-        SetMark(line, "need", "need", need)
-        SetMark(line, "greed", "greed", greed)
+        if d.master then
+            -- Master Loot: one dice with how many have rolled; Need / Greed do not apply
+            SetMark(line, "need", "need", Rolled(d), true)
+            line.greedMark:Hide()
+            line.greedLetter:Hide()
+            line.greed:Hide()
+        else
+            local need, greed = Counts(d)
+            SetMark(line, "need", "need", need)
+            SetMark(line, "greed", "greed", greed)
+            line.greed:Show()
+        end
         SetMine(line, d)
         local isCurrent = d == RW.current
         line.current:SetColorTexture(ar, ag, ab, isCurrent and 0.16 or 0)

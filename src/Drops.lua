@@ -270,7 +270,7 @@ local function OnLoot(msg)
     end
 end
 
-local addFilter = ChatFrame_AddMessageEventFilter or (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter)
+local addFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
 
 -- ===== shared with the other files =====
 ns.MarkExistingDrops, ns.OnDropUpdate, ns.OnLoot, ns.addFilter = MarkExistingDrops, OnDropUpdate, OnLoot, addFilter

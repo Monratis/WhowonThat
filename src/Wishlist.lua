@@ -101,8 +101,12 @@ local function Seen(link)
     alertedAt[id] = now
     local text = L("wish_dropped", link)
     ns.Print(STAR .. " " .. text)
-    if RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo then
-        pcall(RaidNotice_AddMessage, RaidWarningFrame, STAR .. " " .. text, ChatTypeInfo.RAID_WARNING)
+    -- RaidNotice_AddMessage is only a deprecation fallback in Forever; RaidWarningUtil is the call that stays.
+    local color = ChatTypeInfo and ChatTypeInfo.RAID_WARNING
+    if RaidWarningUtil and RaidWarningUtil.AddMessage and RaidWarningFrame then
+        pcall(RaidWarningUtil.AddMessage, STAR .. " " .. text, color)
+    elseif RaidNotice_AddMessage and RaidWarningFrame then
+        pcall(RaidNotice_AddMessage, RaidWarningFrame, STAR .. " " .. text, color)
     end
     if PlaySound and SOUNDKIT then
         pcall(PlaySound, SOUNDKIT.RAID_WARNING or 8959, "Master")

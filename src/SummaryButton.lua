@@ -549,8 +549,15 @@ local function ResetSummaryButtonPos()
     Print(ns.L("btn_pos_reset"))
 end
 
+-- The global IsEncounterInProgress only exists while the game's deprecation fallbacks are loaded; the C_ call is the
+-- one that stays.
+local function EncounterInProgress()
+    local check = (C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress) or IsEncounterInProgress
+    return check and check() or false
+end
+
 local function InLockdown()
-    return (InCombatLockdown and InCombatLockdown()) or (IsEncounterInProgress and IsEncounterInProgress()) or false
+    return (InCombatLockdown and InCombatLockdown()) or EncounterInProgress()
 end
 
 local waitingRun, waitingAuto

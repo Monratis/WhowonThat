@@ -732,7 +732,8 @@ local function Announce(info, encounterID, key)
     if not channel then
         return false
     end
-    local send = SendChatMessage or (C_ChatInfo and C_ChatInfo.SendChatMessage) -- the same call Questie uses in Forever
+    -- the global is only Forever's deprecation wrapper around the C_ call
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     if not send then
         return false
     end
