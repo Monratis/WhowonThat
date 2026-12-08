@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 4.29.2
+
+- Master Loot items on the queue panel: the dice shows how many players have rolled, your own roll is on the icon, and the tooltip lists who rolled. The Need / Greed counts are hidden there because they do not apply.
+- Future-proofing for WoW Forever: the addon now uses the game's current functions instead of old ones that Blizzard keeps only for compatibility. The wishlist alert, the summary waiting for the end of a boss fight, group announcements, whispers and chat links keep working when those old functions are gone.
+
 ## 4.29.1
 
 - The Master Loot explanation (click the card or the [Master Loot] word) now also covers fair play: Master Loot is a normal, allowed way to share loot and most groups use it fairly, but it lets one player keep items - so agree on the rules in chat before the boss. Game support usually does not step in on loot disputes; real scams or harassment can be reported with the game's Report option.

@@ -116,7 +116,7 @@ local function Knows(known)
 end
 
 local function CanDisenchant()
-    return Knows(_G.IsPlayerSpell) or Knows(C_SpellBook and C_SpellBook.IsSpellKnown) or Knows(_G.IsSpellKnown)
+    return Knows(C_SpellBook and C_SpellBook.IsSpellKnown) or Knows(_G.IsPlayerSpell) or Knows(_G.IsSpellKnown)
 end
 
 -- ===== shared with the other files =====

@@ -162,4 +162,34 @@ return {
         t.has(tip(), "/roll", "the card explains it too")
         t.ok(not c:IsShown(), "and goes away")
     end },
+    { "the queue strip on Master Loot items: how many rolled, and your own roll on the icon", function(w, t)
+        local me, b, r = mlGroup(w)
+        local sword, ring = item(510, "Sword", "a335ee"), item(511, "Ring", "0070dd")
+        say(w, b, sword .. " " .. ring .. " /roll")
+        local RW = me.ns.RW
+        t.eq(#RW.queue, 2, "both items up")
+        t.eq(RW.current.item, ring, "the last one put up is on screen")
+        -- rolls go to the item put up last (the ring); then the leader puts the sword up again
+        say(w, b, sword .. " /roll")
+        t.eq(RW.current.item, sword)
+        me.nextRoll = 33
+        me.env.RandomRoll(1, 100)
+        r.nextRoll = 60
+        r.env.RandomRoll(1, 100)
+        w:advance(2)
+        RW.PickDrop(RW.queue[2]) -- look at the ring
+        local line
+        for _, f in ipairs(me.frames) do
+            if f.needMark and f.drop and f.drop.item == sword and f:IsVisible() then line = f end
+        end
+        t.ok(line ~= nil, "the sword has a line")
+        t.eq(line.need:GetText(), "2", "two have rolled")
+        t.ok(not line.greed:IsShown(), "no Greed count under Master Loot")
+        t.ok(line.mine:IsShown(), "your dice on the icon")
+        t.eq(line.mineNum:GetText(), "33", "and your number")
+        line:GetScript("OnEnter")(line)
+        local tip = table.concat(me.env.GameTooltip._lines, " ")
+        t.has(tip, "/roll (2)", "the tooltip lists who rolled")
+        t.eq(#me.errors, 0)
+    end },
 }

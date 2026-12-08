@@ -336,7 +336,7 @@ function Wow.new(opts)
     env.C_Texture = { GetAtlasInfo = function() return nil end }
     env.IsShiftKeyDown = function() return client.shift == true end
     env.InCombatLockdown = function() return client.combat == true end
-    env.IsEncounterInProgress = function() return client.inEncounter == true end
+    env.C_InstanceEncounter = { IsEncounterInProgress = function() return client.inEncounter == true end }
 
     -- chat frames: AddMessage records every line (this is what the player would read)
     env.NUM_CHAT_WINDOWS = 10
@@ -358,11 +358,15 @@ function Wow.new(opts)
         return name or "", 14, 1, 1, 1, 1, name ~= nil, 0, name ~= nil and 1 or nil
     end
     env.ChatTypeInfo = setmetatable({}, { __index = function(_, k) return { r = 1, g = 1, b = 0, id = 1 } end })
-    env.ChatFrame_AddMessageEventFilter = function(event, fn)
-        client.filters[event] = client.filters[event] or {}
-        table.insert(client.filters[event], fn)
-    end
-    env.ChatFrame_SendTell, env.ChatEdit_InsertLink = function() end, function() end
+    client.tells, client.insertedLinks = {}, {}
+    env.ChatFrameUtil = {
+        AddMessageEventFilter = function(event, fn)
+            client.filters[event] = client.filters[event] or {}
+            table.insert(client.filters[event], fn)
+        end,
+        SendTell = function(name) client.tells[#client.tells + 1] = name end,
+        InsertLink = function(link) client.insertedLinks[#client.insertedLinks + 1] = link end,
+    }
     env.HandleModifiedItemClick = function() end
     env.SetItemRef = function() end
 
@@ -443,13 +447,12 @@ function Wow.new(opts)
             if client.onSendAddon then client.onSendAddon(client, msg) end
             return true
         end,
-        SendChatMessage = nil,
+        SendChatMessage = function(text, channel)
+            local msg = { text = text, channel = channel, t = client.now }
+            client.sent[#client.sent + 1] = msg
+            if client.onSendChat then client.onSendChat(client, msg) end
+        end,
     }
-    env.SendChatMessage = function(text, channel)
-        local msg = { text = text, channel = channel, t = client.now }
-        client.sent[#client.sent + 1] = msg
-        if client.onSendChat then client.onSendChat(client, msg) end
-    end
     env.C_AddOns = { GetAddOnMetadata = function(_, field) return client.toc and client.toc[field] end }
     env.GetAddOnMetadata = nil
 
@@ -560,7 +563,7 @@ function Wow.new(opts)
     env.GetItemInfo = env.C_Item.GetItemInfo
     -- spells this character knows (tests set client.spells[spellID] = true, e.g. 13262 Disenchant)
     client.spells = opts.spells or {}
-    env.IsPlayerSpell = function(id) return client.spells[id] == true end
+    env.C_SpellBook = { IsSpellKnown = function(id) return client.spells[id] == true end }
 
     -- ----- loot history (Midnight engine structure) -----
     env.Enum = { EncounterLootDropRollState = { NeedMainSpec = 0, NeedOffSpec = 1, Transmog = 2, Greed = 3,
@@ -588,7 +591,7 @@ function Wow.new(opts)
     }
     client.raidNotices = {}
     env.RaidWarningFrame = {}
-    env.RaidNotice_AddMessage = function(_, text) client.raidNotices[#client.raidNotices + 1] = text end
+    env.RaidWarningUtil = { AddMessage = function(text) client.raidNotices[#client.raidNotices + 1] = text end }
     client.loot = { encounters = {}, order = {}, nextKey = 1 }
     local function sortedDrop(d)
         local copy = { itemHyperlink = d.itemHyperlink, lootListKey = d.lootListKey, allPassed = d.allPassed,
@@ -670,6 +673,17 @@ function Wow.new(opts)
     }
     env.CreateSettingsButtonInitializer = env.Settings.CreateSettingsButtonInitializer
     env.SlashCmdList = {}
+
+    -- Forever's Blizzard_Deprecated* wrappers: the old globals exist only while the loadDeprecationFallbacks CVar is
+    -- on (the default). opts.deprecationFallbacks = false plays a client where they are gone.
+    if opts.deprecationFallbacks ~= false then
+        env.IsEncounterInProgress = env.C_InstanceEncounter.IsEncounterInProgress
+        env.ChatFrame_AddMessageEventFilter = env.ChatFrameUtil.AddMessageEventFilter
+        env.ChatFrame_SendTell, env.ChatEdit_InsertLink = env.ChatFrameUtil.SendTell, env.ChatFrameUtil.InsertLink
+        env.SendChatMessage = env.C_ChatInfo.SendChatMessage
+        env.IsPlayerSpell = env.C_SpellBook.IsSpellKnown
+        env.RaidNotice_AddMessage = function(_, text, color) env.RaidWarningUtil.AddMessage(text, color) end
+    end
 
     for k, v in pairs(GLOBAL_STRINGS) do env[k] = v end
     for _, k in ipairs(opts.removeGlobals or {}) do env[k] = nil end

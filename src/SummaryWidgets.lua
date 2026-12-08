@@ -341,7 +341,7 @@ local function ItemButtonClick(self)
     if HandleModifiedItemClick then
         pcall(HandleModifiedItemClick, link)
     elseif IsShiftKeyDown and IsShiftKeyDown() then
-        local insert = ChatEdit_InsertLink or (ChatFrameUtil and ChatFrameUtil.InsertLink)
+        local insert = (ChatFrameUtil and ChatFrameUtil.InsertLink) or ChatEdit_InsertLink
         if insert then
             pcall(insert, link)
         end
@@ -354,10 +354,9 @@ local function NameClick(self)
     if not name or self.isSelf then
         return
     end
-    if ChatFrame_SendTell then
-        pcall(ChatFrame_SendTell, name)
-    elseif ChatFrameUtil and ChatFrameUtil.SendTell then
-        pcall(ChatFrameUtil.SendTell, name)
+    local tell = (ChatFrameUtil and ChatFrameUtil.SendTell) or ChatFrame_SendTell
+    if tell then
+        pcall(tell, name)
     end
 end
 
