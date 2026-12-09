@@ -26,13 +26,23 @@ local function Call(api, fn, ...)
 end
 
 -- Whether an addon is loaded; true when this client cannot tell (its settings were found, so it is there).
+-- A loaded addon stays loaded until the next /reload, so a yes is kept: the roll window and the chat filter ask on
+-- every loot line.
+local loadedSeen = {}
 local function Loaded(folder)
+    if loadedSeen[folder] then
+        return true
+    end
     local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
     if type(isLoaded) ~= "function" then
         return true
     end
     local ok, loaded = pcall(isLoaded, folder)
-    return not ok or loaded == true or loaded == 1
+    local yes = not ok or loaded == true or loaded == 1
+    if yes and ok then
+        loadedSeen[folder] = true
+    end
+    return yes
 end
 
 -- ===== between the companion addons: automatic, by the owner list =====

@@ -246,6 +246,29 @@ local function SendVersion()
     end
 end
 
+-- An older copy in the group hears about the newer version from one member, not from all of them: each newer copy
+-- waits a random moment and stays quiet if someone else said a version as new as its own meanwhile (in a raid every
+-- member would answer at once otherwise).
+local VERSION_REPLY_MIN, VERSION_REPLY_MAX = 1, 6
+local versionHeardAt, replyPending = -math.huge, false
+local function ReplyVersionSoon()
+    if replyPending then
+        return
+    end
+    if not (C_Timer and C_Timer.After) then
+        SendVersion()
+        return
+    end
+    replyPending = true
+    local askedAt = GetTime()
+    C_Timer.After(VERSION_REPLY_MIN + math.random() * (VERSION_REPLY_MAX - VERSION_REPLY_MIN), function()
+        replyPending = false
+        if versionHeardAt < askedAt then
+            SendVersion()
+        end
+    end)
+end
+
 local function SendVersionSoon()
     if C_Timer and C_Timer.After then
         C_Timer.After(5, SendVersion) -- the group channel is not always usable the moment the group forms
@@ -322,8 +345,10 @@ local function OnVersion(v, channel)
                 guildReplySent = SendComm("V:" .. table.concat(myVersion, "."), "GUILD") -- once
             end
         else
-            SendVersion() -- let the older copy know (rate limited)
+            ReplyVersionSoon() -- let the older copy know (one member answers, not the whole raid)
         end
+    elseif channel ~= "GUILD" then
+        versionHeardAt = GetTime() -- someone in the group already said a version as new as ours
     end
 end
 
