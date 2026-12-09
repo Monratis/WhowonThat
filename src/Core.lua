@@ -300,6 +300,11 @@ local function ClaimOwnWin(item)
     return false
 end
 
+-- Roll results left to another addon (Conflicts.lua): the game's own lines stay in chat.
+local function YieldsRolls()
+    return ns.Conflicts ~= nil and ns.Conflicts.Yields("roll.window")
+end
+
 -- Your own roll win: the roll window writes its own line about it, so the game's "You receive loot" line goes.
 -- The filter is asked once per chat window for the same line: the answer is kept per line.
 local lastReceiveLine, lastReceiveHide = nil, false
@@ -314,7 +319,7 @@ local function HideReceivedWin(msg, lineID)
     local item = ReceivedItem(msg)
     local skipped = item and ns.RollWindow and ns.RollWindow.Skipped and ns.RollWindow.Skipped(item)
     lastReceiveLine = line
-    lastReceiveHide = item ~= nil and not skipped and ClaimOwnWin(item)
+    lastReceiveHide = item ~= nil and not skipped and not YieldsRolls() and ClaimOwnWin(item)
     return lastReceiveHide
 end
 
@@ -325,13 +330,11 @@ local function Filter(_, _, msg, ...)
     if not (ns.db and ns.db.rollWindow) or type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then
         return false
     end
-    -- roll results left to another addon (Conflicts.lua): the game's own lines stay in chat
-    if ns.Conflicts and ns.Conflicts.Yields("roll.window") then
-        return false
-    end
     local p = Parse(msg)
     if p ~= nil then
-        return p.kind ~= "other"
+        -- roll results left to another addon (Conflicts.lua): the game's own lines stay in chat. Asked only for a
+        -- line that would be hidden: in a raid most loot lines are other players' loot, seen once per chat window.
+        return p.kind ~= "other" and not YieldsRolls()
     end
     return HideReceivedWin(msg, (select(10, ...)))
 end

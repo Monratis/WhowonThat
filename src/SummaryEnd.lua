@@ -365,9 +365,28 @@ local function SummaryOnGroupLeft()
 end
 
 -- players joining during the run (not while outside of the instance: they were not part of it)
-local function SummaryOnRosterUpdate()
+local function SnapshotLiveRoster()
     if ns.summaryRun and not ns.summaryRun.left then
         SnapshotRoster(ns.summaryRun)
+    end
+end
+
+-- A raid sends the roster event in bursts (joins, subgroup moves, people going offline), each one a walk over up to
+-- 40 members: the first of a burst is read at once, the rest become one read a moment later.
+local ROSTER_COALESCE = 1
+local rosterReadAt, rosterQueued = -math.huge, false
+local function SummaryOnRosterUpdate()
+    local now = GetTime()
+    if now - rosterReadAt >= ROSTER_COALESCE or not (C_Timer and C_Timer.After) then
+        rosterReadAt = now
+        SnapshotLiveRoster()
+    elseif not rosterQueued then
+        rosterQueued = true
+        C_Timer.After(ROSTER_COALESCE, function()
+            rosterQueued = false
+            rosterReadAt = GetTime()
+            SummaryCall(SnapshotLiveRoster)
+        end)
     end
 end
 

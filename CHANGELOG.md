@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 4.29.4
+
+- Raid ready: in a 40-player raid an older copy of the addon now hears about a newer version from one member instead of from everyone at once, so the hidden addon channel stays quiet.
+- Less work in big groups: the bursts of roster changes a raid sends are read once instead of dozens of times, and the chat filter no longer checks other addons' settings on every loot line of other players.
+
 ## 4.29.3
 
 - Roll window polish: roll rows are a little taller, item names are outlined and the small texts are 12 px instead of 11, so they read better on busy backgrounds. The queue panel icons are bigger.
