@@ -414,6 +414,11 @@ function Wow.new(opts)
         local m = client.unitMember(unit)
         return m ~= nil and client.group ~= nil and client.group.leader == m.name
     end
+    -- client.group.assistants = { [name] = true }: raid assistants
+    env.UnitIsGroupAssistant = function(unit)
+        local m = client.unitMember(unit)
+        return m ~= nil and client.group ~= nil and (client.group.assistants or {})[m.name] == true
+    end
     env.IsInRaid = function() return client.group ~= nil and client.group.raid == true end
     env.GetNumGroupMembers = function() return client.group and (#client.group.members + 1) or 0 end
 

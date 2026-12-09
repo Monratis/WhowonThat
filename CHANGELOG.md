@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 4.29.5
+
+- Raid fix: when more rolls are open at once than the roll buttons have rows (8), the extra rolls now wait and take the next free row, with a "+N" count at the top. Before, those rolls got no buttons at all and could not be rolled on.
+- A long raid no longer stops recording loot in the summary once its list is full: the oldest low-quality item (such as a trash green) makes room, so the last bosses' loot still shows.
+- Master Loot in a raid: when the item is put up without a roll range, the range most players roll in counts. Before, the first /roll set it, so one joke "/roll 1000" made everyone's normal /roll not count.
+- Master Loot in a raid: a raid assistant can now put an item up for /roll too, with a raid warning or a message that asks for a roll. An assistant who just links an item in chat does not start a roll.
+
 ## 4.29.4
 
 - Raid ready: in a 40-player raid an older copy of the addon now hears about a newer version from one member instead of from everyone at once, so the hidden addon channel stays quiet.

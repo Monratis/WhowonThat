@@ -119,6 +119,34 @@ local function RefreshSummaryWindow(run)
     end
 end
 
+local function Quality(link)
+    if not UsableName(link) then
+        return 1
+    end
+    local q = ns.ItemQualityColorRaw and select(4, ns.ItemQualityColorRaw(link))
+    return PlainNumber(q) and q or 1
+end
+
+-- A long raid can loot more than the list holds (trash greens add up): a full list makes room by dropping its oldest
+-- item of the lowest quality, as long as that is not better than the new one, so the last bosses' loot still shows.
+local function MakeRoom(run, item)
+    if #run.drops < SUMMARY_MAX_DROPS then
+        return true
+    end
+    local worst, worstQ
+    for i, d in ipairs(run.drops) do
+        local q = Quality(d.item)
+        if not worstQ or q < worstQ then
+            worst, worstQ = i, q
+        end
+    end
+    if not worst or worstQ > Quality(item) then
+        return false
+    end
+    table.remove(run.drops, worst)
+    return true
+end
+
 -- A finished drop with a winner: remembered for the run's summary. encounterID / lootListKey (loot history
 -- only) keep the same drop from being counted twice.
 local function RecordWin(info, encounterID, lootListKey)
@@ -137,7 +165,7 @@ local function RecordWin(info, encounterID, lootListKey)
     if type(winner) ~= "table" or not UsableName(winner.playerName) then
         return
     end
-    if not UsableName(item) or #item > 512 or not ItemIDOf(item) or #run.drops >= SUMMARY_MAX_DROPS then
+    if not UsableName(item) or #item > 512 or not ItemIDOf(item) or not MakeRoom(run, item) then
         return
     end
     local p = AddRosterName(run, winner.playerName, winner.playerClass)

@@ -1066,7 +1066,7 @@ local function MasterAnnounce(item, high)
         d.master, d.mlRoll = true, true
     end
     if high then
-        d.rollLow, d.rollHigh = 1, high
+        d.rollLow, d.rollHigh, d.rangeNamed = 1, high, true
     end
     masterActive = d
     d.dismissed = false
@@ -1075,9 +1075,48 @@ local function MasterAnnounce(item, high)
     end
 end
 
+local MasterRoll
+
+-- A /roll in another range than the item's, when the message named none: kept aside. The range most players roll in
+-- wins, so one joke "/roll 1000" before everyone's "/roll" cannot shut the real rolls out (in a raid someone will).
+local function MasterOtherRange(d, full, class, isSelf, roll, low, high)
+    local key = low .. "-" .. high
+    d.otherRolls = d.otherRolls or {}
+    local list = d.otherRolls[key]
+    if not list then
+        list = {}
+        d.otherRolls[key] = list
+    end
+    local short = ShortName(full)
+    for _, r in ipairs(list) do
+        if r.short == short then
+            return -- the first roll of each player counts
+        end
+    end
+    if #list >= MAX_ROLLERS then
+        return
+    end
+    list[#list + 1] = { full = full, short = short, class = class, isSelf = isSelf, roll = roll }
+    if #list <= #d.list then
+        return
+    end
+    -- this range has more players now: it becomes the item's, the rolls so far go aside
+    local old = {}
+    for _, p in ipairs(d.list) do
+        old[#old + 1] = { full = p.full, short = p.short, class = p.class, isSelf = p.isSelf, roll = p.roll }
+    end
+    d.otherRolls[d.rollLow .. "-" .. d.rollHigh] = old
+    d.otherRolls[key] = nil
+    d.players, d.list = {}, {}
+    d.rollLow, d.rollHigh = low, high
+    for _, r in ipairs(list) do
+        MasterRoll(r.full, r.class, r.isSelf, r.roll, low, high)
+    end
+end
+
 -- A /roll of a group member while an item is up: the first one of each player counts, in the range the item asks
--- for (the one the message named, else the one of the first /roll: usually 1-100, sometimes "/roll 10").
-local function MasterRoll(full, class, isSelf, roll, low, high)
+-- for (the one the message named, else the one most players roll in: usually 1-100, sometimes "/roll 10").
+function MasterRoll(full, class, isSelf, roll, low, high)
     local d = masterActive
     if not d or d.done or d.retired or not UsableName(full) or not PlainNumber(roll) then
         return
@@ -1085,6 +1124,9 @@ local function MasterRoll(full, class, isSelf, roll, low, high)
     if not d.rollHigh then
         d.rollLow, d.rollHigh = low, high
     elseif low ~= d.rollLow or high ~= d.rollHigh then
+        if not d.rangeNamed then
+            MasterOtherRange(d, full, class, isSelf, roll, low, high)
+        end
         return -- a roll for something else
     end
     local short = ShortName(full)
