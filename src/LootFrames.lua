@@ -928,7 +928,7 @@ local function BuildToast()
     f.rays = RollFX.NewRays(f, f.slot, TOAST_ICON * 1.6)
     f.motes = RollFX.NewEmitter(f, 24)
     f.title = f:CreateFontString(nil, "OVERLAY")
-    Theme.SetFont(f.title, 11)
+    Theme.SetFont(f.title, ns.SIZE.small)
     f.title:SetPoint("TOPLEFT", f.slot, "TOPRIGHT", 10, 0)
     f.name = f:CreateFontString(nil, "OVERLAY")
     Theme.SetFont(f.name, 13)
@@ -937,7 +937,7 @@ local function BuildToast()
     f.name:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -3)
     f.name:SetPoint("RIGHT", f, "RIGHT", -10, 0)
     f.sub = f:CreateFontString(nil, "OVERLAY")
-    Theme.SetFont(f.sub, 11)
+    Theme.SetFont(f.sub, ns.SIZE.small)
     f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -3)
     f.pop = Anim.MakePop(f, 0.94, 0.3)
     f:SetScript("OnUpdate", ToastTick)
@@ -1170,9 +1170,9 @@ local function Restyle()
         end
     end
     if toast then
-        Theme.SetFont(toast.title, 11)
+        Theme.SetFont(toast.title, ns.SIZE.small)
         Theme.SetFont(toast.name, 13)
-        Theme.SetFont(toast.sub, 11)
+        Theme.SetFont(toast.sub, ns.SIZE.small)
     end
 end
 

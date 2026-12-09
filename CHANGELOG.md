@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 4.29.3
+
+- Roll window polish: roll rows are a little taller, item names are outlined and the small texts are 12 px instead of 11, so they read better on busy backgrounds. The queue panel icons are bigger.
+- A long details line (for example on legendary items) is no longer cut off.
+- Hover the red or yellow warning icon next to a player's name to see what it means (Need on gear the class cannot use, or for a spec the player is not in).
+- Rows of players who passed are less faded, so their text stays readable.
+
 ## 4.29.2
 
 - Master Loot items on the queue panel: the dice shows how many players have rolled, your own roll is on the icon, and the tooltip lists who rolled. The Need / Greed counts are hidden there because they do not apply.

@@ -9,8 +9,8 @@ local RW = ns.RW
 local Theme, TrySetFile, ClassText = ns.Theme, ns.TrySetFile, RW.ClassText
 
 local PAD = 5
-local ROW_H = 30
-local ICON = 26
+local ROW_H = 34
+local ICON = 30
 local MARK = 14             -- Need / Greed icon
 local COUNT_W = 16          -- room for a two-digit count
 local WIDTH = PAD + ICON + 6 + 2 * (MARK + 2 + COUNT_W) + 4 + PAD
@@ -193,7 +193,7 @@ local function MakeMine(line)
     line.mine:SetPoint("CENTER", over, "TOPLEFT", 2, -2)
     line.mineLetter = RW.Text(over, 12, true)
     line.mineLetter:SetPoint("CENTER", over, "TOPLEFT", 3, -3)
-    line.mineNum = RW.Text(over, 11, true)
+    line.mineNum = RW.Text(over, ns.SIZE.small, true)
     line.mineNum:SetPoint("BOTTOMRIGHT", over, "BOTTOMRIGHT", 2, -1)
     line.mineNum:SetTextColor(1, 1, 1)
 end
