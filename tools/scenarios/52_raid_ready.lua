@@ -19,6 +19,34 @@ local function raid(w)
     return me, members
 end
 
+-- advances time and runs the roll buttons' OnUpdate, the way the game draws frames
+local function frames(w, me, n)
+    for _ = 1, n do
+        w:advance(0.05)
+        local f = me.env.WhoWonThatRollButtons
+        local tick = f and f:IsShown() and f:GetScript("OnUpdate")
+        if tick then tick(f, 0.05) end
+    end
+end
+
+-- roll IDs of the roll button rows on screen
+local function rowIDs(me)
+    local ids = {}
+    for _, f in ipairs(me.frames) do
+        if f.buttons and f:IsVisible() and f.buttons[1].entry then
+            ids[#ids + 1] = f.buttons[1].entry.id
+        end
+    end
+    table.sort(ids)
+    return table.concat(ids, ",")
+end
+
+local function needButton(me, id)
+    for _, f in ipairs(me.frames) do
+        if f.def and f.def.type == 1 and f.entry and f.entry.id == id and f:IsVisible() then return f end
+    end
+end
+
 local function versionsSent(c, from)
     local n = 0
     for i = from or 1, #c.addonMessages do
@@ -105,5 +133,53 @@ return {
         for i, c in ipairs(newer) do replies = replies + versionsSent(c, marks[i]) end
         t.eq(replies, 1, "one reply for the whole raid")
         for _, c in ipairs(all) do t.eq(#c.errors, 0) end
+    end },
+
+    { "more rolls than rows at once: the rest wait as +N and each takes the next free row, none is lost", function(w, t)
+        local me = raid(w)
+        w:advance(0.1)
+        t.ok(me.closedEvents.START_LOOT_ROLL, "the game's popups are closed: the buttons are the only way to roll")
+        for id = 1, 11 do
+            me.startRoll(id, item(17000 + id, "Raid Drop " .. id, "0070dd"), id == 10 and 2 or 60)
+        end
+        t.eq(rowIDs(me), "1,2,3,4,5,6,7,8", "eight rows on screen")
+        local more = me.env.WhoWonThatRollButtons.more
+        t.eq(World.plain(more:GetText()), "+3", "three rolls waiting")
+        me.endRoll(11) -- a waiting roll that ends (everyone passed) just leaves the line
+        t.eq(World.plain(more:GetText()), "+2")
+        frames(w, me, 50) -- roll 10 runs out while it waits
+        local need = needButton(me, 1)
+        need:GetScript("OnClick")(need)
+        t.eq(me.rolledOn[1] and me.rolledOn[1].id, 1)
+        frames(w, me, 30)
+        t.eq(rowIDs(me), "2,3,4,5,6,7,8,9", "roll 9 took the free row")
+        t.eq(World.plain(more:GetText()), "", "nothing waits: roll 10 ran out")
+        me.endRoll(2)
+        frames(w, me, 2)
+        t.eq(rowIDs(me), "3,4,5,6,7,8,9", "roll 10 ran out while waiting and is not shown")
+        need = needButton(me, 9)
+        need:GetScript("OnClick")(need)
+        t.eq(me.rolledOn[2] and me.rolledOn[2].id, 9, "the roll that waited can be rolled on")
+        t.eq(#me.errors, 0)
+    end },
+
+    { "a long raid fills the summary: the newest boss loot still gets in, trash greens make room", function(w, t)
+        local me = raid(w)
+        local run = me.ns.summaryRun
+        local function win(key, link)
+            me.ns.RecordWin({ itemHyperlink = link, winner = { playerName = "Raider1-Testrealm", playerClass = "WARRIOR",
+                state = 0, roll = 50 } }, 1, key)
+        end
+        for k = 1, 200 do
+            win(k, item(20000 + k, "Trash Green " .. k, "1eff00"))
+        end
+        t.eq(#run.drops, 200, "the list is full")
+        win(201, item(19019, "Final Boss Epic", "a335ee"))
+        t.eq(#run.drops, 200, "still bounded")
+        t.eq(run.drops[#run.drops].item:match("%[(.-)%]"), "Final Boss Epic", "the boss epic is in")
+        t.eq(run.drops[1].item:match("%[(.-)%]"), "Trash Green 2", "the oldest green made room")
+        win(202, item(3000, "Grey Junk", "9d9d9d"))
+        t.eq(run.drops[#run.drops].item:match("%[(.-)%]"), "Final Boss Epic", "a grey item does not push out a green")
+        t.eq(#me.errors, 0)
     end },
 }

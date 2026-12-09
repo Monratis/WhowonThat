@@ -22,6 +22,7 @@ local TrySetFile, UsableName, ItemLabel, UpgradeMarker = ns.TrySetFile, ns.Usabl
 
 local ROW_H, ROW_GAP, SLOT, BTN = 52, 4, 44, 38
 local MAX_ROWS = 8
+local MORE_H = 20               -- the band above the rows that shows how many rolls wait for a free row
 local LIFT = 30                 -- pixels above the game's own roll popup spot (clear of what sits right under it)
 local PROMPT_W = 400            -- wider than the game's 277 pixel roll popup: easy to see and to hit
 local PREVIEW_H = 2 * ROW_H + ROW_GAP -- the stand-in shown in a layout editor: two rows
@@ -89,6 +90,7 @@ end
 -- ===== the roll buttons =====
 local prompt               -- the container of the rows, in the game's own roll popup spot
 local entries = {}         -- { id = rollID, link, duration, row, chosenAt }, oldest first
+local waiting = {}         -- rollIDs past the MAX_ROWS on screen, oldest first: each takes the next free row
 local durations = {}       -- [rollID] = seconds the roll lasts (from START_LOOT_ROLL)
 local rowPool = {}
 local suppressed = false   -- the game's popup route is closed (for the rest of the session)
@@ -131,7 +133,7 @@ local function TimeLeft(id)
     return ok and PlainNumber(ms) and ms / 1000 or nil
 end
 
-local Layout, Remove, Chosen, DemoAutoTick
+local Layout, Remove, Chosen, DemoAutoTick, Add
 
 local function SlotEnter(self)
     if not GameTooltip or not (self.rollID or self.link) then
@@ -512,17 +514,43 @@ function Layout()
         row:SetPoint("BOTTOM", prompt, "BOTTOM", 0, y)
         y = y + ROW_H + (i < #entries and ROW_GAP or 0)
     end
+    -- waiting rolls: a band above the rows inside the frame, so the screen clamp never pushes "+N" out of sight
+    if prompt.more then
+        prompt.more:SetText(#waiting > 0 and ("+" .. #waiting) or "")
+        if #waiting > 0 then
+            y = y + MORE_H
+        end
+    end
     prompt:SetHeight(math.max(1, y))
     Place()
     prompt:Show()
 end
 
+-- A waiting roll moves up into the free row; rolls that ran out while waiting are skipped.
+local function PromoteWaiting()
+    while #entries < MAX_ROWS and #waiting > 0 do
+        local id = table.remove(waiting, 1)
+        local left = TimeLeft(id)
+        if left and left > 0 then
+            Add(id)
+        end
+    end
+end
+
 function Remove(id)
+    for i, waitingID in ipairs(waiting) do
+        if waitingID == id then
+            table.remove(waiting, i)
+            Layout()
+            return
+        end
+    end
     for i, e in ipairs(entries) do
         if e.id == id then
             e.row:Hide()
             rowPool[#rowPool + 1] = e.row
             table.remove(entries, i)
+            PromoteWaiting()
             Layout()
             return
         end
@@ -608,8 +636,29 @@ local function AutoTick(e, now)
 end
 
 -- countdown bars; a row leaves once its roll is over or shortly after you chose
+local nextWaitCheck = 0
+-- Waiting rolls that ran out leave the "+N" (the game also ends them with CANCEL_LOOT_ROLL; this does not rely on
+-- it). Once a second, not every frame.
+local function PruneWaiting(now)
+    if #waiting == 0 or now < nextWaitCheck then
+        return
+    end
+    nextWaitCheck = now + 1
+    local before = #waiting
+    for i = #waiting, 1, -1 do
+        local left = TimeLeft(waiting[i])
+        if not left or left <= 0 then
+            table.remove(waiting, i)
+        end
+    end
+    if #waiting ~= before then
+        Layout()
+    end
+end
+
 local function PromptTick()
     local now = GetTime()
+    PruneWaiting(now)
     local ar, ag, ab = Theme.Accent() -- once per frame, not per roll
     for i = #entries, 1, -1 do
         local e = entries[i]
@@ -665,6 +714,11 @@ local function BuildPrompt()
     prompt.placeholderText:SetText(L("rb_mover_label"))
     prompt.placeholder:Hide()
     prompt.placeholderText:Hide()
+    -- "+N" at the top right: rolls still waiting for a free row (a raid can open more than MAX_ROWS at once)
+    prompt.more = prompt:CreateFontString(nil, "OVERLAY")
+    Theme.SetFont(prompt.more, 14, true)
+    prompt.more:SetPoint("TOPRIGHT", prompt, "TOPRIGHT", -6, 0)
+    prompt.more:SetTextColor(ns.RGB("text"))
     prompt:Hide()
     return prompt
 end
@@ -715,7 +769,9 @@ local function Preview(on)
     Layout()
 end
 
-local function Add(id)
+-- A roll you may roll on gets a row. In a raid more rolls than MAX_ROWS can be open at once (the game's own popups
+-- are closed, so a roll left out could not be rolled on at all): those wait, shown as "+N", and take the next row.
+function Add(id)
     if not PlainNumber(id) or not GetLootRollItemLink then
         return
     end
@@ -728,8 +784,18 @@ local function Add(id)
             return
         end
     end
+    for _, waitingID in ipairs(waiting) do
+        if waitingID == id then
+            return
+        end
+    end
     local ok, link = pcall(GetLootRollItemLink, id)
-    if not ok or not UsableName(link) or #entries >= MAX_ROWS then
+    if not ok or not UsableName(link) then
+        return
+    end
+    if #entries >= MAX_ROWS then
+        waiting[#waiting + 1] = id
+        Layout()
         return
     end
     local e = { id = id, link = link, duration = durations[id] or TimeLeft(id) or 60, addedAt = GetTime() }
@@ -1219,6 +1285,7 @@ if events then
             durations[a1] = nil
             ns.SummaryCall(ns.RollWindow.OnRollGone, a1)
         elseif event == "CANCEL_ALL_LOOT_ROLLS" then
+            wipe(waiting)
             for i = #entries, 1, -1 do
                 Remove(entries[i].id)
             end

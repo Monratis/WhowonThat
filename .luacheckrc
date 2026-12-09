@@ -84,6 +84,7 @@ globals = {
     "IsInGuild",
     "IsInRaid",
     "IsShiftKeyDown",
+    "UnitIsGroupAssistant",
     "UnitIsGroupLeader",
     "LE_PARTY_CATEGORY_INSTANCE",
     "LoadAddOn",

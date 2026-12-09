@@ -3,8 +3,8 @@
 -- group turns it on or off, and when they join a group (or log in into one) that already uses it. The card looks
 -- like Quest Tracker Pro's alerts (and sits under one that is on screen) and fades on its own; a click on it, or on
 -- the "Master Loot" word in the chat line, explains what Master Loot is.
--- While Master Loot is on, the usual way is followed: the master looter (or the leader) puts an item up in chat, the
--- group types /roll, and the master looter hands it to someone. The roll window shows that item, every /roll as it
+-- While Master Loot is on, the usual way is followed: the master looter (or the leader, or in a raid an assistant
+-- calling for a roll) puts an item up in chat, the group types /roll, and the master looter hands it to someone. The roll window shows that item, every /roll as it
 -- comes in, and who got it ("X receives loot" in chat); an item handed out without a roll is shown too.
 local _, ns = ...
 
@@ -325,8 +325,25 @@ local function HandedOut(link)
     return q == nil or q >= threshold
 end
 
--- A message from the master looter or the group leader with item links: those items are put up for /roll.
-local function OnAnnounce(msg, sender)
+-- True when the game says so about the unit (a secret or failed answer counts as no).
+local function UnitIs(fn, unit)
+    if type(fn) ~= "function" then
+        return false
+    end
+    local ok, yes = pcall(fn, unit)
+    return ok and Plain(yes) and yes == true
+end
+
+-- Words that make an assistant's message a call to roll: "/roll", "roll", "/rnd" (the slash commands are the same
+-- in every language).
+local function CallsRoll(lower)
+    return lower:find("roll", 1, true) ~= nil or lower:find("rnd", 1, true) ~= nil
+end
+
+-- A message from the master looter or the group leader with item links: those items are put up for /roll. In a raid
+-- an assistant often calls the rolls too: their message counts when it is a raid warning or asks for a roll (they also
+-- link items for other reasons, which must not open a roll).
+local function OnAnnounce(msg, sender, event)
     if not (state and state.master) or not Plain(msg) or type(msg) ~= "string" or not msg:find("|Hitem:", 1, true) then
         return
     end
@@ -334,13 +351,16 @@ local function OnAnnounce(msg, sender)
     if not unit then
         return
     end
+    local lower = msg:gsub("|H.-|h.-|h", ""):lower() -- item names out: only the words around them
     local isLooter = state.isMe and unit == "player" or (state.looter and Short(state.looter) == Short(sender))
-    local okl, leader = pcall(UnitIsGroupLeader, unit)
-    if not (isLooter or (okl and leader == true)) then
+    local trusted = isLooter or UnitIs(UnitIsGroupLeader, unit)
+    if not trusted and UnitIs(UnitIsGroupAssistant, unit) and IsInRaid and IsInRaid() then
+        trusted = event == "CHAT_MSG_RAID_WARNING" or CallsRoll(lower)
+    end
+    if not trusted then
         return
     end
-    -- "/roll 10" (or "roll 10") in the message: the range asked for; otherwise the first /roll sets it
-    local lower = msg:gsub("|H.-|h.-|h", ""):lower() -- item names out: only the words around them
+    -- "/roll 10" (or "roll 10") in the message: the range asked for; otherwise the range most players roll in
     local _, top = lower:match("roll%s+(%d+)%s*%-%s*(%d+)") -- "/roll 1-10"
     local high = tonumber(top or lower:match("roll%s+(%d+)") or "")
     if high and (high < 2 or high > 1000000) then
@@ -432,7 +452,7 @@ local function OnEvent(_, event, msg, sender)
     elseif event == "CHAT_MSG_LOOT" then
         OnLoot(msg)
     else
-        OnAnnounce(msg, sender)
+        OnAnnounce(msg, sender, event)
     end
 end
 
