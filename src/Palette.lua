@@ -39,6 +39,12 @@ local function RGB(name)
     return c[1], c[2], c[3]
 end
 
+-- r, g, b, a of a palette color, for SetColorTexture(ns.Tint("bad", 0.5))
+local function Tint(name, alpha)
+    local c = COLORS[name]
+    return c[1], c[2], c[3], alpha or 1
+end
+
 -- The accent colors the player can choose from (the "accent" setting), in menu order. "ui" takes the accent of
 -- EllesmereUI / ElvUI, "qtp" / "mbs" the accent of Quest Tracker Pro / Monra Bag System, and "custom" the player's own
 -- color (the "accentCustom" setting, "rrggbb").
@@ -63,6 +69,14 @@ local function ParseHex(hex)
     return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
 end
 
+-- Text sizes every window draws from. Nothing the player has to read mid-fight goes below `small`; `tiny` is for
+-- badges that only repeat what an icon already says.
+local SIZE = { tiny = 10, small = 12, body = 13, label = 14, big = 16, title = 22 }
+
+-- Gaps between things, so panels breathe the same amount everywhere.
+local SPACE = { xs = 2, sm = 4, md = 8, lg = 12, xl = 16 }
+
 -- ===== shared with the other files =====
-ns.COLORS, ns.CODES, ns.RGB, ns.HexOf = COLORS, CODES, RGB, HexOf
+ns.SIZE, ns.SPACE = SIZE, SPACE
+ns.COLORS, ns.CODES, ns.RGB, ns.HexOf, ns.Tint = COLORS, CODES, RGB, HexOf, Tint
 ns.ACCENTS, ns.ParseHex = ACCENTS, ParseHex

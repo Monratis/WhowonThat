@@ -16,7 +16,7 @@ local MIN_SCALE, MAX_SCALE = 0.6, 1.8         -- Ctrl + mouse wheel
 local ROLL_HEAD = 74        -- item icon, item name, item details, status line and the timer bar
 local ICON = 40
 local BOARD_HEAD = 30
-local ROW_H = 22
+local ROW_H = 24
 local METER_H = 2             -- height of the roll meter along the bottom of a row
 local STRIP_H = 16            -- the caption strip with the roll state under the item
 local FX_H = 9                -- height of the class effect light over that meter
@@ -302,7 +302,7 @@ local function MakeRollRow()
     row.crown:SetSize(18, 18)
     row.crown:SetPoint("CENTER", row.cls, "CENTER", 0, 1)
     if not TrySetFile(row.crown, CROWN) then
-        row.crown:SetColorTexture(1, 0.82, 0, 1)
+        row.crown:SetColorTexture(ns.Tint("title"))
     end
     row.crownPop = MakePop(row.crown, 2.6, 0.45)
     MakeName(row, 26, 1, true)
@@ -312,6 +312,22 @@ local function MakeRollRow()
     if TrySetFile(row.ninja, ns.NINJA_ICON_PATH) then
         row.ninja:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     end
+    -- the warning icon is the least obvious thing on a row, so hovering it says what it means
+    row.flagHit = CreateFrame("Frame", nil, row)
+    row.flagHit:SetAllPoints(row.ninja)
+    row.flagHit:EnableMouse(true)
+    row.flagHit:SetScript("OnEnter", function(self)
+        if GameTooltip and row.flag then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(L(row.flag), 1, 1, 1, true)
+            GameTooltip:Show()
+        end
+    end)
+    row.flagHit:SetScript("OnLeave", function()
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+    end)
     row.choice = row:CreateTexture(nil, "ARTWORK")
     row.choice:SetSize(16, 16)
     row.choice:SetPoint("RIGHT", -48, 0)
@@ -320,7 +336,7 @@ local function MakeRollRow()
     row.letter = Text(row, 15, true)
     row.letter:SetPoint("CENTER", row.choice, "CENTER", 0, 0)
     row.letterPop = MakePop(row.letter, 1.8, 0.3)
-    row.tag = Text(row, 10, true)
+    row.tag = Text(row, ns.SIZE.small, true)
     row.tag:SetPoint("RIGHT", row.choice, "LEFT", -1, 0)
     -- a dark plate under the number keeps it readable on any bar color
     row.numBg = row:CreateTexture(nil, "ARTWORK", nil, -1)
@@ -334,9 +350,9 @@ local function MakeRollRow()
     row.num:SetPoint("RIGHT")
     row.num:SetJustifyH("RIGHT")
     row.numPop = MakePop(row.box, 1.55, 0.3, true, "RIGHT")
-    row.from = Text(row, 11, true) -- the tied number, left of the extra roll ("55 »")
+    row.from = Text(row, ns.SIZE.small, true) -- the tied number, left of the extra roll ("55 »")
     row.from:SetPoint("RIGHT", row.num, "LEFT", -3, 0)
-    row.tie = Text(row, 9, true)   -- the TIE badge after the name
+    row.tie = Text(row, ns.SIZE.tiny, true)   -- the TIE badge after the name
     row.tie:SetTextColor(ns.RGB("near"))
     return row
 end
@@ -361,10 +377,10 @@ local function MakeBoardRow()
     MakeName(row, 26, 5)
     row.none = Text(row, 12)
     row.none:SetText(MUTED .. "-|r")
-    row.more = Text(row, 11)
+    row.more = Text(row, ns.SIZE.small)
     row.valueBg = row:CreateTexture(nil, "ARTWORK", nil, -1) -- a dark plate keeps the sum readable
     row.valueBg:SetColorTexture(0, 0, 0, 0.35)
-    row.value = Text(row, 11)
+    row.value = Text(row, ns.SIZE.small)
     row.value:SetPoint("RIGHT", -6, 0)
     row.value:SetJustifyH("RIGHT")
     row.valueBg:SetPoint("RIGHT", row.value, "RIGHT", 4, 0)
@@ -637,10 +653,10 @@ local function BuildRollPane(rp)
     end
     rp.iconGlow:Hide()
     rp.rays = RollFX.NewRays(rp, rp.item, ICON * 2.2)
-    rp.name = Text(rp, 14)
+    rp.name = Text(rp, ns.SIZE.label, true) -- outlined: a blue or purple name stays readable on the header
     rp.name:SetPoint("TOPLEFT", rp.item, "TOPRIGHT", 8, -1)
     rp.name:SetJustifyH("LEFT")
-    rp.details = Text(rp, 11)
+    rp.details = Text(rp, ns.SIZE.small)
     rp.details:SetPoint("TOPLEFT", rp.name, "BOTTOMLEFT", 0, -3)
     rp.details:SetJustifyH("LEFT")
     -- the state of the roll sits on its own caption strip under the item, so the item and the state read apart
@@ -656,9 +672,9 @@ local function BuildRollPane(rp)
     rp.win:SetJustifyH("CENTER")
     rp.win:Hide()
     rp.winPop = MakePop(rp.win, 1.3, 0.28, true, "CENTER")
-    rp.queue = Text(rp, 11)
+    rp.queue = Text(rp, ns.SIZE.small)
     rp.queue:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -28, -11)
-    rp.more = Text(rp, 11) -- "+N" under the last row when a big raid has more players than fit on the screen
+    rp.more = Text(rp, ns.SIZE.small) -- "+N" under the last row when a big raid has more players than fit on the screen
     rp.more:SetPoint("BOTTOMLEFT", rp, "BOTTOMLEFT", PAD + 2, 4)
     rp.selfSep = rp:CreateTexture(nil, "ARTWORK")
     rp.selfSep:SetHeight(1)
@@ -696,7 +712,7 @@ local function BuildRollPane(rp)
     end)
     rp.dice:SetScript("OnLeave", ns.ItemButtonLeave)
     rp.dice:Hide()
-    rp.value = Text(rp, 11) -- the auction house value, when a price addon knows the item
+    rp.value = Text(rp, ns.SIZE.small) -- the auction house value, when a price addon knows the item
     rp.value:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -10, -26)
     rp.value:SetJustifyH("RIGHT")
     rp.timerBg = rp:CreateTexture(nil, "ARTWORK")
@@ -792,14 +808,14 @@ local function BuildBoardPane(bp)
     bp.title = Text(bp, 13)
     bp.title:SetPoint("TOPLEFT", PAD + 2, -9)
     bp.title:SetText("Who Won That")
-    bp.sub = Text(bp, 11)
+    bp.sub = Text(bp, ns.SIZE.small)
     bp.sub:SetPoint("LEFT", bp.title, "RIGHT", 8, -1)
     bp.sub:SetPoint("RIGHT", bp, "RIGHT", -28, 0)
     bp.sub:SetJustifyH("LEFT")
     bp.line = bp:CreateTexture(nil, "ARTWORK")
     bp.line:SetPoint("TOPLEFT", PAD, -(BOARD_HEAD - 3))
     bp.line:SetSize(INNER, 1)
-    bp.hint = Text(bp, 11)
+    bp.hint = Text(bp, ns.SIZE.small)
     bp.hint:SetJustifyH("LEFT")
     bp.hint:SetWidth(INNER - 8)
     bp.fadeIn = MakePop(bp, 1, 0.2)
@@ -1222,7 +1238,7 @@ local function PaintRollRow(row, p, d, leader, index)
     local locking = p.revealAt ~= nil and not p.shown and now >= lockAt
     local inSuspense = d.suspenseOn and p.suspense and not p.shown and locking
     local dimmed = d.suspenseOn and d.look and d.look.tier.dim and not (p.suspense and not p.shown)
-    row:SetAlpha(passed and 0.62 or (dimmed and 0.6) or 1)
+    row:SetAlpha(passed and 0.72 or (dimmed and 0.7) or 1) -- dimmed rows must stay readable: 0.6 left grey text under 3:1
     if not inSuspense then
         if p.isSelf then
             row.bg:SetColorTexture(ar, ag, ab, 0.07)
@@ -1244,6 +1260,8 @@ local function PaintRollRow(row, p, d, leader, index)
     local ninja = st ~= nil and st.kind == "need" and not CanClassUse(p.class, d.item)
     local offSpec = not ninja and st ~= nil and st.kind == "need" and ns.Specs.OffSpec(p.short, p.class, d.item)
     row.ninja:SetShown(ninja or offSpec)
+    row.flag = ninja and "rw_flag_ninja" or (offSpec and "rw_flag_offspec") or nil
+    row.flagHit:SetShown(row.flag ~= nil)
     if ninja or offSpec then
         row.ninja:SetVertexColor(1, ninja and 1 or 0.82, ninja and 1 or 0.25)
         row.ninja:ClearAllPoints()
@@ -1314,7 +1332,7 @@ local function PaintRollRow(row, p, d, leader, index)
         if tieSpinning then
             row.tieSpinNum = row.tieSpinNum or math.random(1, 100)
             row.num:SetText(row.tieSpinNum)
-            row.num:SetTextColor(1, 0.9, 0.65)
+            row.num:SetTextColor(ns.RGB("parch"))
         else
             row.num:SetText(extra and (tieNum or "?") or p.roll)
             if extra and not tieNum then
@@ -1387,6 +1405,8 @@ function Rarity.RenderHeader(rp, d)
     rp.details:SetText((wish and (wish .. " ") or "") .. (qMark and (qMark .. " ") or "")
         .. quality .. MUTED .. details .. "|r"
         .. (upgrade and ("  " .. upgrade) or qDone))
+    -- the right-hand room is kept for the auction value only when there is one, so a long line is not cut short
+    rp.details:SetWidth(INNER - ICON - 8 - (look.price and 50 or 14))
     rp.headerOf, rp.headerLoading, rp.headerWish = d, details == "", wish ~= nil
     rp.headerPrice = look.price
     rp.headerQuest = (qMark or "") .. ":" .. (qKind or "")
@@ -1748,8 +1768,8 @@ local function Tick(self, elapsed)
                 rp.timer:SetPoint("LEFT", rp.timerBg, "LEFT")
                 rp.timer:SetWidth(math.max(1, INNER * frac))
                 if frac < 0.25 then
-                    rp.timer:SetColorTexture(1, 0.3, 0.25, 0.6 + 0.4 * math.abs(math.sin(now * 6)))
-                    rp.timerSpark:SetVertexColor(1, 0.3, 0.25)
+                    rp.timer:SetColorTexture(ns.Tint("bad", 0.6 + 0.4 * math.abs(math.sin(now * 6))))
+                    rp.timerSpark:SetVertexColor(ns.RGB("bad"))
                 elseif frac < 0.5 then
                     -- the last half: the accent warms up towards orange before the red of the last seconds
                     local k = (0.5 - frac) / 0.25

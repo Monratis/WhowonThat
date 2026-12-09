@@ -57,7 +57,7 @@ return {
         end
         local me = list[1]
         w:formGroup(list, "raid")
-        me.env.UIParent._h = 300 -- room for 8 player rows
+        me.env.UIParent._h = 316 -- room for 8 player rows (24 px each)
         w:encounter(100, "Hogger")
         local d = w:drop(100, item(25, "Worn Shortsword"))
         d:roll("Monra", "need", 99)
@@ -72,6 +72,6 @@ return {
         t.lacks(screen, "Raider9")
         t.has(screen, "+2")
         local f = me.env.WhoWonThatRollWindow
-        t.ok(f:GetHeight() <= 300, "the window must fit the screen, height " .. tostring(f:GetHeight()))
+        t.ok(f:GetHeight() <= 316, "the window must fit the screen, height " .. tostring(f:GetHeight()))
     end },
 }
