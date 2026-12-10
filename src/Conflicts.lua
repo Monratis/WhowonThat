@@ -365,7 +365,8 @@ function C.Rows()
         local ok, on = pcall(s.active)
         if ok and on then
             rows[#rows + 1] = { id = s.feature, label = L(s.label), us = "Who Won That", them = s.ownerName,
-                auto = true, note = L("cf_auto_note", s.ownerName) }
+                auto = true, feature = s.feature, owner = s.ownerName, off = "Who Won That",
+                note = L("cf_auto_note", s.ownerName) }
         end
     end
     return rows
@@ -428,6 +429,8 @@ do
             Rows = C.Rows, Choose = C.Choose, MarkAsked = C.MarkAsked, NewNotes = C.NewNotes,
             -- the login line and question wait while the first-use setup guide is open
             Busy = function() return ns.db ~= nil and ns.db.setupDone == false end,
+            -- the window's own questions (an EllesmereUI module against a whole addon) remember here
+            Store = function() return ns.db and Store("centerStore") or nil end,
         })
     end
 end
