@@ -335,10 +335,6 @@ local function PreviewBox(p, height)
     return box
 end
 
-local function Money(silver)
-    return silver <= 0 and L("off") or ns.FormatMoney(silver * 100)
-end
-
 ---------------------------------------------------------------------------
 -- The pages
 ---------------------------------------------------------------------------
@@ -440,7 +436,7 @@ function Pages.buttons(p)
     })
     Check(p, "autoJunk", L("auto_junk"), L("auto_junk_tip", ns.AutoRoll.Delay()) .. "\n\n" .. L("auto_crate_note"))
     Choice(p, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip", ns.AutoRoll.Delay()), {
-        { 0, Money(0) }, { 20, Money(20) }, { 50, Money(50) }, { 100, Money(100) },
+        { 0, ns.SilverOrOff(0) }, { 20, ns.SilverOrOff(20) }, { 50, ns.SilverOrOff(50) }, { 100, ns.SilverOrOff(100) },
     })
     Choice(p, "autoDelay", L("auto_delay"), L("auto_delay_tip"), {
         { 10, L("rw_fade_seconds", 10) }, { 20, L("rw_fade_seconds", 20) }, { 30, L("rw_fade_seconds", 30) },

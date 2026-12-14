@@ -157,6 +157,13 @@ local EXTERNAL = {
         on = function() return true end,
         ours = function() return true end,
     },
+    {
+        key = "itemValue_auctioneer", feature = "tooltip.itemValue", addon = "Auc-Advanced", name = "Auctioneer",
+        label = "cf_item_value", undecided = "both",
+        profile = function() return type(_G.AucAdvanced) == "table" and _G.AucAdvanced or nil end,
+        on = function() return true end,
+        ours = function() return true end,
+    },
 }
 local byKey = {}
 for _, e in ipairs(EXTERNAL) do

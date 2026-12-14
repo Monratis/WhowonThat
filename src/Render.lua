@@ -2,6 +2,7 @@
 -- (roll states, class checks for ninja loot, boss names).
 local _, ns = ...
 
+local IsSecret = ns.IsSecret
 -- ===== Main data source: Blizzard loot history (LOOT_HISTORY_UPDATE_DROP event) =====
 local ROLL_STATE = (Enum and Enum.EncounterLootDropRollState)
     or { NeedMainSpec = 0, NeedOffSpec = 1, Transmog = 2, Greed = 3, NoRoll = 4, Pass = 5 }
@@ -28,7 +29,7 @@ end
 
 -- player name usable for display (plain text, not a "secret" value)
 local function UsableName(v)
-    return type(v) == "string" and v ~= "" and not (issecretvalue and issecretvalue(v))
+    return type(v) == "string" and v ~= "" and not IsSecret(v)
 end
 
 -- The name shown for a player: WoW Forever's whole "First Surname", without the "-Realm".
@@ -107,7 +108,7 @@ local function EncounterName(encounterID)
         return nil
     end
     local name = info.encounterName
-    if type(name) ~= "string" or name == "" or (issecretvalue and issecretvalue(name)) then
+    if type(name) ~= "string" or name == "" or IsSecret(name) then
         return nil
     end
     -- "Miscellaneous" is the game's catch-all for loot that is not from a boss: no "Loot from:" for it,

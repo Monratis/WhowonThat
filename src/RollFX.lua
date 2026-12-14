@@ -9,7 +9,7 @@
 -- Every effect stays inside its own frame: nothing grows over the screen or darkens the world around it.
 local _, ns = ...
 
-local ART, PlainNumber, TrySetFile = ns.ART, ns.PlainNumber, ns.TrySetFile
+local PlainNumber, TrySetFile = ns.PlainNumber, ns.TrySetFile
 
 local SPARK = "Interface\\Cooldown\\star4"
 local RAYS = "Interface\\Cooldown\\starburst"

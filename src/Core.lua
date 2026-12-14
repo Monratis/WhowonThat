@@ -3,7 +3,29 @@
 -- summary and can announce results to the group.
 -- Settings: Esc > Options > AddOns > Who Won That, or /wwt
 
-local ADDON, ns = ...
+local _, ns = ...
+
+-- Event data can be a "secret" value that addon code may not read or compare. issecretvalue is looked up on each
+-- call, not cached, so a client without it simply has no secrets.
+local function IsSecret(...)
+    if not issecretvalue then
+        return false
+    end
+    for i = 1, select("#", ...) do
+        if issecretvalue((select(i, ...))) then
+            return true
+        end
+    end
+    return false
+end
+
+local function PlainString(v)
+    return type(v) == "string" and not IsSecret(v)
+end
+
+local function PlainNumber(v)
+    return type(v) == "number" and not IsSecret(v)
+end
 
 local DEFAULTS = {
     byBoss = true,      -- always on: the boss name in announcements
@@ -44,7 +66,6 @@ local DEFAULTS = {
     masterLootAlert = true, -- warn when the group turns Master Loot on or off (and on joining a group that uses it)
 }
 
-local TYPE_LABEL = { need = "Need", greed = "Greed", de = "Disenchant", pass = "Pass" }
 local PRIORITY = { win = 1, de = 2, greed = 3, need = 4, pass = 5, other = 6 }
 -- Forever (Midnight engine) has a loot history with structured roll data (C_LootHistory) - the main data source.
 -- Chat text parsing is only used to hide the raw lines and as a fallback.
@@ -125,7 +146,7 @@ end
 local function BuildEntries()
     wipe(entries)
     for name, text in pairs(_G) do
-        if type(name) == "string" and type(text) == "string" and not (issecretvalue and issecretvalue(text))
+        if type(name) == "string" and PlainString(text)
             and name:find("^LOOT_ROLL_") and not name:find("INELIGIBLE", 1, true) and text:find("%%") then
             local pattern, kinds = Compile(text)
             -- skip patterns that would match every message
@@ -182,7 +203,7 @@ end
 -- (seen: 29345282, 30329345) before the real roll; taken as the roll, it made every player look tied and showed up
 -- on the board.
 local function RollNumber(v)
-    if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then
+    if not PlainNumber(v) then
         return nil
     end
     return (v >= 1 and v <= 100 and v % 1 == 0) and v or nil
@@ -258,7 +279,7 @@ local function ReceivedItem(msg)
         receivePatterns = {}
         for _, name in ipairs(RECEIVE_STRINGS) do
             local text = _G[name]
-            if type(text) == "string" and not (issecretvalue and issecretvalue(text)) and text:find("%%") then
+            if PlainString(text) and text:find("%%") then
                 receivePatterns[#receivePatterns + 1] = (Compile(text))
             end
         end
@@ -286,11 +307,11 @@ local function ClaimOwnWin(item)
     local encounters = history.GetAllEncounterInfos()
     for _, enc in ipairs(type(encounters) == "table" and encounters or {}) do
         local encID = enc.encounterID
-        local drops = encID and not (issecretvalue and issecretvalue(encID)) and history.GetSortedDropsForEncounter(encID)
+        local drops = encID and not IsSecret(encID) and history.GetSortedDropsForEncounter(encID)
         for _, drop in ipairs(type(drops) == "table" and drops or {}) do
             local link, winner = drop.itemHyperlink, drop.winner
             local key = tostring(encID) .. ":" .. tostring(drop.lootListID or drop.lootListKey)
-            if type(link) == "string" and not (issecretvalue and issecretvalue(link)) and link:match("|Hitem:(%d+)") == id
+            if PlainString(link) and link:match("|Hitem:(%d+)") == id
                 and not drop.allPassed and type(winner) == "table" and winner.isSelf == true and not claimedWins[key] then
                 claimedWins[key] = true
                 return true
@@ -312,7 +333,7 @@ local function HideReceivedWin(msg, lineID)
     if ns.db.chatLine == false then
         return false
     end
-    local line = (type(lineID) == "number" and not (issecretvalue and issecretvalue(lineID))) and lineID or msg
+    local line = PlainNumber(lineID) and lineID or msg
     if line == lastReceiveLine then
         return lastReceiveHide
     end
@@ -327,7 +348,7 @@ end
 -- won) are hidden in every chat window; the window shows them. Other loot messages stay, except the "You receive
 -- loot" line for an item you won in a roll (see HideReceivedWin).
 local function Filter(_, _, msg, ...)
-    if not (ns.db and ns.db.rollWindow) or type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then
+    if not (ns.db and ns.db.rollWindow) or not PlainString(msg) then
         return false
     end
     local p = Parse(msg)
@@ -363,3 +384,4 @@ ns.ClassColor, ns.DEFAULTS, ns.Emit, ns.OpenChat = ClassColor, DEFAULTS, Emit, O
 ns.Filter, ns.HAS_HISTORY, ns.Parse, ns.Print = Filter, HAS_HISTORY, Parse, Print
 ns.RollNumber, ns.STALE_SECONDS, ns.items = RollNumber, STALE_SECONDS, items
 ns.CompileFormat = Compile -- a game format string as a Lua pattern (src/MasterLoot.lua)
+ns.IsSecret, ns.PlainString, ns.PlainNumber = IsSecret, PlainString, PlainNumber

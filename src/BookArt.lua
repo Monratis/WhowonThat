@@ -4,6 +4,7 @@
 -- fewer pictures.
 local _, ns = ...
 
+local IsSecret = ns.IsSecret
 local Simple = ns.DungeonBook.Simple
 
 -- Loading screens of the classic dungeons, by loot table key: file IDs, or file names to try in turn (the first one
@@ -219,7 +220,7 @@ local function ScanLfg()
     for id = 1, GetLFGDungeonInfo and 3500 or 0 do
         local ok, dungeonName, _, _, _, _, _, _, _, _, texture = pcall(GetLFGDungeonInfo, id)
         if ok and type(dungeonName) == "string" and type(texture) == "string" and texture ~= ""
-            and not (issecretvalue and (issecretvalue(dungeonName) or issecretvalue(texture))) then
+            and not IsSecret(dungeonName, texture) then
             AddLfg(found, Key(dungeonName), texture)
             AddLfg(found, ns.LootTable.KeyOf(dungeonName), texture)
             AddLfg(found, ns.LootTable.FamilyOf(dungeonName), texture)

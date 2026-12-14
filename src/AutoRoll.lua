@@ -12,6 +12,7 @@
 -- costs nothing; LootFrames confirms it.
 local _, ns = ...
 
+local PlainString = ns.PlainString
 local L = ns.L
 local UsableName = ns.UsableName
 
@@ -212,7 +213,7 @@ local function RecipeKnown(link)
     local known = _G.ITEM_SPELL_KNOWN or "Already known"
     for _, line in ipairs(data.lines) do
         local text = type(line) == "table" and line.leftText
-        if type(text) == "string" and not (issecretvalue and issecretvalue(text)) and text == known then
+        if PlainString(text) and text == known then
             return true
         end
     end
@@ -382,7 +383,7 @@ local function BagLinks()
     for bag = 0, 4 do
         for slot = 1, slots(bag) or 0 do
             local ok, item = pcall(link, bag, slot)
-            if ok and type(item) == "string" and not (issecretvalue and issecretvalue(item)) then
+            if ok and PlainString(item) then
                 links[#links + 1] = item
             end
         end

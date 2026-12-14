@@ -1,6 +1,7 @@
 -- Who Won That: finished rolls: loot history events and the chat fallback.
 local _, ns = ...
 
+local IsSecret, PlainString = ns.IsSecret, ns.PlainString
 local ANNOUNCE_DELAY_FALLBACK_MAX, ANNOUNCE_DELAY_FALLBACK_MIN, ANNOUNCE_DELAY_WINNER_MAX, ANNOUNCE_DELAY_WINNER_MIN = ns.ANNOUNCE_DELAY_FALLBACK_MAX, ns.ANNOUNCE_DELAY_FALLBACK_MIN, ns.ANNOUNCE_DELAY_WINNER_MAX, ns.ANNOUNCE_DELAY_WINNER_MIN
 local AnnounceActive, DropKey, HAS_HISTORY, MAX_PENDING = ns.AnnounceActive, ns.DropKey, ns.HAS_HISTORY, ns.MAX_PENDING
 local Parse, ProcessDrop, ROLL_STATE, STALE_SECONDS = ns.Parse, ns.ProcessDrop, ns.ROLL_STATE, ns.STALE_SECONDS
@@ -18,7 +19,7 @@ local IGNORED_ITEM_NAMES = {
 }
 
 local function IsIgnoredItem(link)
-    if type(link) ~= "string" or (issecretvalue and issecretvalue(link)) then
+    if not PlainString(link) then
         return false
     end
     local id = tonumber(link:match("item:(%d+)"))
@@ -119,7 +120,7 @@ local function OnDropUpdate(encounterID, lootListKey)
     if encounterID == nil or lootListKey == nil then
         return
     end
-    if issecretvalue and (issecretvalue(encounterID) or issecretvalue(lootListKey)) then
+    if IsSecret(encounterID, lootListKey) then
         return
     end
     local seen = printedDrops[encounterID]
@@ -157,7 +158,7 @@ local function MarkExistingDrops()
     end
     for _, enc in ipairs(encounters) do
         local id = enc.encounterID
-        if id and not (issecretvalue and issecretvalue(id)) then
+        if id and not IsSecret(id) then
             local drops = C_LootHistory.GetSortedDropsForEncounter(id)
             if type(drops) == "table" then
                 for _, d in ipairs(drops) do
@@ -232,7 +233,7 @@ local function OnLoot(msg)
     if HAS_HISTORY or not ns.db then
         return
     end
-    if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then
+    if not PlainString(msg) then
         return
     end
     local p = Parse(msg)

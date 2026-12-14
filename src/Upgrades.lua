@@ -4,6 +4,7 @@
 -- before it has set itself up, nothing is shown.
 local _, ns = ...
 
+local PlainString = ns.PlainString
 local L = ns.L
 local UsableName = ns.UsableName
 
@@ -76,7 +77,7 @@ end
 -- Pawn's answer: an answer table ({ pct, scale } or { ilvl }), false (no upgrade) or nil (no Pawn, or it cannot
 -- tell yet). Kept until your gear changes.
 local function RawAnswer(link)
-    if type(link) ~= "string" or (issecretvalue and issecretvalue(link)) or not PawnReady() then
+    if not PlainString(link) or not PawnReady() then
         return nil
     end
     local answer = answers[link]

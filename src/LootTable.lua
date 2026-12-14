@@ -3,6 +3,7 @@
 -- only item IDs are kept, the game supplies names, icons and quality in the player's language.
 local _, ns = ...
 
+local PlainString = ns.PlainString
 local Simple = ns.DungeonBook.Simple
 
 -- [dungeon] = { { boss name, npc = NPC ID, look = display ID of its model, itemID, ... }, ... } in kill order. The dungeon name is in the DungeonBook
@@ -1494,7 +1495,7 @@ end
 -- (a few dozen dungeon names at most). Secret values are never used as a key.
 local keyOfName = {} -- [instance name] = key, or false
 local function KeyOf(instanceName)
-    if type(instanceName) ~= "string" or (issecretvalue and issecretvalue(instanceName)) then
+    if not PlainString(instanceName) then
         return FindKey(instanceName)
     end
     local key = keyOfName[instanceName]

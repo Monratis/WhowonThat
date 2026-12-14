@@ -3,6 +3,7 @@
 -- items): by quality, weapon or armor and item level, each result with its chance and its usual amount.
 local _, ns = ...
 
+local IsSecret = ns.IsSecret
 local STRANGE, SOUL, VISION, DREAM, ILLUSION = 10940, 11083, 11137, 11176, 16204
 local LESSER_MAGIC, GREATER_MAGIC, LESSER_ASTRAL, GREATER_ASTRAL = 10938, 10939, 10998, 11082
 local LESSER_MYSTIC, GREATER_MYSTIC, LESSER_NETHER, GREATER_NETHER = 11134, 11135, 11174, 11175
@@ -112,7 +113,7 @@ local function Knows(known)
         return false
     end
     local ok, yes = pcall(known, DISENCHANT_SPELL)
-    return ok and not (issecretvalue and issecretvalue(yes)) and (yes == true or yes == 1)
+    return ok and not IsSecret(yes) and (yes == true or yes == 1)
 end
 
 local function CanDisenchant()

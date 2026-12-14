@@ -2,6 +2,7 @@
 -- Frame construction, animations and rendering live in src/RollWindowUI.lua (shared via ns.RW).
 local _, ns = ...
 
+local PlainString = ns.PlainString
 local L = ns.L
 local PlainNumber, ROLL_STATE, STATE_INFO = ns.PlainNumber, ns.ROLL_STATE, ns.STATE_INFO
 local UsableName, RollFX = ns.UsableName, ns.RollFX
@@ -1421,7 +1422,7 @@ function Tie.Join(d)
 end
 
 function Tie.OnChatLoot(msg)
-    if not Enabled() or type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then
+    if not Enabled() or not PlainString(msg) then
         return
     end
     local r = ns.Parse(msg)

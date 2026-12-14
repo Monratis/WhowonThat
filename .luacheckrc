@@ -18,6 +18,7 @@ ignore = {
 -- WoW Engine and Addon globals
 globals = {
     -- WoW Engine & UI
+    "AucAdvanced",
     "ACCEPT",
     "BackdropTemplateMixin",
     "CANCEL",

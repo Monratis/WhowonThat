@@ -3,10 +3,11 @@
 -- nothing breaks) otherwise.
 local _, ns = ...
 
+local IsSecret, PlainString = ns.IsSecret, ns.PlainString
 local CALLER_ID = "WhoWonThat" -- Auctionator wants every caller of its API to name itself
 
 local function Positive(value)
-    if issecretvalue and issecretvalue(value) then
+    if IsSecret(value) then
         return nil
     end
     return type(value) == "number" and value > 0 and value < math.huge and value or nil
@@ -86,6 +87,30 @@ local PROVIDERS = {
                 value = tsm.GetCustomPriceValue(TSM_PRICE, "i:" .. id)
             end
             return value
+        end,
+    },
+    { -- Auctioneer: the cheapest buyout in its scan, else its market value
+        name = "Auctioneer",
+        present = function()
+            local auctioneer = _G.AucAdvanced
+            local api = type(auctioneer) == "table" and auctioneer.API
+            return type(api) == "table" and type(api.QueryImage) == "function"
+                and type(api.GetMarketValue) == "function" and api or nil
+        end,
+        price = function(api, link)
+            local id, best = ItemIDOf(link), nil
+            -- a link's name tells a random suffix apart: "of the Bear" is not priced as "of the Owl"
+            local name = link:match("|h%[(.-)%]|h")
+            for _, row in ipairs(id and api.QueryImage({ itemId = id }) or {}) do
+                -- the row's name, stack size and buyout
+                local own = not name or not row[9] or row[9] == name
+                local count, buyout = row[11] or 1, own and Positive(row[17])
+                local each = buyout and math.floor(buyout / math.max(1, count))
+                if each and (not best or each < best) then
+                    best = each
+                end
+            end
+            return best or api.GetMarketValue(link)
         end,
     },
     { -- AuctionDB: the last price it recorded on the current auction house
@@ -324,7 +349,7 @@ local function WatchAuctionator()
 end
 
 local function ItemPrice(link, ignoreSetting)
-    if type(link) ~= "string" or (issecretvalue and issecretvalue(link))
+    if not PlainString(link)
         or (not ignoreSetting and ns.db and ns.db.showValues == false) then
         return nil
     end

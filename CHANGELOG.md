@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.29.8
+
+- **Auctioneer prices**: Who Won That now reads Auctioneer too, next to Auctionator and TradeSkillMaster; items with a random suffix ("of the Bear") are priced only by their own suffix.
+- **"Who does what"**: with Auctioneer installed you choose who shows the item value in tooltips, the same as with Auctionator and TradeSkillMaster.
+- Internal cleanup: the loot book is split into smaller files.
+
 ## 4.29.7
 
 - **"Who does what" window: one section per addon**: Monra Bag System, Quest Tracker Pro, Who Won That and EllesmereUI each get their own section with their questions and answers, open questions first. A section with several rows has a "<addon> for all" button that gives that addon every one of its jobs. The old "All: ours" / "All: theirs" buttons are gone.
