@@ -1,6 +1,7 @@
 -- Who Won That: group announcements, addon-to-addon coordination, version notice.
 local ADDON, ns = ...
 
+local IsSecret, PlainString = ns.IsSecret, ns.PlainString
 local CanClassUse, EncounterName, Print = ns.CanClassUse, ns.EncounterName, ns.Print
 local RollNumber, RollOrder, STATE_INFO, ShortName = ns.RollNumber, ns.RollOrder, ns.STATE_INFO, ns.ShortName
 local UsableName = ns.UsableName
@@ -90,7 +91,7 @@ local function DropKey(encounterID, lootListKey)
     if encounterID == nil or lootListKey == nil then
         return nil
     end
-    if issecretvalue and (issecretvalue(encounterID) or issecretvalue(lootListKey)) then
+    if IsSecret(encounterID, lootListKey) then
         return nil
     end
     local a, b = tostring(encounterID), tostring(lootListKey)
@@ -196,7 +197,7 @@ end
 
 -- ----- Version notice -----
 local function ParseVersion(v)
-    if type(v) ~= "string" or (issecretvalue and issecretvalue(v)) or #v > 20 or not v:match("^%d+[%.%d]*$") then
+    if not PlainString(v) or #v > 20 or not v:match("^%d+[%.%d]*$") then
         return nil
     end
     local t = {}
@@ -404,7 +405,7 @@ end
 -- Group chat line from another player: the first line of a block names the item, so remember it.
 -- Our own lines are ignored (they would otherwise count as someone else's block).
 local function OnGroupChat(msg, sender)
-    if type(msg) ~= "string" or (issecretvalue and (issecretvalue(msg) or issecretvalue(sender))) then
+    if not PlainString(msg) or IsSecret(sender) then
         return
     end
     local known = false
@@ -497,7 +498,7 @@ local function OnClaim(who, key, itemID)
 end
 
 local function OnAddonMessage(prefix, text, channel, sender)
-    if issecretvalue and (issecretvalue(prefix) or issecretvalue(text) or issecretvalue(channel) or issecretvalue(sender)) then
+    if IsSecret(prefix, text, channel, sender) then
         return
     end
     if prefix ~= COMM_PREFIX or type(text) ~= "string" or #text > 64 then
@@ -740,7 +741,7 @@ local function Announce(info, encounterID, key)
         return false
     end
     local item = info.itemHyperlink
-    if type(item) ~= "string" or (issecretvalue and issecretvalue(item)) or not ItemIDOf(item) then
+    if not PlainString(item) or not ItemIDOf(item) then
         return false
     end
     if not info.allPassed and (type(winner) ~= "table" or not UsableName(winner.playerName)) then

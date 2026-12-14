@@ -2107,6 +2107,7 @@ RW.MUTED = MUTED
 RW.After = After
 RW.Sound = Sound
 RW.ClassText = ClassText
+RW.Me = Me
 RW.ItemLabel = ItemLabel
 RW.Text = Text
 RW.MakeSlot = MakeSlot

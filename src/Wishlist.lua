@@ -4,6 +4,7 @@
 -- Stored for the account, per character (name-realm), in WhoWonThatDB.wishlist, as item IDs.
 local _, ns = ...
 
+local PlainString = ns.PlainString
 local L = ns.L
 local ItemIDOf = ns.ItemIDOf
 
@@ -15,7 +16,7 @@ local changeHooks = {}
 local function CharKey()
     local name = UnitName and UnitName("player")
     local realm = GetRealmName and GetRealmName()
-    if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then
+    if not PlainString(name) then
         return nil
     end
     return name .. "-" .. (type(realm) == "string" and realm or "")
@@ -49,7 +50,7 @@ local function IDOf(item)
     if type(item) == "number" then
         return item
     end
-    if type(item) ~= "string" or (issecretvalue and issecretvalue(item)) then
+    if not PlainString(item) then
         return nil
     end
     return tonumber(ItemIDOf(item)) -- the shared helper gives the ID as text

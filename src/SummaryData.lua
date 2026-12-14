@@ -1,6 +1,7 @@
 -- Who Won That: dungeon loot summary: runs, roster and recorded wins.
 local _, ns = ...
 
+local IsSecret, PlainNumber = ns.IsSecret, ns.PlainNumber
 local DropKey, IsSelfSender, ItemIDOf, STATE_INFO = ns.DropKey, ns.IsSelfSender, ns.ItemIDOf, ns.STATE_INFO
 local ShortName, UsableName = ns.ShortName, ns.UsableName
 
@@ -8,17 +9,13 @@ local SUMMARY_MAX_DROPS = 200     -- bound for one run's list
 local SUMMARY_MAX_PLAYERS = 60    -- bound for one run's roster (a raid plus replacements)
 local SUMMARY_LATE_RECORD = 90    -- seconds after leaving the instance in which finished rolls still count
 
-local function PlainNumber(v)
-    return type(v) == "number" and not (issecretvalue and issecretvalue(v))
-end
-
 -- id, name, type of the dungeon / raid you are in, or nil outside of one
 local function InstanceRunInfo()
     if not GetInstanceInfo then
         return nil
     end
     local ok, name, instanceType, _, _, _, _, _, instanceID = pcall(GetInstanceInfo)
-    if not ok or (issecretvalue and issecretvalue(instanceType)) then
+    if not ok or IsSecret(instanceType) then
         return nil
     end
     if instanceType ~= "party" and instanceType ~= "raid" then
@@ -181,7 +178,7 @@ local function RecordWin(info, encounterID, lootListKey)
             p.class = class
         end
     end
-    local flaggedSelf = not (issecretvalue and issecretvalue(winner.isSelf)) and winner.isSelf == true
+    local flaggedSelf = not IsSecret(winner.isSelf) and winner.isSelf == true
     if flaggedSelf or IsSelfSender(winner.playerName) then
         p.isSelf = true
     end
@@ -198,6 +195,6 @@ local function RecordWin(info, encounterID, lootListKey)
 end
 
 -- ===== shared with the other files =====
-ns.AddRosterName, ns.InstanceRunInfo, ns.NewRun, ns.PlainNumber = AddRosterName, InstanceRunInfo, NewRun, PlainNumber
+ns.AddRosterName, ns.InstanceRunInfo, ns.NewRun = AddRosterName, InstanceRunInfo, NewRun
 ns.SUMMARY_LATE_RECORD = SUMMARY_LATE_RECORD
 ns.RecordWin, ns.RefreshSummaryWindow, ns.SnapshotRoster, ns.VisibleCount = RecordWin, RefreshSummaryWindow, SnapshotRoster, VisibleCount

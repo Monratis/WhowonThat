@@ -225,7 +225,7 @@ local function AddSlider(category, key, label, tooltip, min, max, step, format)
     return setting
 end
 
--- silver as money, 0 = off
+-- A silver amount for a slider label, "off" at zero (also used by src/Setup.lua).
 local function Money(v)
     return v <= 0 and L("off") or ns.FormatMoney(v * 100)
 end
@@ -427,4 +427,4 @@ end
 -- ===== shared with the other files =====
 ns.eventFrame = f
 ns.ApplyDetail, ns.RegisterPanel, ns.SetMinValue, ns.UpdateGroupEvents = ApplyDetail, RegisterPanel, SetMinValue, UpdateGroupEvents
-ns.SettingChanged, ns.PickAccentColor = SettingChanged, PickAccentColor
+ns.SettingChanged, ns.PickAccentColor, ns.SilverOrOff = SettingChanged, PickAccentColor, Money

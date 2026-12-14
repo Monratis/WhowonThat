@@ -7,6 +7,7 @@
 -- far from what the receiver's own scan says is ignored (see Prices.lua).
 local _, ns = ...
 
+local IsSecret, PlainString, PlainNumber = ns.IsSecret, ns.PlainString, ns.PlainNumber
 local STALE_DAYS = 14          -- scans older than this are neither sent nor used
 local MAX_ITEMS = 300          -- remembered group prices before the memory starts over
 local MAX_ENTRIES = 10         -- items per message (about 22 bytes each, the limit is 255)
@@ -19,10 +20,6 @@ local queued, queuedList = {}, {}     -- items waiting to be announced: [itemID]
 local sentAt = {}                     -- [itemID] = GetTime() of our last announcement of it
 local flushPending = false
 
-local function Plain(value)
-    return not (issecretvalue and issecretvalue(value))
-end
-
 local function Enabled()
     return ns.db ~= nil and ns.db.sharePrices ~= false
 end
@@ -32,7 +29,7 @@ local function Today()
 end
 
 local function IDOf(link)
-    return type(link) == "string" and Plain(link) and tonumber(link:match("item:(%d+)")) or nil
+    return PlainString(link) and tonumber(link:match("item:(%d+)")) or nil
 end
 
 -- The group's newest price of an item link: { price = copper, day = n }, or nil when nobody has told us (or it is old).
@@ -130,7 +127,7 @@ end
 
 -- START_LOOT_ROLL: the item of a roll that just opened.
 local function OnRoll(rollID)
-    if not (GetLootRollItemLink and type(rollID) == "number" and Plain(rollID)) then
+    if not (GetLootRollItemLink and PlainNumber(rollID)) then
         return
     end
     local ok, link = pcall(GetLootRollItemLink, rollID)
@@ -143,10 +140,10 @@ end
 local GROUP_CHANNELS = { PARTY = true, RAID = true, INSTANCE_CHAT = true }
 
 local function OnAddonMessage(prefix, text, channel, sender)
-    if not (Plain(prefix) and prefix == "WWT") then
+    if IsSecret(prefix) or prefix ~= "WWT" then
         return
     end
-    if not (Plain(text) and Plain(channel) and Plain(sender)) then
+    if IsSecret(text, channel, sender) then
         return
     end
     if type(text) ~= "string" or #text > 255 or not GROUP_CHANNELS[channel] or type(sender) ~= "string" or #sender > 64 then

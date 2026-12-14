@@ -15,6 +15,7 @@
 --    come some other way, it is put away as it shows (LootAlertSystem) and our window keeps quiet for that win.
 local _, ns = ...
 
+local IsSecret, PlainString = ns.IsSecret, ns.PlainString
 local L = ns.L
 local Anim, RollFX, Theme = ns.Anim, ns.RollFX, ns.Theme
 local ART, Gradient, PlainNumber, StyleItemBorder = ns.ART, ns.Gradient, ns.PlainNumber, ns.StyleItemBorder
@@ -436,16 +437,6 @@ local function TakeRow()
     return row
 end
 
--- Nothing secret among the values (a frame fed secret data hands back secret values from its getters).
-local function Readable(...)
-    for i = 1, select("#", ...) do
-        if issecretvalue and issecretvalue((select(i, ...))) then
-            return false
-        end
-    end
-    return true
-end
-
 -- The place the player chose in a layout editor, or nil.
 local function SavedPos()
     local p = ns.db and ns.db.rollBtnPos
@@ -476,7 +467,7 @@ local function Place()
     if type(loot) == "table" and loot.GetPoint and loot.GetBottom then
         local ok, point, rel = pcall(loot.GetPoint, loot, 1)
         local okb, bottom = pcall(loot.GetBottom, loot)
-        if ok and okb and point and Readable(point, rel) and PlainNumber(bottom) and (col == nil or rel ~= col) then
+        if ok and okb and point and not IsSecret(point, rel) and PlainNumber(bottom) and (col == nil or rel ~= col) then
             prompt:SetPoint("BOTTOM", loot, "BOTTOM", 0, LIFT)
             return
         end
@@ -1107,7 +1098,7 @@ end
 -- The game shows a roll win as LootAlertSystem:ShowAlert(link, quantity, rollType, roll, ...). Our toast shows that
 -- win, so the game's toast for the same item is put away as it appears.
 local function OnGameToast(system, link, _, rollType)
-    if rollType == nil or type(link) ~= "string" or (issecretvalue and issecretvalue(link))
+    if rollType == nil or not PlainString(link)
         or not (claimed[link] or OursToShow(link)) then
         return
     end

@@ -73,10 +73,7 @@ end
 -- badges that only repeat what an icon already says.
 local SIZE = { tiny = 10, small = 12, body = 13, label = 14, big = 16, title = 22 }
 
--- Gaps between things, so panels breathe the same amount everywhere.
-local SPACE = { xs = 2, sm = 4, md = 8, lg = 12, xl = 16 }
-
 -- ===== shared with the other files =====
-ns.SIZE, ns.SPACE = SIZE, SPACE
+ns.SIZE = SIZE
 ns.COLORS, ns.CODES, ns.RGB, ns.HexOf, ns.Tint = COLORS, CODES, RGB, HexOf, Tint
 ns.ACCENTS, ns.ParseHex = ACCENTS, ParseHex

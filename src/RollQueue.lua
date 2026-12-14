@@ -155,19 +155,9 @@ local function SetMark(line, which, kind, count, noLetter)
     end
 end
 
--- You in this drop, or nil.
-local function Me(d)
-    for _, p in ipairs(d.list) do
-        if p.isSelf then
-            return p
-        end
-    end
-    return nil
-end
-
 -- Your pick and number on the icon of an item the window does not show right now (it shows them itself).
 local function SetMine(line, d)
-    local me = d ~= RW.current and Me(d) or nil
+    local me = d ~= RW.current and RW.Me(d) or nil
     local kind = me and me.st and me.st.kind
     local letter = kind and ns.KindLetter(kind) -- nil for a Master Loot /roll: the dice
     line.mine:SetShown(kind ~= nil and letter == nil)

@@ -4,6 +4,7 @@
 -- IDs were read from the game itself.
 local _, ns = ...
 
+local PlainString = ns.PlainString
 -- { instance name, last boss name, fight ID, ... }. Names are lowercase letters and spaces only (see Simple); the
 -- instance name has no leading "the". "family" marks wings that share one instance name prefix.
 local LAST_BOSSES = {
@@ -53,7 +54,7 @@ local BOSS_SETS = {
 }
 
 local function Simple(str)
-    if type(str) ~= "string" or (issecretvalue and issecretvalue(str)) then
+    if not PlainString(str) then
         return nil
     end
     -- Only ASCII punctuation, digits and control characters go: %a knows ASCII letters only, so "[^%a%s]" would
@@ -185,7 +186,7 @@ local function MessagePattern(format)
 end
 
 local function BossOfDeathMessage(text)
-    if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then
+    if not PlainString(text) then
         return nil
     end
     deathPatterns = deathPatterns or { MessagePattern(_G.UNITDIESOTHER), MessagePattern(_G.SELFKILLOTHER) }

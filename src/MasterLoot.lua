@@ -8,6 +8,7 @@
 -- comes in, and who got it ("X receives loot" in chat); an item handed out without a roll is shown too.
 local _, ns = ...
 
+local IsSecret, PlainString, PlainNumber = ns.IsSecret, ns.PlainString, ns.PlainNumber
 local L = ns.L
 local InAnyGroup = ns.InAnyGroup
 
@@ -44,15 +45,11 @@ local function Enabled()
     return ns.db ~= nil and ns.db.masterLootAlert ~= false
 end
 
-local function Plain(v)
-    return v ~= nil and not (issecretvalue and issecretvalue(v))
-end
-
 -- The unit of the master looter from the game's party / raid index, or nil.
 local function LooterUnit(partyID, raidID)
-    if Plain(partyID) and type(partyID) == "number" then
+    if PlainNumber(partyID) then
         return partyID == 0 and "player" or ("party" .. partyID)
-    elseif Plain(raidID) and type(raidID) == "number" and raidID > 0 then
+    elseif PlainNumber(raidID) and raidID > 0 then
         return "raid" .. raidID
     end
     return nil
@@ -63,7 +60,7 @@ local function LooterName(unit)
         return nil
     end
     local ok, name = pcall(UnitName, unit)
-    if ok and Plain(name) and ns.UsableName(name) then
+    if ok and ns.UsableName(name) then
         return name
     end
     return nil
@@ -80,7 +77,7 @@ local function Current()
     elseif GetLootMethod then
         ok, method, partyID, raidID = pcall(GetLootMethod)
     end
-    if not ok or not Plain(method) then
+    if not ok or method == nil or IsSecret(method) then
         return nil
     end
     local master = method == MASTER or method == "master"
@@ -140,7 +137,7 @@ end
 
 -- Every addon's link comes to this one event: only ours counts.
 local function OnLink(_, link)
-    if type(link) == "string" and Plain(link) and link == "addon:WhoWonThat:" .. LINK_ACTION then
+    if PlainString(link) and link == "addon:WhoWonThat:" .. LINK_ACTION then
         ShowHelp()
     end
 end
@@ -261,16 +258,16 @@ end
 
 -- The group member called `name`: unit, full name, class. Nil for anyone outside the group.
 local function Member(name)
-    if not (Plain(name) and ns.UsableName(name)) then
+    if not ns.UsableName(name) then
         return nil
     end
     local want = Short(name)
     for _, unit in ipairs(ns.RW.GroupUnits()) do
         local ok, n = pcall(UnitName, unit)
-        if ok and Plain(n) and ns.UsableName(n) and Short(n) == want then
+        if ok and ns.UsableName(n) and Short(n) == want then
             local full = ns.UnitFullName(unit) or n
             local okc, _, class = pcall(UnitClass, unit)
-            return unit, full, okc and Plain(class) and class or nil
+            return unit, full, okc and PlainString(class) and class or nil
         end
     end
     return nil
@@ -284,7 +281,7 @@ local function Compiled()
     local function Add(list, names)
         for _, n in ipairs(names) do
             local text = _G[n]
-            if type(text) == "string" and Plain(text) and text:find("%%") then
+            if PlainString(text) and text:find("%%") then
                 list[#list + 1] = (ns.CompileFormat(text))
             end
         end
@@ -292,7 +289,7 @@ local function Compiled()
     Add(patterns.other, LOOT_OTHER)
     Add(patterns.self, LOOT_SELF)
     local roll = _G.RANDOM_ROLL_RESULT
-    if type(roll) == "string" and Plain(roll) then
+    if PlainString(roll) then
         patterns.roll, patterns.rollKinds = ns.CompileFormat(roll)
     end
     return patterns
@@ -301,7 +298,7 @@ end
 local function Quality(link)
     if C_Item and C_Item.GetItemQualityByID then
         local ok, q = pcall(C_Item.GetItemQualityByID, link)
-        if ok and type(q) == "number" and Plain(q) then
+        if ok and PlainNumber(q) then
             return q
         end
     end
@@ -317,7 +314,7 @@ local function HandedOut(link)
     local threshold = DEFAULT_THRESHOLD
     if GetLootThreshold then
         local ok, t = pcall(GetLootThreshold)
-        if ok and type(t) == "number" and Plain(t) then
+        if ok and PlainNumber(t) then
             threshold = t
         end
     end
@@ -331,7 +328,7 @@ local function UnitIs(fn, unit)
         return false
     end
     local ok, yes = pcall(fn, unit)
-    return ok and Plain(yes) and yes == true
+    return ok and not IsSecret(yes) and yes == true
 end
 
 -- Words that make an assistant's message a call to roll: "/roll", "roll", "/rnd" (the slash commands are the same
@@ -344,7 +341,7 @@ end
 -- an assistant often calls the rolls too: their message counts when it is a raid warning or asks for a roll (they also
 -- link items for other reasons, which must not open a roll).
 local function OnAnnounce(msg, sender, event)
-    if not (state and state.master) or not Plain(msg) or type(msg) ~= "string" or not msg:find("|Hitem:", 1, true) then
+    if not (state and state.master) or not PlainString(msg) or not msg:find("|Hitem:", 1, true) then
         return
     end
     local unit = Member(sender)
@@ -376,7 +373,7 @@ end
 -- "X rolls 55 (1-100)" of a group member.
 local function OnSystem(msg)
     local p = Compiled()
-    if not (p.roll and state and state.master) or type(msg) ~= "string" or not Plain(msg) then
+    if not (p.roll and state and state.master) or not PlainString(msg) then
         return
     end
     local caps = { msg:match(p.roll) }
@@ -404,7 +401,7 @@ end
 -- "X receives loot: [item]." / "You receive loot: [item]." while Master Loot is on: the master looter took it or
 -- handed it to X.
 local function OnLoot(msg)
-    if not (state and state.master) or type(msg) ~= "string" or not Plain(msg) then
+    if not (state and state.master) or not PlainString(msg) then
         return
     end
     local p = Compiled()

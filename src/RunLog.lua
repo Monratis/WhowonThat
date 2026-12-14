@@ -7,6 +7,7 @@
 -- (the loot book), each on its own, so one damaged entry can never break the addon or the others.
 local _, ns = ...
 
+local IsSecret = ns.IsSecret
 local NewRun, UsableName = ns.NewRun, ns.UsableName
 
 local RUNS_PER_DUNGEON = 5      -- ordinary finished runs kept per dungeon; favorites are kept for good
@@ -534,11 +535,11 @@ local function LfgIcon()
         return nil
     end
     local ok, _, _, _, _, _, _, _, _, _, lfgID = pcall(GetInstanceInfo)
-    if not (ok and type(lfgID) == "number") or (issecretvalue and issecretvalue(lfgID)) or lfgID <= 0 then
+    if not (ok and type(lfgID) == "number") or IsSecret(lfgID) or lfgID <= 0 then
         return nil
     end
     local okInfo, _, _, _, _, _, _, _, _, _, _, texture = pcall(GetLFGDungeonInfo, lfgID)
-    if not okInfo or (issecretvalue and issecretvalue(texture)) then
+    if not okInfo or IsSecret(texture) then
         return nil
     end
     if type(texture) == "number" and texture > 0 then

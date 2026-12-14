@@ -3,6 +3,7 @@
 -- raises an error, the window keeps the Blizzard look instead of breaking.
 local _, ns = ...
 
+local PlainString, PlainNumber = ns.PlainString, ns.PlainNumber
 local AddEdges, GOLD_B, GOLD_G, GOLD_R = ns.AddEdges, ns.GOLD_B, ns.GOLD_G, ns.GOLD_R
 
 local FLAT_BG = { 0.05, 0.05, 0.06, 0.92 }
@@ -395,11 +396,11 @@ local function MatchFont(fs)
         return fs
     end
     local path, size, flags = fs:GetFont()
-    size = type(size) == "number" and not (issecretvalue and issecretvalue(size)) and size > 0
+    size = PlainNumber(size) and size > 0
         and math.floor(size + 0.5) or 12
     if Kind() ~= "blizzard" then
         SetFont(fs, math.max(size, MIN_TEXT_SIZE))
-    elseif size < MIN_TEXT_SIZE and type(path) == "string" and not (issecretvalue and issecretvalue(path)) then
+    elseif size < MIN_TEXT_SIZE and PlainString(path) then
         ApplyFont(fs, path, MIN_TEXT_SIZE, type(flags) == "string" and flags or "")
     end
     return fs

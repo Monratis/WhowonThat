@@ -7,6 +7,8 @@
 --   spec of everyone who runs it, as the talent group's ID.
 -- Everything from other players is untrusted: checked by pattern and range, secret values skipped, table bounded.
 local _, ns = ...
+
+local IsSecret = ns.IsSecret
 local CanClassUse, FitsSpec, ShortName, UsableName = ns.CanClassUse, ns.FitsSpec, ns.ShortName, ns.UsableName
 
 local LIBSPEC_PREFIX = "LibSpec"
@@ -123,14 +125,14 @@ end
 local GROUP_CHANNELS = { PARTY = true, RAID = true, INSTANCE_CHAT = true }
 
 local function OnAddonMessage(prefix, text, channel, sender)
-    if issecretvalue and issecretvalue(prefix) then
+    if IsSecret(prefix) then
         return
     end
     -- every addon's messages come here (in a raid: boss mods and the like, many per second): only ours are read
     if prefix ~= "WWT" and prefix ~= LIBSPEC_PREFIX then
         return
     end
-    if issecretvalue and (issecretvalue(text) or issecretvalue(channel) or issecretvalue(sender)) then
+    if IsSecret(text, channel, sender) then
         return
     end
     if type(text) ~= "string" or #text > 255 or not GROUP_CHANNELS[channel] or not UsableName(sender) then

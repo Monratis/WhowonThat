@@ -1,6 +1,7 @@
 -- Who Won That: dungeon loot summary: end-of-dungeon detection and the Summary table other files use.
 local _, ns = ...
 
+local IsSecret = ns.IsSecret
 local DungeonBook, RunLog = ns.DungeonBook, ns.RunLog
 local AddRosterName, HAS_HISTORY, InstanceRunInfo, NewRun = ns.AddRosterName, ns.HAS_HISTORY, ns.InstanceRunInfo, ns.NewRun
 local PlainNumber, RecordWin, RefreshSummaryWindow, ShowSummarySoon = ns.PlainNumber, ns.RecordWin, ns.RefreshSummaryWindow, ns.ShowSummarySoon
@@ -180,7 +181,7 @@ end
 -- A boss was killed. The fight ID can be missing or 0 on new WoW Forever dungeons: the boss name decides then.
 local function SummaryOnEncounterEnd(encounterID, success, name)
     local run = ns.summaryRun
-    if not run or run.left or (issecretvalue and issecretvalue(success)) then
+    if not run or run.left or IsSecret(success) then
         return
     end
     if success ~= 1 and success ~= true then
