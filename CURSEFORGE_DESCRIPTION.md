@@ -22,7 +22,7 @@ When something drops, the window pops up above your chat. You see the item, who 
 
 If anyone needs, greed rolls don't count, so those players are greyed out right away.
 
-With Master Loot you get a warning as soon as it is turned on (or you join a group that uses it). Items the master looter puts up in chat show in the window with everyone's /roll, a dice button to roll yourself, and who got it in the end.
+You get a warning every time the group leader changes the loot method, the master looter or the loot threshold, and when you join a group that uses Master Loot. Items the master looter puts up in chat show in the window with everyone's /roll, a dice button to roll yourself, and who got it in the end.
 
 When several items are rolled at once, a slim panel sticks to the side of the window with each item and how many players chose Need and Greed. Hover a line to see who picked what, click it to watch that roll right away.
 

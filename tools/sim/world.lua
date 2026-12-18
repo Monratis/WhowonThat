@@ -102,6 +102,17 @@ function World:setLootMethod(method, looter)
     self:advance(0)
 end
 
+-- The group's leader changes the loot quality threshold; the game reports it with the same event.
+function World:setLootThreshold(quality)
+    for _, c in ipairs(self.clients) do
+        if c.group then
+            c.group.threshold = quality
+            c.fire("PARTY_LOOT_METHOD_CHANGED")
+        end
+    end
+    self:advance(0)
+end
+
 function World:leaveGroup(c)
     c.group = nil
     c.fire("GROUP_ROSTER_UPDATE")

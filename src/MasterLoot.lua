@@ -1,6 +1,7 @@
--- Who Won That: master loot alert. With Master Loot one player hands out the loot and nobody rolls, so the roll
--- window stays empty: the player is told at once (a card at the top of the screen, a sound and a chat line) when the
--- group turns it on or off, and when they join a group (or log in into one) that already uses it. The card looks
+-- Who Won That: loot method alert. The player is told at once (a card at the top of the screen, a sound and a chat
+-- line) about every change the group leader makes to how loot is shared: the loot method, the master looter and the
+-- quality threshold. With Master Loot one player hands out the loot and nobody rolls, so the roll window stays
+-- empty: that is also told on joining (or logging in into) a group that already uses it. The card looks
 -- like Quest Tracker Pro's alerts (and sits under one that is on screen) and fades on its own; a click on it, or on
 -- the "Master Loot" word in the chat line, explains what Master Loot is.
 -- While Master Loot is on, the usual way is followed: the master looter (or the leader, or in a raid an assistant
@@ -38,7 +39,7 @@ local QUALITY_OF_COLOR = { ["9d9d9d"] = 0, ffffff = 1, ["1eff00"] = 2, ["0070dd"
 local card          -- built on first use
 local events        -- the chat events, heard only while Master Loot is on
 local patterns      -- compiled game strings: { other = {...}, self = {...}, roll = pattern, rollKinds = {...} }
-local state         -- { master = bool, looter = name or nil, method = value } of the group we are in; nil outside
+local state         -- { master, looter, method, threshold } of the group we are in; nil outside
 local started = false
 
 local function Enabled()
@@ -66,6 +67,17 @@ local function LooterName(unit)
     return nil
 end
 
+-- The group's loot quality threshold, or nil when the game does not tell.
+local function Threshold()
+    if GetLootThreshold then
+        local ok, t = pcall(GetLootThreshold)
+        if ok and PlainNumber(t) then
+            return t
+        end
+    end
+    return nil
+end
+
 -- The group's loot method now, or nil outside a group or when the game does not tell.
 local function Current()
     if not InAnyGroup() then
@@ -82,13 +94,18 @@ local function Current()
     end
     local master = method == MASTER or method == "master"
     local unit = master and LooterUnit(partyID, raidID)
-    return { master = master, method = method, looter = LooterName(unit), isMe = unit == "player" }
+    return { master = master, method = method, looter = LooterName(unit), isMe = unit == "player",
+        threshold = Threshold() }
 end
 
 local function MethodName(method)
     local key = METHOD_NAME[method]
     local text = key and _G[key]
-    return type(text) == "string" and text ~= "" and text or nil
+    if type(text) ~= "string" or text == "" then
+        return nil
+    end
+    -- the game's strings read "Loot: Free for All" (a wide colon in Chinese): our lines bring their own label
+    return text:match(":%s*(.+)$") or text:match("：%s*(.+)$") or text
 end
 
 -- "[Master Loot]" as a link in our chat lines; a click explains it (ShowHelp).
@@ -201,7 +218,7 @@ local function BuildCard()
     f:SetScript("OnUpdate", CardUpdate)
     f:SetScript("OnMouseUp", function(self, button)
         self:Hide()
-        if button ~= "RightButton" then
+        if button ~= "RightButton" and self.help then
             ShowHelp()
         end
     end)
@@ -213,8 +230,9 @@ local function BuildCard()
 end
 
 -- The card at the top of the screen: `color` a palette name, `sub` the line under the title (or nil).
-local function ShowCard(title, sub, icon, color)
+local function ShowCard(title, sub, icon, color, help)
     card = card or BuildCard()
+    card.help = help
     local r, g, b = ns.RGB(color)
     card.stripe:SetColorTexture(r, g, b, 0.95)
     card.title:SetText(title)
@@ -231,18 +249,43 @@ local function ShowCard(title, sub, icon, color)
     ns.Anim.Play(card.pop)
 end
 
--- Card, sound and chat line; `loud` false gives the chat line only.
-local function Alert(title, sub, on, loud)
-    local color = on and "near" or "good"
-    local line = L(on and "ml_chat_on" or "ml_chat_off", Link() .. ns.CODES[color])
-    ns.Print(ns.CODES[color] .. line .. "|r" .. (sub and (" - " .. sub) or ""))
-    if not loud then
-        return
-    end
-    ShowCard(title, sub, on and ICON_ON or ICON_OFF, color)
+local function Announce(title, sub, icon, color, help)
+    ShowCard(title, sub, icon, color, help)
     if PlaySound and SOUNDKIT then
         pcall(PlaySound, SOUNDKIT.RAID_WARNING or 8959, "Master")
     end
+end
+
+-- Master Loot turned on or off, or handed to another player.
+local function Alert(title, sub, on)
+    local color = on and "near" or "good"
+    local line = L(on and "ml_chat_on" or "ml_chat_off", Link() .. ns.CODES[color])
+    ns.Print(ns.CODES[color] .. line .. "|r" .. (sub and (" - " .. sub) or ""))
+    Announce(title, sub, on and ICON_ON or ICON_OFF, color, true)
+end
+
+-- Any other change the leader made: `was` the old value's name, or nil.
+local function Changed(title, was)
+    local sub = was and L("lm_was", was) or L("lm_by_leader")
+    ns.Print(ns.CODES.caution .. title .. "|r - " .. sub)
+    Announce(title, sub, ICON_OFF, "caution", false)
+end
+
+local function QualityName(q)
+    local text = q and _G["ITEM_QUALITY" .. q .. "_DESC"]
+    return type(text) == "string" and text ~= "" and text or nil
+end
+
+-- A new threshold matters for every method but Free for All and Personal Loot.
+local function CheckThreshold(before, now)
+    local name = QualityName(now.threshold)
+    local m = now.method
+    if name and before.threshold and now.threshold ~= before.threshold
+        and m ~= 0 and m ~= 5 and m ~= "freeforall" and m ~= "personalloot" then
+        Changed(L("lt_title", name), QualityName(before.threshold))
+        return true
+    end
+    return false
 end
 
 local function OnSub(s)
@@ -311,13 +354,7 @@ end
 
 -- Items under the group's loot threshold are not handed out by the master looter.
 local function HandedOut(link)
-    local threshold = DEFAULT_THRESHOLD
-    if GetLootThreshold then
-        local ok, t = pcall(GetLootThreshold)
-        if ok and PlainNumber(t) then
-            threshold = t
-        end
-    end
+    local threshold = Threshold() or DEFAULT_THRESHOLD
     local q = Quality(link)
     return q == nil or q >= threshold
 end
@@ -478,11 +515,21 @@ local function Listen(on)
     end
 end
 
--- Compares the loot method with the one seen before and tells what changed. `fresh` = a group we have just joined
+-- Compares the loot settings with the ones seen before and tells what changed. `fresh` = a group we have just joined
 -- (or logged in into): Master Loot there is told at once.
 local function Check(fresh)
     local now = Current()
     local before = state
+    if not now and before and InAnyGroup() then
+        return -- the game does not tell right now: keep what we know, so the next change is still seen
+    end
+    -- a name or threshold the game does not tell yet must not hide the next change
+    if now and before then
+        now.threshold = now.threshold or before.threshold
+        if now.master and before.master then
+            now.looter = now.looter or before.looter
+        end
+    end
     state = now
     Listen(now ~= nil and now.master and ns.db ~= nil and ns.db.rollWindow ~= false)
     if not (now and Enabled()) then
@@ -490,17 +537,22 @@ local function Check(fresh)
     end
     if not before then
         if fresh and now.master then
-            Alert(L("ml_on_title"), OnSub(now), true, true)
+            Alert(L("ml_on_title"), OnSub(now), true)
         end
         return
     end
     if now.master and not before.master then
-        Alert(L("ml_on_title"), OnSub(now), true, true)
+        Alert(L("ml_on_title"), OnSub(now), true)
     elseif before.master and not now.master then
         local name = MethodName(now.method)
-        Alert(L("ml_off_title"), name and L("ml_off_method", name) or nil, false, true)
+        Alert(L("ml_off_title"), name and L("ml_off_method", name) or nil, false)
+    elseif now.method ~= before.method then
+        local name = MethodName(now.method)
+        Changed(name and L("lm_title", name) or L("lm_changed"), MethodName(before.method))
     elseif now.master and now.looter and before.looter and now.looter ~= before.looter then
-        Alert(L("ml_on_title"), OnSub(now), true, false) -- another player hands out the loot now
+        Alert(L("ml_on_title"), OnSub(now), true) -- another player hands out the loot now
+    else
+        CheckThreshold(before, now)
     end
 end
 
