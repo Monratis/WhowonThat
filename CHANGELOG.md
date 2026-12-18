@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.29.9
+
+- **Every loot change by the group leader is announced**: a card at the top of the screen, a sound and a chat line when the leader changes the loot method, the master looter or the loot threshold. Before, only Master Loot turning on or off raised the alert. The setting is now called "Warn about loot method changes".
+- Fixed: the "Master Loot is OFF" card repeated the word "Loot" in front of the loot method's name.
+
 ## 4.29.8
 
 - **Auctioneer prices**: Who Won That now reads Auctioneer too, next to Auctionator and TradeSkillMaster; items with a random suffix ("of the Bear") are priced only by their own suffix.

@@ -576,8 +576,8 @@ function Wow.new(opts)
         LootMethod = { Freeforall = 0, Roundrobin = 1, Masterlooter = 2, Group = 3, Needbeforegreed = 4, Personal = 5 } }
 
     -- ----- the group's loot method (World:setLootMethod; group.lootMethod, group.looter = a member's name) -----
-    env.LOOT_GROUP_LOOT, env.LOOT_NEED_BEFORE_GREED = "Group Loot", "Need Before Greed"
-    env.LOOT_FREE_FOR_ALL, env.LOOT_ROUND_ROBIN = "Free for All", "Round Robin"
+    env.LOOT_GROUP_LOOT, env.LOOT_NEED_BEFORE_GREED = "Loot: Group Loot", "Loot: Need Before Greed"
+    env.LOOT_FREE_FOR_ALL, env.LOOT_ROUND_ROBIN = "Loot: Free for All", "Loot: Round Robin"
     env.C_PartyInfo = {
         GetLootMethod = function()
             local g = client.group
@@ -594,6 +594,10 @@ function Wow.new(opts)
             return method
         end,
     }
+    env.GetLootThreshold = function() return client.group and client.group.threshold or 2 end
+    for q, name in ipairs({ "Common", "Uncommon", "Rare", "Epic" }) do
+        env["ITEM_QUALITY" .. q .. "_DESC"] = name
+    end
     client.raidNotices = {}
     env.RaidWarningFrame = {}
     env.RaidWarningUtil = { AddMessage = function(text) client.raidNotices[#client.raidNotices + 1] = text end }
