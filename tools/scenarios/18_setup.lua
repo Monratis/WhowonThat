@@ -49,7 +49,7 @@ return {
         t.ok(not open(c), "not right at login")
         w:advance(2)
         t.ok(open(c), "open after the delay")
-        t.has(World.screen(c), "Welcome to Who Won That!")
+        t.has(World.screen(c), "Welcome to Monra - Who Won That!")
         t.has(World.screen(c), "Step 1 of 7")
         t.eq(#c.errors, 0)
     end },
@@ -144,7 +144,7 @@ return {
         click(c, "1")
         click(c, "Deutsch")
         t.eq(c.ns.db.language, "deDE")
-        t.has(World.screen(c), "Willkommen bei Who Won That!")
+        t.has(World.screen(c), "Willkommen bei Monra - Who Won That!")
         t.eq(#c.errors, 0)
     end },
 

@@ -252,7 +252,7 @@ return {
         t.ok(book and book.tabQuests and book.tabQuests:IsVisible(), "Quests tab is there without QTP too")
         book.tabQuests:GetScript("OnClick")(book.tabQuests, "LeftButton")
         w:advance(0.2)
-        t.has(World.screen(me), "install Quest Tracker Pro", "Quests tab suggests Quest Tracker Pro")
+        t.has(World.screen(me), "install Monra - Quest Buddy", "Quests tab suggests Monra - Quest Buddy")
         t.eq(#me.errors, 0)
     end },
 
@@ -267,12 +267,12 @@ return {
         local active = false
         for _, grp in ipairs(me.ns.Integrations.GROUPS) do
             for _, entry in ipairs(grp.entries) do
-                if entry.name == "Quest Tracker Pro" then
+                if entry.name == "Monra - Quest Buddy" then
                     active = entry.active()
                 end
             end
         end
-        t.eq(active, true, "Integrations reports Quest Tracker Pro active")
+        t.eq(active, true, "Integrations reports Monra - Quest Buddy active")
         t.eq(#me.errors, 0)
     end },
 }

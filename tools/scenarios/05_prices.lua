@@ -116,6 +116,39 @@ return {
         t.has(World.screen(me), "7g")
     end },
 
+    { "Monra - Quest Buddy only: its scan prices the loot", function(w, t)
+        local me = run(w, nil, nil, function(env)
+            env.QuestTrackerProAPI = { GetAuctionPrice = function(link)
+                return link:find("12640", 1, true) and 80000 or nil, 20000
+            end }
+        end)
+        t.has(World.screen(me), "8g")
+    end },
+
+    { "Monra - Quest Buddy picked as the scanner goes before Auctionator", function(w, t)
+        local me = run(w, nil, price, function(env)
+            env.QuestTrackerProAPI = { ScansAuctionHouse = function() return true end,
+                GetAuctionPrice = function(link) return link:find("12640", 1, true) and 90000 or nil, 20000 end }
+        end)
+        t.has(World.screen(me), "9g")
+    end },
+
+    { "Auctionator stays first while Monra - Quest Buddy is not the scanner", function(w, t)
+        local me = run(w, nil, price, function(env)
+            env.QuestTrackerProAPI = { ScansAuctionHouse = function() return false end,
+                GetAuctionPrice = function() return 90000, 20000 end }
+        end)
+        t.has(World.screen(me), "10g 23s") -- the helm from Auctionator, the sword only Monra - Quest Buddy knows
+    end },
+
+    { "the shipped Blizzard prices are used when nothing else knows the item", function(w, t)
+        local me = run(w, nil, price, function(env)
+            env.MonraAHData = { Prices = function() return {}, 0 end,
+                Price = function(link) return link:find("12640", 1, true) and 90000 or 90000, 0 end }
+        end)
+        t.has(World.screen(me), "10g 23s") -- the helm stays Auctionator's, the sword comes from the shipped prices
+    end },
+
     { "a huge total never runs under the Details and Close buttons", function(w, t)
         local me = run(w, nil, function() return 987654321 end) -- 98765g 43s 21c
         for _, details in ipairs({ false, true }) do

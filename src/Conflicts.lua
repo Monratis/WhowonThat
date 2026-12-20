@@ -48,16 +48,16 @@ end
 -- ===== between the companion addons: automatic, by the owner list =====
 local SIBLINGS = {
     {
-        feature = "tooltip.bankCount", owner = "MonraBagSystem", ownerName = "Monra Bag System", label = "cf_bank_count",
-        note = "The Loot Book leaves out its bank count while Monra Bag System's item tooltips show it.",
+        feature = "tooltip.bankCount", owner = "MonraBagSystem", ownerName = "Monra - EasyBags", label = "cf_bank_count",
+        note = "The Loot Book leaves out its bank count while Monra - EasyBags's item tooltips show it.",
         active = function()
             return Call(_G.MonraBagSystemAPI, "ShowsBankCountTooltip") == true
         end,
     },
     {
-        feature = "tooltip.partyQuestProgress", owner = "QuestTrackerPro", ownerName = "Quest Tracker Pro",
+        feature = "tooltip.partyQuestProgress", owner = "QuestTrackerPro", ownerName = "Monra - Quest Buddy",
         label = "cf_party_quests",
-        note = "Party members whose quest progress Quest Tracker Pro's item tooltip lists are not repeated.",
+        note = "Party members whose quest progress Monra - Quest Buddy's item tooltip lists are not repeated.",
         active = function()
             return type(_G.QuestTrackerProAPI) == "table"
         end,
@@ -300,14 +300,14 @@ function C.List()
             local choice, theirs = Choice(e), TheirsOn(e, p)
             local entry
             if choice == "us" and e.off and Marks(e)[e.key] ~= nil then
-                entry = { owner = ME, off = e.addon, auto = false, ownerName = "Who Won That", offName = e.name,
-                    note = e.name .. "'s copy is off on this character: the player picked Who Won That." }
+                entry = { owner = ME, off = e.addon, auto = false, ownerName = "Monra - Who Won That", offName = e.name,
+                    note = e.name .. "'s copy is off on this character: the player picked Monra - Who Won That." }
             elseif theirs and choice == "them" then
                 entry = { owner = e.addon, off = ME, auto = false, ownerName = e.name,
-                    note = "Who Won That's copy is off: the player picked " .. e.name .. "." }
+                    note = "Monra - Who Won That's copy is off: the player picked " .. e.name .. "." }
             elseif theirs and choice == nil and e.undecided == "them" then
                 entry = { owner = e.addon, off = ME, auto = true, ownerName = e.name,
-                    note = "Who Won That's default: it steps aside while " .. e.name .. " does it (not asked yet)." }
+                    note = "Monra - Who Won That's default: it steps aside while " .. e.name .. " does it (not asked yet)." }
             end
             if entry then
                 entry.feature, entry.label, entry.key = e.feature, e.label, e.key
@@ -365,14 +365,14 @@ function C.Rows()
         if choice == nil then
             note = e.undecided == "them" and L("cf_default_them", e.name) or L("cf_default_both")
         end
-        rows[#rows + 1] = { id = e.key, label = L(e.label), us = "Who Won That", them = e.name, choice = choice,
+        rows[#rows + 1] = { id = e.key, label = L(e.label), us = "Monra - Who Won That", them = e.name, choice = choice,
             asked = asked[e.key] == true, note = note }
     end
     for _, s in ipairs(SIBLINGS) do
         local ok, on = pcall(s.active)
         if ok and on then
-            rows[#rows + 1] = { id = s.feature, label = L(s.label), us = "Who Won That", them = s.ownerName,
-                auto = true, feature = s.feature, owner = s.ownerName, off = "Who Won That",
+            rows[#rows + 1] = { id = s.feature, label = L(s.label), us = "Monra - Who Won That", them = s.ownerName,
+                auto = true, feature = s.feature, owner = s.ownerName, off = "Monra - Who Won That",
                 note = L("cf_auto_note", s.ownerName) }
         end
     end
@@ -432,7 +432,7 @@ do
     local center = Center()
     if center then
         center:Register({
-            folder = ME, title = "Who Won That", command = "/wwt conflicts",
+            folder = ME, title = "Monra - Who Won That", command = "/wwt conflicts",
             Rows = C.Rows, Choose = C.Choose, MarkAsked = C.MarkAsked, NewNotes = C.NewNotes,
             -- the login line and question wait while the first-use setup guide is open
             Busy = function() return ns.db ~= nil and ns.db.setupDone == false end,

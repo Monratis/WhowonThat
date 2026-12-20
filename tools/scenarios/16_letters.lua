@@ -62,7 +62,7 @@ return {
         end
         t.eq(where.letterIcons, "Roll buttons")
         t.eq(where.rollButtons, "Roll buttons")
-        t.eq(where.language, "Who Won That")
+        t.eq(where.language, "Monra - Who Won That")
         t.eq(where.summary, "Dungeon summary")
     end },
 }

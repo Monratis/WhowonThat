@@ -240,7 +240,7 @@ local function MakeHeader(fr, title)
     name:SetShadowColor(0, 0, 0, 1)
     local sub = Text(fr)
     sub:SetPoint("TOP", name, "BOTTOM", 0, -2)
-    sub:SetText("Who Won That")
+    sub:SetText("Monra - Who Won That")
     sub:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
 end
 

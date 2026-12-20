@@ -1,4 +1,4 @@
-﻿-- Who Won That: dungeon loot summary: pop-up button and opening rules.
+﻿-- Monra - Who Won That: dungeon loot summary: pop-up button and opening rules.
 local _, ns = ...
 
 local ART, AddEdges, ClassColor, GOLD_B = ns.ART, ns.AddEdges, ns.ClassColor, ns.GOLD_B
@@ -241,7 +241,7 @@ local function BuildSummaryButton()
     b:SetScript("OnEnter", function(self)
         if GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            GameTooltip:AddLine("Who Won That")
+            GameTooltip:AddLine("Monra - Who Won That")
             if self.placing then
                 GameTooltip:AddLine(ns.L("btn_tip_placing"), 1, 1, 1, true)
                 GameTooltip:Show()

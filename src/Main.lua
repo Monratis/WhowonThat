@@ -160,7 +160,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if AddonCompartmentFrame and AddonCompartmentFrame.RegisterAddon then
             -- entry in the minimap addon menu: the loot book, like the minimap button
             AddonCompartmentFrame:RegisterAddon({
-                text = "Who Won That",
+                text = "Monra - Who Won That",
                 icon = "Interface/AddOns/WhoWonThat/icon.tga",
                 notCheckable = true,
                 func = function() SummaryCall(ns.LootBook.Toggle) end,
