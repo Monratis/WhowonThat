@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.11
+
+- The shared "Who does what" window names the /eb command of Monra - EasyBags.
+
 ## 4.29.10
 
 - New name and logo: **Monra - Who Won That**. Settings, commands and saved data stay as they were.
