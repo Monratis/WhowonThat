@@ -598,7 +598,7 @@ local needCache
 local function QuestItemNeeds()
     local qtp = QTPReady() and _G.QuestTrackerProAPI
     if not (qtp and type(qtp.GetQuestItemNeeds) == "function") then
-        return nil -- no Quest Tracker Pro, or an older one
+        return nil -- no Monra - Quest Buddy, or an older one
     end
     if needCache == nil then
         local ok, list = pcall(qtp.GetQuestItemNeeds)

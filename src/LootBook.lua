@@ -1298,7 +1298,7 @@ do
     end
     BookArt.OnFaceLearned(RedrawSoon)
     BD.SetPawnDone(RedrawSoon)
-    Defer.RedrawSoon = RedrawSoon -- also for Quest Tracker Pro's quest log changes (see OnQuestChanged)
+    Defer.RedrawSoon = RedrawSoon -- also for Monra - Quest Buddy's quest log changes (see OnQuestChanged)
 
     -- Ahead of the first open: the loot of the dungeons in your level range is loaded and Pawn is asked about it in the
     -- background, so their cards show their upgrades right away. Again a little after your gear changes (Pawn forgets

@@ -1,5 +1,5 @@
 ## Interface: 16001
-## Title: Who Won That
+## Title: Monra - Who Won That
 ## Notes: Every loot roll live in a small roll window: who picked what, the numbers spinning in, and who won. Plus a dungeon loot summary and optional group announcements. Settings: /wwt
 ## Notes-deDE: Jeder Beutewurf live in einem kleinen Würfelfenster: wer was gewählt hat, die einrollenden Zahlen und wer gewonnen hat. Dazu eine Dungeon-Beuteübersicht und optionale Gruppenansagen. Einstellungen: /wwt
 ## Notes-frFR: Chaque jet de butin en direct dans une petite fenêtre : qui a choisi quoi, les nombres qui défilent et qui a gagné. Avec un résumé du butin de donjon et des annonces au groupe en option. Options : /wwt
@@ -11,12 +11,12 @@
 ## Notes-zhCN: 在小窗口中实时观看每次拾取掷骰：谁选了什么、滚动的数字以及谁赢了。另有地下城拾取总结和可选的队伍通告。设置：/wwt
 ## Category: Loot
 ## X-License: MIT
-## OptionalDeps: Auctionator, TradeSkillMaster, Auc-Advanced, BootyBayBroker, GearQuestForever, Pawn, EllesmereUI, EllesmereUIQoL, ElvUI, Tukui, QuestTrackerPro, MonraBagSystem
+## OptionalDeps: MonraLibraries, Auctionator, TradeSkillMaster, Auc-Advanced, BootyBayBroker, GearQuestForever, Pawn, EllesmereUI, EllesmereUIQoL, ElvUI, Tukui, QuestTrackerPro, MonraBagSystem
 ## X-Conflict-Handling: auto
 ## X-Handles-Conflicts-With: MonraBagSystem, QuestTrackerPro, EllesmereUIQoL, ElvUI, Auctionator, TradeSkillMaster
 ## IconTexture: Interface/AddOns/WhoWonThat/icon.tga
 ## Author: Monratis
-## Version: 4.29.9
+## Version: 4.29.10
 ## X-Curse-Project-ID: 1807384
 ## X-Website: https://github.com/Monratis/WhowonThat
 ## SavedVariables: WhoWonThatDB

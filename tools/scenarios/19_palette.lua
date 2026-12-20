@@ -21,7 +21,7 @@ return {
         local me = solo(w)
         me.ns.Print("hello")
         local lines = me.env.DEFAULT_CHAT_FRAME.lines
-        t.eq(lines[#lines].text, me.ns.CODES.brand .. "Who Won That:|r hello")
+        t.eq(lines[#lines].text, me.ns.CODES.brand .. "Monra - Who Won That:|r hello")
     end },
 
     { "the accent color: gold by default, a preset, your own color, or the UI's", function(w, t)
@@ -61,7 +61,7 @@ return {
         w:advance(1)
         local screen = World.screen(me)
         t.has(screen, "Loot summary")
-        t.has(screen, "Who Won That")
+        t.has(screen, "Monra - Who Won That")
         t.lacks(screen, "WHO WON THAT")
         t.eq(#me.errors, 0)
     end },

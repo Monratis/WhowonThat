@@ -766,7 +766,7 @@ local function BuildGrip(f)
         self:SetAlpha(1)
         if GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine("Who Won That")
+            GameTooltip:AddLine("Monra - Who Won That")
             GameTooltip:AddLine(L("rw_tip"), 1, 1, 1, true)
             GameTooltip:Show()
         end
@@ -807,7 +807,7 @@ end
 local function BuildBoardPane(bp)
     bp.title = Text(bp, 13)
     bp.title:SetPoint("TOPLEFT", PAD + 2, -9)
-    bp.title:SetText("Who Won That")
+    bp.title:SetText("Monra - Who Won That")
     bp.sub = Text(bp, ns.SIZE.small)
     bp.sub:SetPoint("LEFT", bp.title, "RIGHT", 8, -1)
     bp.sub:SetPoint("RIGHT", bp, "RIGHT", -28, 0)

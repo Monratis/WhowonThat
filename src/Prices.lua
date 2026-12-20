@@ -1,5 +1,5 @@
 -- Who Won That: item values for the loot summary. The prices come from a price addon (Auctionator, TradeSkillMaster,
--- AuctionDB, Naowh, Forever Ledger or Booty Bay Broker), so a value is only shown when one is installed and knows the item. Nothing is shown (and
+-- AuctionDB, Naowh, Forever Ledger, Booty Bay Broker Quest Tracker Pro's own scan or Monra - Libraries), so a value is only shown when one is installed and knows the item. Nothing is shown (and
 -- nothing breaks) otherwise.
 local _, ns = ...
 
@@ -26,7 +26,27 @@ end
 local dbKeysByLink, dbKeyCount = {}, 0 -- Auctionator database keys by item link
 local priceMemory, priceCount = {}, 0 -- remembered values by item link (see ItemPrice)
 local materialMemory = {} -- remembered auction prices of disenchant materials by item ID (see DisenchantValue)
+-- Quest Tracker Pro's own auction house scan (QuestTrackerProAPI). Listed twice: first while the player picked it as
+-- the auction house scanner, else last.
+local function QTP(picked)
+    return {
+        name = "Monra - Quest Buddy",
+        present = function()
+            local api = _G.QuestTrackerProAPI
+            if type(api) ~= "table" or type(api.GetAuctionPrice) ~= "function" then
+                return nil
+            end
+            local scans = type(api.ScansAuctionHouse) == "function" and api.ScansAuctionHouse() == true
+            return scans == picked and api or nil
+        end,
+        price = function(api, link)
+            return (api.GetAuctionPrice(link))
+        end,
+    }
+end
+
 local PROVIDERS = {
+    QTP(true),
     { -- Auctionator: the last seen auction house listing
         name = "Auctionator",
         present = function()
@@ -164,6 +184,17 @@ local PROVIDERS = {
             return copper
         end,
     },
+    QTP(false),
+    { -- the prices Monra - Libraries ships (Blizzard's API, renewed twice a day): older than any scan, so last
+        name = "Blizzard AH data",
+        present = function()
+            local data = _G.MonraAHData
+            return type(data) == "table" and type(data.Price) == "function" and data.Prices() and data or nil
+        end,
+        price = function(data, link)
+            return (data.Price(link))
+        end,
+    },
 }
 
 -- True when at least one supported price addon is loaded.
@@ -182,7 +213,9 @@ local function PriceSourceActive(name)
     for _, provider in ipairs(PROVIDERS) do
         if provider.name == name then
             local ok, source = pcall(provider.present)
-            return ok and source ~= nil and source ~= false
+            if ok and source then
+                return true
+            end
         end
     end
     return false
@@ -348,6 +381,21 @@ local function WatchAuctionator()
     end)
 end
 
+-- The same for Quest Tracker Pro's scan.
+local watchingQTP = false
+local function WatchQTP()
+    local api = _G.QuestTrackerProAPI
+    if watchingQTP or type(api) ~= "table" or type(api.OnAuctionPricesChanged) ~= "function" then
+        return
+    end
+    watchingQTP = true
+    pcall(api.OnAuctionPricesChanged, function()
+        if ns.ForgetPrices then
+            ns.ForgetPrices()
+        end
+    end)
+end
+
 local function ItemPrice(link, ignoreSetting)
     if not PlainString(link)
         or (not ignoreSetting and ns.db and ns.db.showValues == false) then
@@ -359,6 +407,7 @@ local function ItemPrice(link, ignoreSetting)
         return m.best, m.source, m.auction, m.bound
     end
     WatchAuctionator()
+    WatchQTP()
     local best, source, auction, bound, loaded = ComputePrice(link)
     if loaded then -- an item still loading has no vendor price or binding yet: asked again next time
         if m then -- an expired answer: its table is filled again

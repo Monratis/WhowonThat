@@ -32,7 +32,7 @@ end
 -- What every editor needs to know about one movable frame.
 local MOVABLES = {
     {
-        key = "WWT_SummaryButton", owner = "WhoWonThat", moverName = "WhoWonThatSummaryButton", label = "Who Won That loot pop-up",
+        key = "WWT_SummaryButton", owner = "WhoWonThat", moverName = "WhoWonThatSummaryButton", label = "Monra - Who Won That loot pop-up",
         euiLabel = function() return ns.L("popup_label") end, order = 900,
         ensure = EnsureSummaryButton, preview = ShowPlacementPreview, unpreview = HideButtonPreview,
         size = function() return SUMMARY_BTN_W, SUMMARY_BTN_H end,
@@ -46,7 +46,7 @@ local MOVABLES = {
         default = { point = "TOP", x = 0, y = -12 }, -- the same spot PlaceSummaryButton falls back to
     },
     {
-        key = "WWT_RollWindow", owner = "WhoWonThatRollWindow", moverName = "WhoWonThatRollWindow", label = "Who Won That roll window",
+        key = "WWT_RollWindow", owner = "WhoWonThatRollWindow", moverName = "WhoWonThatRollWindow", label = "Monra - Who Won That roll window",
         euiLabel = function() return ns.L("rw_mover_label") end, order = 901,
         ensure = EnsureRollWindow,
         preview = function() return RollWindowPreview(true) end,
@@ -70,7 +70,7 @@ local MOVABLES = {
     },
     {
         key = "WWT_RollButtons", owner = "WhoWonThatRollButtons", moverName = "WhoWonThatRollButtons",
-        label = "Who Won That roll buttons (Need / Greed)",
+        label = "Monra - Who Won That roll buttons (Need / Greed)",
         euiLabel = function() return ns.L("rb_mover_label") end, order = 902,
         ensure = EnsureRollButtons,
         preview = function() RollButtonsPreview(true) end,
@@ -109,7 +109,7 @@ local function RegisterEllesmereUI(m)
         E.MakeUnlockElement({
             key = m.key,
             label = m.euiLabel(),
-            group = "Who Won That",
+            group = "Monra - Who Won That",
             order = m.order,
             noResize = true,
             getFrame = m.ensure,
@@ -180,7 +180,7 @@ local function RegisterSpartanUI(m)
         return false
     end
     return TakeOver(f, m, function()
-        return pcall(moveIt.CreateMover, moveIt, f, m.moverName, m.label, nil, "Who Won That")
+        return pcall(moveIt.CreateMover, moveIt, f, m.moverName, m.label, nil, "Monra - Who Won That")
     end)
 end
 

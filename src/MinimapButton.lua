@@ -43,7 +43,7 @@ local function ShowTooltip(self)
         return
     end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetText("Who Won That", 1, 0.82, 0)
+    GameTooltip:SetText("Monra - Who Won That", 1, 0.82, 0)
     GameTooltip:AddLine(ns.L("minimap_left"), 1, 1, 1)
     GameTooltip:AddLine(ns.L("minimap_right"), 1, 1, 1)
     GameTooltip:AddLine(ns.L("minimap_drag"), 0.7, 0.7, 0.7)

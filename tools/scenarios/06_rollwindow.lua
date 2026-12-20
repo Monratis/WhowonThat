@@ -68,7 +68,7 @@ return {
         w:drop(1, item(25, "Worn Shortsword")):roll("Brakk", "need", 74):finish("Brakk")
         w:advance(15)
         local screen = World.screen(me)
-        t.has(screen, "Who Won That")
+        t.has(screen, "Monra - Who Won That")
         t.has(screen, "Seluna") -- members without loot are listed too
         t.has(screen, "Brakk")
         t.has(screen, "74")
@@ -190,7 +190,7 @@ return {
         w:encounter(100, "Hogger")
         w:drop(100, item(25, "Worn Shortsword")):roll("Anton", "need", 77):roll("Monra", "need", 20):finish("Anton")
         w:advance(30)
-        local screen = World.screen(me)
+        local screen = World.screen(me):gsub("Monra %- Who Won That", "") -- the addon is no player
         t.has(screen, "Anton | Paladin", "the surname under the first name")
         t.eq(select(2, screen:gsub("Anton", "")), 1, "one row for Anton")
         t.eq(select(2, screen:gsub("Monra", "")), 1, "one row for Monra")

@@ -122,7 +122,7 @@ return {
         wait(w, 4)
         t.eq(rolledOn(me, 1), 2, "Greed")
         t.eq(rolledOn(me, 2), nil, "an item that is not junk is left to the player")
-        t.has(World.chatText(me, 1), "marked as junk in Monra Bag System")
+        t.has(World.chatText(me, 1), "marked as junk in Monra - EasyBags")
         t.eq(#me.errors, 0)
     end },
 
@@ -274,7 +274,7 @@ return {
         t.eq(#me.errors, 0)
     end },
 
-    { "an MBS that follows Who Won That back gives the default accent, not a loop", function(w, t)
+    { "an MBS that follows Monra - Who Won That back gives the default accent, not a loop", function(w, t)
         local mbs = FakeMBS()
         local me = group(w, { accent = "mbs" }, mbs)
         -- MBS set to "Match Who Won That": its theme is ours, and our restyle tells its listeners
@@ -306,20 +306,20 @@ return {
     -- ----- feature 10: the Integrations page -----
     { "Integrations lists MBS (active / missing / broken) and the link buttons name their site", function(w, t)
         local me = group(w, nil, FakeMBS())
-        local e = entry(me, "Monra Bag System")
+        local e = entry(me, "Monra - EasyBags")
         t.ok(e ~= nil, "MBS row")
         t.eq(me.ns.Integrations.Status(e), "active")
         t.eq(e.url, "https://www.curseforge.com/wow/addons/monra-bag-system")
         t.eq(me.ns.L(e.feature), "Junk auto roll, bag and bank counts, shared accent")
         local I = me.ns.Integrations
-        t.eq(I.LinkLabel(entry(me, "Quest Tracker Pro").url), "CurseForge", "Quest Tracker Pro's link")
+        t.eq(I.LinkLabel(entry(me, "Monra - Quest Buddy").url), "CurseForge", "Monra - Quest Buddy's link")
         t.eq(I.LinkLabel(e.url), "CurseForge")
         t.eq(I.LinkLabel(entry(me, "ElvUI").url), "tukui.org")
         local none = w:addClient({ name = "Seluna", class = "PRIEST" })
-        t.eq(none.ns.Integrations.Status(entry(none, "Monra Bag System")), "missing")
+        t.eq(none.ns.Integrations.Status(entry(none, "Monra - EasyBags")), "missing")
         local broken = w:addClient({ name = "Brakk", class = "WARRIOR",
             globals = { MonraBagSystemAPI = FakeMBS("error").api } })
-        t.eq(broken.ns.Integrations.Status(entry(broken, "Monra Bag System")), "active", "the API table is there")
+        t.eq(broken.ns.Integrations.Status(entry(broken, "Monra - EasyBags")), "active", "the API table is there")
         t.eq(#me.errors + #none.errors + #broken.errors, 0)
     end },
 }

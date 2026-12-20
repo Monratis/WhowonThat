@@ -147,7 +147,7 @@ return {
         t.eq(#me.errors + #none.errors, 0)
     end },
 
-    { "a burst of Quest Tracker Pro quest log updates redraws the open loot book once", function(w, t)
+    { "a burst of Monra - Quest Buddy quest log updates redraws the open loot book once", function(w, t)
         local hooks, needAsks = {}, 0
         local qtp = {
             version = 1,

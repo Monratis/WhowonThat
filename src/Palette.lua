@@ -18,7 +18,7 @@ local COLORS = {
     need = { 1, 0.616, 0.302 },    -- ff9d4d
     greed = { 0.435, 0.718, 1 },   -- 6fb7ff
     pass = { 0.66, 0.66, 0.66 },
-    brand = { 0.35, 0.78, 0.98 },  -- "Who Won That:" in front of the addon's chat lines
+    brand = { 0.35, 0.78, 0.98 },  -- "Monra - Who Won That:" in front of the addon's chat lines
     party = { 0.67, 0.67, 1 },     -- the game's party chat color
 }
 

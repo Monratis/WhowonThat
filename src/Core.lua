@@ -61,7 +61,7 @@ local DEFAULTS = {
     autoUnusable = "greed", -- auto roll on items your class would not use (ninja loot): "off", "greed" or "pass"
     autoGreedBelow = 100, -- auto Greed on items worth less than this many silver (0 = off); never auto Need
     autoJunk = true,    -- auto Greed on materials, gems, consumables and gear below the item level you wear
-    autoMarkedJunk = "greed", -- with Monra Bag System: auto roll on items marked as junk there: "off", "greed" or "pass"
+    autoMarkedJunk = "greed", -- with Monra - EasyBags: auto roll on items marked as junk there: "off", "greed" or "pass"
     autoDelay = 20,     -- seconds the countdown on a button runs before an auto roll is made
     masterLootAlert = true, -- warn when the group turns Master Loot on or off (and on joining a group that uses it)
 }
@@ -89,7 +89,7 @@ local function Emit(frame, text, chatType)
 end
 
 local function Print(msg)
-    Emit(DEFAULT_CHAT_FRAME, ns.CODES.brand .. "Who Won That:|r " .. msg, "SYSTEM")
+    Emit(DEFAULT_CHAT_FRAME, ns.CODES.brand .. "Monra - Who Won That:|r " .. msg, "SYSTEM")
 end
 
 -- Turns a Blizzard format string (e.g. "%s won: %s") into a language-independent Lua pattern

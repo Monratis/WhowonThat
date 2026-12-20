@@ -239,7 +239,7 @@ local function RegisterPanel()
     end
     local hasSlider = Settings.CreateSlider and Settings.CreateSliderOptions
 
-    local main = Settings.RegisterVerticalLayoutCategory("Who Won That")
+    local main = Settings.RegisterVerticalLayoutCategory("Monra - Who Won That")
     ns.settingsCategory = main
 
     local function Layout(category)

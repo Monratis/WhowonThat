@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.29.10
+
+- New name and logo: **Monra - Who Won That**. Settings, commands and saved data stay as they were.
+- Item values can come from Monra - Quest Buddy's auction scan.
+- With Monra - Libraries installed, its auction prices fill in when no price addon knows the item.
+
 ## 4.29.9
 
 - **Every loot change by the group leader is announced**: a card at the top of the screen, a sound and a chat line when the leader changes the loot method, the master looter or the loot threshold. Before, only Master Loot turning on or off raised the alert. The setting is now called "Warn about loot method changes".

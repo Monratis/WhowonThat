@@ -27,6 +27,7 @@ end
 local GROUPS = {
     { header = "int_hdr_prices", feature = "int_feat_price", icon = "Interface\\Icons\\INV_Misc_Coin_01", entries = {
         { name = "Auctionator", folder = "Auctionator", active = PriceSource("Auctionator"), url = CURSE .. "auctionator" },
+        { name = "Monra - Quest Buddy", folder = "QuestTrackerPro", active = PriceSource("Monra - Quest Buddy"), url = CURSE .. "qtp" },
         { name = "TradeSkillMaster", folder = "TradeSkillMaster", active = PriceSource("TSM"), url = CURSE .. "tradeskill-master" },
         { name = "AuctionDB (AHDB)", folder = "AuctionDB", active = PriceSource("AuctionDB"), url = CURSE .. "auction-house-database" },
         { name = "Naowh Forever", folder = "NaowhForever", active = PriceSource("Naowh"), url = CURSE .. "naowhforever" },
@@ -49,9 +50,9 @@ local GROUPS = {
     } },
     -- the author's companion addons; an entry's own icon stands in while its addon is not installed
     { header = "int_hdr_companions", icon = "Interface\\GossipFrame\\AvailableQuestIcon", entries = {
-        { name = "Quest Tracker Pro", folder = "QuestTrackerPro", feature = "int_feat_quests", active = Global("QuestTrackerProAPI"),
+        { name = "Monra - Quest Buddy", folder = "QuestTrackerPro", feature = "int_feat_quests", active = Global("QuestTrackerProAPI"),
             url = CURSE .. "qtp" },
-        { name = "Monra Bag System", folder = "MonraBagSystem", feature = "int_feat_mbs", active = Global("MonraBagSystemAPI"),
+        { name = "Monra - EasyBags", folder = "MonraBagSystem", feature = "int_feat_mbs", active = Global("MonraBagSystemAPI"),
             icon = "Interface\\Icons\\INV_Misc_Bag_08", url = CURSE .. "monra-bag-system" },
     } },
 }
