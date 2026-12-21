@@ -26,6 +26,9 @@ ignore:
   - "*.gif"
   - "*.zip"
 
+required-dependencies:
+  - monralib
+
 optional-dependencies:
   - monra-bag-system
   - qtp

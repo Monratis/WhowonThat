@@ -1,6 +1,6 @@
 -- Handled conflicts (cross-addon conflict protocol 1): the automatic yields to the companion addons, the player's
 -- choice with other addons (asked once, nothing changed before the answer), the API entries, /wwt conflicts, and Who
--- Won That's provider for the shared "who does what" window (libs/MonraConflictCenter.lua): its rows, choices, the
+-- Won That's provider for the shared "who does what" window (../MonraLibraries/Libs/MonraConflictCenter.lua): its rows, choices, the
 -- once-per-character chat line and the window itself.
 local World = require("world")
 
@@ -175,7 +175,7 @@ return {
         t.has(chat(a), "Who does what:")
         t.has(chat(a), "Type /wwt conflicts to see who does what.")
         t.eq(shown(a), false, "an automatic one opens no window")
-        t.eq(a.ns.db.conflictSig, "tooltip.bankCount>MonraBagSystem", "the signature is saved")
+        t.eq(a.ns.db.conflictTold["tooltip.bankCount>MonraBagSystem"], true, "what was told is saved")
         a.advance(30)
         t.eq(count(chat(a), line), 1, "not repeated in the session")
         local saved, char = a.reload()
@@ -213,7 +213,7 @@ return {
         row.us:GetScript("OnClick")(row.us)
         t.eq(c.ns.db.conflictChoice.rollButtons_eui, "us")
         t.eq(eui.cfg.enabled, false, "their roll list is off")
-        t.eq(c.ns.accountDB.conflictMarks.rollButtons_eui, true, "their old value is kept")
+        t.eq(c.ns.accountDB.conflictMarks.rollButtons_eui.value, true, "their old value is kept")
         t.ok(window(c).reload:IsShown(), "the window offers the reload")
         row = windowRow(c, label)
         t.eq(row.us.selected, true, "Monra - Who Won That is lit")
@@ -246,7 +246,7 @@ return {
         a.advance(8)
         t.ok(shown(a), "asked the first time")
         window(a):Hide() -- closed without an answer: the default stays
-        t.eq(a.ns.db.conflictChoice, nil, "no answer saved")
+        t.eq(next(a.ns.db.conflictChoice or {}), nil, "no answer saved")
         local saved, char = a.reload()
         local b = me(w, { EllesmereUI = eui.global }, saved, char)
         b.advance(8)
@@ -278,7 +278,7 @@ return {
         t.eq(c.ns.Conflicts.Yields("roll.buttons"), true, "default: ElvUI keeps them")
         c.ns.Conflicts.Choose("rollButtons_elvui", "us")
         t.eq(engine.private.general.lootRoll, false)
-        t.eq(c.ns.db.conflictMarks.rollButtons_elvui, true, "kept per character")
+        t.eq(c.ns.db.conflictMarks.rollButtons_elvui.value, true, "kept per character")
         c.ns.Conflicts.Choose("rollButtons_elvui", "them")
         t.eq(engine.private.general.lootRoll, true)
     end },
@@ -333,8 +333,8 @@ return {
         local saved = a.reload()
         local alt = w:addClient({ name = "Altie", class = "PRIEST", globals = { EllesmereUI = eui.global },
             savedVariables = saved })
-        t.eq(alt.ns.db.conflictChoice, nil, "no choice")
-        t.eq(alt.ns.db.conflictAsked, nil, "not marked as asked")
+        t.eq(next(alt.ns.db.conflictChoice or {}), nil, "no choice")
+        t.eq(next(alt.ns.db.conflictAsked or {}), nil, "not marked as asked")
     end },
     { "the Integrations page shows the counts and a button to the shared window", function(w, t)
         local mbs = FakeMBS(true)
@@ -378,9 +378,9 @@ return {
         t.eq(r.asked, false)
         t.eq(r.auto, nil)
         t.eq(rowOf(c, "rollResults_eui"), nil, "their roll results are off: no conflict, no row")
-        local s = rowOf(c, "tooltip.bankCount")
+        local s = rowOf(c, "tooltip.bankCount>WhoWonThat")
         t.eq(s.auto, true)
-        t.eq(s.them, "Monra - EasyBags")
+        t.eq(s.owner, "Monra - EasyBags")
         t.eq(s.note, "Monra - EasyBags does it, so Monra - Who Won That leaves its own copy out.")
         c.ns.Conflicts.MarkAsked("rollButtons_eui")
         c.ns.Conflicts.MarkAsked("tooltip.bankCount") -- not a question: ignored
@@ -412,7 +412,7 @@ return {
     { "NewNotes: each automatic one once, the signature saved", function(w, t)
         local mbs = FakeMBS(true)
         local c = me(w, { MonraBagSystemAPI = mbs.api }, nil, nil)
-        c.ns.db.conflictSig = nil
+        c.ns.db.conflictTold = nil
         local notes = c.ns.Conflicts.NewNotes()
         t.eq(#notes, 1)
         t.eq(notes[1], "Bank count in item tooltips is off in Monra - Who Won That: Monra - EasyBags does it already.")
@@ -421,7 +421,7 @@ return {
         notes = c.ns.Conflicts.NewNotes()
         t.eq(#notes, 1, "only the new one")
         t.has(notes[1], "Monra - Quest Buddy")
-        t.eq(c.ns.db.conflictSig, "tooltip.bankCount>MonraBagSystem;tooltip.partyQuestProgress>QuestTrackerPro")
+        t.ok(c.ns.db.conflictTold["tooltip.bankCount>MonraBagSystem"] and c.ns.db.conflictTold["tooltip.partyQuestProgress>QuestTrackerPro"], "both saved")
         t.eq(#c.ns.Conflicts.NewNotes(), 0)
     end },
     { "the shared window: one window for every addon's rows, in sections, one chat line", function(w, t)
@@ -462,7 +462,7 @@ return {
         t.ok(bags.them.selected, "the answer shows on the row")
         center(c):Open()
         t.ok(windowRow(c, "Bags").them.selected, "opened again: the answer shows in its addon's section")
-        t.eq(c.ns.db.conflictChoice, nil, "Monra - Who Won That's choices untouched")
+        t.eq(next(c.ns.db.conflictChoice or {}), nil, "Monra - Who Won That's choices untouched")
         local ask, chosen, auto = center(c):Collect()
         t.eq(#ask, 1)
         t.eq(#chosen, 1)

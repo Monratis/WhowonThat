@@ -458,7 +458,12 @@ function Wow.new(opts)
             if client.onSendChat then client.onSendChat(client, msg) end
         end,
     }
-    env.C_AddOns = { GetAddOnMetadata = function(_, field) return client.toc and client.toc[field] end }
+    -- an addon counts as loaded when a scenario has defined its global
+    local ADDON_GLOBALS = { EllesmereUIQoL = "EllesmereUI", ElvUI = "ElvUI", Auctionator = "Auctionator",
+        TradeSkillMaster = "TSM_API", ["Auc-Advanced"] = "AucAdvanced", MonraBagSystem = "MonraBagSystemAPI",
+        QuestTrackerPro = "QuestTrackerProAPI" }
+    env.C_AddOns = { GetAddOnMetadata = function(_, field) return client.toc and client.toc[field] end,
+        IsAddOnLoaded = function(name) return env[ADDON_GLOBALS[name] or ""] ~= nil end }
     env.GetAddOnMetadata = nil
 
     -- ----- world: instance, encounter journal, map -----
@@ -789,6 +794,10 @@ function Wow.new(opts)
         end
         for k, v in pairs(opts.toc or {}) do -- a scenario can pretend to run another version
             client.toc[k] = v
+        end
+        for _, lib in ipairs({ "MonraConflictCenter", "MonraConflicts" }) do
+            local chunk = assert(loadfile(root .. "/../MonraLibraries/Libs/" .. lib .. ".lua", "t", env))
+            chunk("MonraLibraries", {})
         end
         for _, f in ipairs(files) do
             local chunk, err = loadfile(root .. "/" .. f, "t", env)

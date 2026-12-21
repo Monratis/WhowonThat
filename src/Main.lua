@@ -15,7 +15,8 @@ local ACCOUNT_KEYS = { runLog = true, wishlist = true, bossLooks = true, newestV
     conflictMarks = true }
 -- Kept by each character alone, never handed to a new character through the template: the answers about features
 -- another addon does too, and which of those this character was told about (see Conflicts.lua).
-local CHARACTER_ONLY = { conflictChoice = true, conflictAsked = true, conflictSig = true, conflictMarks = true }
+local CHARACTER_ONLY = { conflictChoice = true, conflictAsked = true, conflictSig = true, conflictMarks = true,
+    conflictTold = true, conflictMigrated = true }
 
 local function CopyTable(t)
     local out = {}

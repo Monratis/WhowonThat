@@ -36,13 +36,16 @@ jobs:
 
       - name: Compile & Check Lua Syntax (.toc + src)
         run: |
-          for f in libs/*.lua src/*.lua src/locales/*.lua; do
+          for f in src/*.lua src/locales/*.lua; do
             echo "$f"
             luac -p "$f" || exit 1
           done
 
       - name: Check for Lua the game lacks
         run: lua tools/checklua.lua
+
+      - name: Get Monra - Libraries (a required dependency; the tests load it)
+        run: git clone --depth 1 https://github.com/Monratis/MonraLibraries.git ../MonraLibraries
 
       - name: Run addon load test
         run: lua tools/loadtest.lua
