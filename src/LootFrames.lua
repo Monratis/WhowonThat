@@ -300,7 +300,11 @@ local function MakeRow(parent)
     local row = CreateFrame("Frame", nil, parent or prompt, TEMPLATE)
     row:SetHeight(ROW_H)
     Theme.Panel(row)
-    row.wash = row:CreateTexture(nil, "BACKGROUND", nil, 2)
+    -- A skin fades every texture of a frame it registered (EllesmereUI's restrip runs on each loot open, and on mail
+    -- and calendar updates). Ours live on a child frame, which is not a region of the row, so they stay visible.
+    row.fx = CreateFrame("Frame", nil, row)
+    row.fx:SetAllPoints(row)
+    row.wash = row.fx:CreateTexture(nil, "BACKGROUND", nil, 2)
     row.wash:SetPoint("TOPLEFT", 2, -2)
     row.wash:SetPoint("TOPRIGHT", -2, -2)
     row.wash:SetPoint("BOTTOMLEFT", 2, 2)
@@ -334,30 +338,30 @@ local function MakeRow(parent)
         b.letter:Hide()
         row.buttons[i] = b
     end
-    row.name = row:CreateFontString(nil, "OVERLAY")
+    row.name = row.fx:CreateFontString(nil, "OVERLAY")
     Theme.SetFont(row.name, 15)
     row.name:SetWordWrap(false)
     row.name:SetJustifyH("LEFT")
     row.name:SetPoint("LEFT", row.slot, "RIGHT", 10, 0)
     -- the auction house value, on the name's line at its right end (with a price addon that knows the item)
-    row.value = row:CreateFontString(nil, "OVERLAY")
+    row.value = row.fx:CreateFontString(nil, "OVERLAY")
     Theme.SetFont(row.value, 13, true)
     row.value:SetWordWrap(false)
     row.value:SetJustifyH("RIGHT")
-    row.chosen = row:CreateFontString(nil, "OVERLAY")
+    row.chosen = row.fx:CreateFontString(nil, "OVERLAY")
     Theme.SetFont(row.chosen, 14)
     row.chosen:SetPoint("CENTER", row, "TOP", 0, -(BTN_TOP + BTN / 2)) -- where the buttons were
-    row.barBg = row:CreateTexture(nil, "ARTWORK")
+    row.barBg = row.fx:CreateTexture(nil, "ARTWORK")
     row.barBg:SetHeight(BAR_H)
     row.barBg:SetPoint("TOPLEFT", row, "TOPLEFT", 5, -BAR_TOP)
     row.barBg:SetPoint("TOPRIGHT", row, "TOPRIGHT", -5, -BAR_TOP)
     row.barBg:SetColorTexture(1, 1, 1, 0.07)
-    row.bar = row:CreateTexture(nil, "ARTWORK", nil, 1)
+    row.bar = row.fx:CreateTexture(nil, "ARTWORK", nil, 1)
     row.bar:SetHeight(BAR_H)
     row.bar:SetPoint("LEFT", row.barBg, "LEFT")
-    row.edge = RollFX.NewEdge(row) -- a thin edge in the item's colour, as the roll window's
-    row.motes = RollFX.NewEmitter(row, 12) -- the sparkles around the icon
-    row.rays = RollFX.NewRays(row, row.slot, SLOT * 1.6) -- the rays behind it, as the roll window's
+    row.edge = RollFX.NewEdge(row.fx) -- a thin edge in the item's colour, as the roll window's
+    row.motes = RollFX.NewEmitter(row.fx, 12) -- the sparkles around the icon
+    row.rays = RollFX.NewRays(row.fx, row.slot, SLOT * 1.6) -- the rays behind it, as the roll window's
     row.fadeIn = Anim.MakePop(row, 1, 0.16)
     row.chosenPop = Anim.MakePop(row.chosen, 1.3, 0.22)
     return row
