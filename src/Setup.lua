@@ -445,7 +445,7 @@ function Pages.buttons(p)
         return
     end
     -- the roll buttons as they will look: an upgrade (Pawn's arrow), and junk an auto rule would Greed
-    local box = PreviewBox(p, 2 * 52 + 4 + 34)
+    local box = PreviewBox(p, 2 * (ns.ROLL_BUTTONS_ROW_H or 52) + 4 + 34)
     local upgrade = ns.LootFrames.SampleRow(box)
     upgrade:SetPoint("TOP", box, "TOP", 0, -6)
     local junk = ns.LootFrames.SampleRow(box)

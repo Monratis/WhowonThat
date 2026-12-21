@@ -75,7 +75,13 @@ local MOVABLES = {
         ensure = EnsureRollButtons,
         preview = function() RollButtonsPreview(true) end,
         unpreview = function() RollButtonsPreview(false) end,
-        size = function() return ns.ROLL_BUTTONS_W, ns.ROLL_BUTTONS_PREVIEW_H end,
+        size = function()
+            local f = EnsureRollButtons()
+            if f then
+                return f:GetWidth(), ns.ROLL_BUTTONS_PREVIEW_H
+            end
+            return ns.ROLL_BUTTONS_W, ns.ROLL_BUTTONS_PREVIEW_H
+        end,
         store = StoreRollBtnPos, saved = function() return ns.db and ns.db.rollBtnPos end,
         clear = ClearRollBtnPos,
         apply = PlaceRollButtons,
