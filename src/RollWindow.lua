@@ -493,11 +493,43 @@ function Follow.Later()
     end)
 end
 
+-- The game has decided: nothing is left to wait for, so every number lands at once and the board is final. The
+-- landings still scheduled find the board settled (see Settle) and add nothing, so the list no longer keeps moving
+-- and re-sorting behind a winner that is already named.
+local function SettleNow(d)
+    if d.instant then
+        return
+    end
+    d.instant = true
+    local now = GetTime()
+    d.lastLanding = now
+    d.nextLand = now
+    for _, p in ipairs(d.list) do
+        if p.roll then
+            p.shown = true
+        end
+        if p.tieRolls then
+            p.tieShown = #p.tieRolls
+        end
+    end
+    d.leader = Leader(d)
+    if d.suspenseOn then
+        Rarity.SuspenseOn(d, false)
+    end
+end
+
 local function Settle(d, p)
     if d.retired then
         return
     end
     p.shown = true
+    if d.instant then -- the board is final: a late number lands without a show
+        d.leader = Leader(d)
+        if d == current and RW.Win() then
+            RenderRoll()
+        end
+        return
+    end
     local leader = Leader(d)
     local before = d.leader
     local newLeader = leader == p and before ~= nil and before ~= p
@@ -574,6 +606,15 @@ local function ScheduleReveals(d)
     if #fresh == 0 then
         return
     end
+    if d.instant then -- the board is final: a number that arrives late is shown at once
+        local now = GetTime()
+        for _, p in ipairs(fresh) do
+            p.revealAt = now
+            p.shown = true
+        end
+        d.leader = Leader(d)
+        return
+    end
     if #fresh > 1 then
         for i = #fresh, 2, -1 do
             local j = math.random(i)
@@ -626,6 +667,12 @@ function Tie.Settle(d, p, level)
     end
     p.tieShown = math.max(p.tieShown or 0, level)
     d.leader = Leader(d)
+    if d.instant then -- the board is final: the extra roll lands without a show
+        if d == current and RW.Win() then
+            RenderRoll()
+        end
+        return
+    end
     local win = RW.Win()
     if d == current and win then
         RenderRoll()
@@ -644,6 +691,14 @@ end
 -- Extra rolls that arrived since the last call: once every number of the drop has landed and the tie has been
 -- on screen a moment, they spin one after another; a tie again in the extra rolls waits for the round before it.
 function Tie.Schedule(d)
+    if d.instant then -- the board is final: an extra roll that arrives late is shown at once
+        for _, p in ipairs(d.list) do
+            if p.tieRolls then
+                p.tieShown = #p.tieRolls
+            end
+        end
+        return
+    end
     local now = GetTime()
     d.tieRoundEnd = d.tieRoundEnd or {}
     local level = 1
@@ -662,7 +717,7 @@ function Tie.Schedule(d)
                 d.lastLanding = math.max(d.lastLanding or 0, t + Tie.SPIN)
                 local landed = level
                 After(t - now, function()
-                    if d == current and not d.retired then
+                    if d == current and not d.retired and not d.instant then
                         RenderRoll() -- the number before it moves left of the box ("55 » 40 »")
                         StartAnimating()
                     end
@@ -685,6 +740,11 @@ function Tie.Schedule(d)
 end
 
 local function Present(d)
+    -- The game has decided: the board is final at once, no landing left to watch. A demo (/wwt demo, /wwt test)
+    -- and a replay from the chat line are samples that exist to be watched, so they keep their reels.
+    if d.done and not d.demo and not d.replay then
+        SettleNow(d)
+    end
     ScheduleReveals(d)
     Tie.Schedule(d)
     if d.done and not d.celebrateAt then

@@ -1159,6 +1159,12 @@ local function MissedBy(d)
     return "  " .. ns.CODES.bad .. L("rw_missed", diff) .. "|r"
 end
 
+-- The game has decided and nothing is still to land: the winner can be named at once, while the numbers are still
+-- landing. An extra roll still to land (a tie) keeps the result quiet: the game may still name someone else.
+local function Decided(d)
+    return d.done == true and not RW.TiePending(d) and (d.winner ~= nil or d.allPassed == true)
+end
+
 local function StatusText(d)
     if d.master and not d.done then -- put up by the master looter: the group types /roll
         local rolled = 0
@@ -1169,7 +1175,7 @@ local function StatusText(d)
         end
         return ns.CODES.caution .. L("rw_ml_roll", rolled) .. "|r"
     end
-    if d.master and d.celebrated then -- handed out by the master looter
+    if d.master and (d.celebrated or Decided(d)) then -- handed out by the master looter
         local w = d.winner
         if w and w.isSelf then
             local r, g, b = Theme.Accent()
@@ -1177,7 +1183,7 @@ local function StatusText(d)
         end
         return L("rw_ml_to", w and ClassText(ns.DisplayName(w.full), w.class) or "?")
     end
-    if d.celebrated then
+    if d.celebrated or Decided(d) then
         if d.allPassed or not d.winner then
             return MUTED .. L("rw_all_passed") .. "|r"
         end
@@ -1434,7 +1440,7 @@ function RenderRoll()
     local look = d.look
     local tier = look.tier
     local state = StatusText(d)
-    local won = d.celebrated == true
+    local won = d.celebrated == true or Decided(d)
     rp.status:SetShown(not won)
     rp.win:SetShown(won)
     if won then
@@ -1791,16 +1797,22 @@ local function Tick(self, elapsed)
             local row = p.row
             if row and row:IsShown() then
                 if row.y ~= row.ty then
-                    busy = true
-                    local rising = row.ty < row.y
-                    row.y = row.y + (row.ty - row.y) * math.min(1, elapsed * 14)
-                    if math.abs(row.ty - row.y) < 0.5 then
+                    if d.instant then -- the board is final: rows take their place at once
                         row.y = row.ty
                         row:SetFrameLevel(baseLevel + 1)
+                        PlaceRow(row)
                     else
-                        row:SetFrameLevel(baseLevel + (rising and 4 or 1))
+                        busy = true
+                        local rising = row.ty < row.y
+                        row.y = row.y + (row.ty - row.y) * math.min(1, elapsed * 14)
+                        if math.abs(row.ty - row.y) < 0.5 then
+                            row.y = row.ty
+                            row:SetFrameLevel(baseLevel + 1)
+                        else
+                            row:SetFrameLevel(baseLevel + (rising and 4 or 1))
+                        end
+                        PlaceRow(row)
                     end
-                    PlaceRow(row)
                 end
                 if p.revealAt and not p.shown then
                     busy = true
