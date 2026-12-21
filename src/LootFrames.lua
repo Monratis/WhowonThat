@@ -1445,4 +1445,5 @@ ns.EnsureRollButtons, ns.RollButtonsPreview, ns.PlaceRollButtons = EnsurePrompt,
 end
 ns.StoreRollBtnPos, ns.ClearRollBtnPos = StorePos, ClearPos
 ns.ROLL_BUTTONS_W, ns.ROLL_BUTTONS_PREVIEW_H = PROMPT_W, PREVIEW_H
+ns.RollButtonsWidth = SavedWidth -- the width the window takes, for a layout editor's mover
 ns.ROLL_BUTTONS_ROW_H = ROW_H -- one item's height, for the setup guide's preview box
