@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.12
+
+- Monra - Libraries is now a required dependency (install it from CurseForge); the addon's own copy of the "who does what" conflict handling is gone, the shared one is used.
+
 ## 4.29.11
 
 - The shared "Who does what" window names the /eb command of Monra - EasyBags.

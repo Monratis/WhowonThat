@@ -213,7 +213,7 @@ local function OpenMinValuePopup()
 end
 
 -- Slider whose value label is made by `format` (money, seconds, ...).
-local function AddSlider(category, key, label, tooltip, min, max, step, format)
+local function AddSlider(Settings, category, key, label, tooltip, min, max, step, format)
     local setting = Settings.RegisterAddOnSetting(category, "WWT_" .. key:upper(), key, ns.db,
         Settings.VarType.Number, label, DEFAULTS[key])
     local options = Settings.CreateSliderOptions(min, max, step)
@@ -232,7 +232,14 @@ end
 
 -- The panel is split into pages (the addon's entry in the options list, with one sub-page per topic), so each
 -- page stays short. A game without sub-pages gets everything on one page, each page's name as a section header.
-local function RegisterPanel()
+local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of the game's panel
+    if not api and MonraHub and MonraHub.OpenAt then return end -- the hub is the only settings window then
+    local Settings = api and api.Settings or _G.Settings
+    local SettingsPanel = api and api.SettingsPanel or _G.SettingsPanel
+    local CreateSettingsListSectionHeaderInitializer = api and api.CreateSettingsListSectionHeaderInitializer
+        or _G.CreateSettingsListSectionHeaderInitializer
+    local CreateSettingsButtonInitializer = api and api.CreateSettingsButtonInitializer
+        or _G.CreateSettingsButtonInitializer
     if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterAddOnSetting
         and Settings.CreateCheckbox and Settings.CreateDropdown and Settings.CreateControlTextContainer) then
         return
@@ -240,10 +247,10 @@ local function RegisterPanel()
     local hasSlider = Settings.CreateSlider and Settings.CreateSliderOptions
 
     local main = Settings.RegisterVerticalLayoutCategory("Monra - Who Won That")
-    ns.settingsCategory = main
+    if not api then ns.settingsCategory = main end
 
     local function Layout(category)
-        local panel = _G.SettingsPanel
+        local panel = SettingsPanel
         local layout = panel and panel.GetLayout and panel:GetLayout(category)
         return layout and layout.AddInitializer and layout or nil
     end
@@ -311,7 +318,8 @@ local function RegisterPanel()
     end)
     AddBool(main, "minimapButton", L("minimap_opt"), L("minimap_opt_tip"), ON_CHANGE.minimapButton)
     Header(main, L("hdr_look"))
-    _, accentSetting = AddChoice(main, "accent", L("accent"), L("accent_tip"), AccentChoices(), ON_CHANGE.accent)
+    local _, accent = AddChoice(main, "accent", L("accent"), L("accent_tip"), AccentChoices(), ON_CHANGE.accent)
+    if not api then accentSetting = accent end
     AddButton(main, L("accent_custom"), L("accent_pick"), PickAccentColor, L("accent_pick_tip"))
     AddButton(main, L("rw_demo_name"), L("rw_demo"), function() SummaryCall(ns.RollWindow.Demo) end, L("rw_demo_tip"))
     -- (Setup.lua loads after this file; the panel is registered once every file has loaded)
@@ -322,7 +330,7 @@ local function RegisterPanel()
     AddBool(window, "rollWindow", L("window_opt"), L("window_opt_tip"), ON_CHANGE.rollWindow)
     if hasSlider then
         -- how long a result stays before the window fades away (0 = never)
-        AddSlider(window, "rollWinFade", L("rw_fade"), L("rw_fade_tip"), 0, 60, 5, function(v)
+        AddSlider(Settings, window, "rollWinFade", L("rw_fade"), L("rw_fade_tip"), 0, 60, 5, function(v)
             return v <= 0 and L("rw_fade_never") or L("rw_fade_seconds", v)
         end)
     end
@@ -349,8 +357,8 @@ local function RegisterPanel()
         })
     end
     if hasSlider then
-        AddSlider(buttons, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip", ns.AutoRoll.Delay()), 0, 500, 5, Money)
-        AddSlider(buttons, "autoDelay", L("auto_delay"), L("auto_delay_tip"), 3, 60, 1, function(v)
+        AddSlider(Settings, buttons, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip", ns.AutoRoll.Delay()), 0, 500, 5, Money)
+        AddSlider(Settings, buttons, "autoDelay", L("auto_delay"), L("auto_delay_tip"), 3, 60, 1, function(v)
             return L("rw_fade_seconds", v)
         end)
     end
@@ -414,15 +422,18 @@ local function RegisterPanel()
         minTip = minTip .. "\n\n" .. ns.CODES.bad .. L("min_value_missing") .. "|r"
     end
     if hasSlider then
-        minValueSetting = AddSlider(summary, "minValueSilver", L("min_value"), minTip, 0, MIN_VALUE_MAX, 5, Money)
+        local minSetting = AddSlider(Settings, summary, "minValueSilver", L("min_value"), minTip, 0, MIN_VALUE_MAX, 5, Money)
+        if not api then minValueSetting = minSetting end
     end
     AddButton(summary, L("min_value"), L("min_value_btn"), OpenMinValuePopup, L("min_value_tip"))
     AddButton(summary, L("btn_move_name"), L("btn_move"), ns.MoveSummaryButton, L("btn_move_tip"))
     AddButton(summary, L("btn_reset_name"), L("btn_reset"), ns.ResetSummaryButtonPos, L("btn_reset_tip"))
 
-    ns.RegisterIntegrations(main)
+    if not api then ns.RegisterIntegrations(main) end
     Settings.RegisterAddOnCategory(main)
 end
+
+if MonraHub then MonraHub:Register("WhoWonThat", RegisterPanel) end
 
 -- ===== shared with the other files =====
 ns.eventFrame = f

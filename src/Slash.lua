@@ -138,6 +138,7 @@ end
 
 -- Opens Esc > Options > AddOns > Who Won That. Returns false if the panel is unavailable.
 local function OpenPanel()
+    if MonraHub and MonraHub.OpenAt then return MonraHub:OpenAt("WhoWonThat") end
     if ns.settingsCategory and Settings and Settings.OpenToCategory then
         Settings.OpenToCategory(ns.settingsCategory:GetID())
         return true
