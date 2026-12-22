@@ -1219,7 +1219,7 @@ local function ToastDefaultY()
 end
 
 local function Dismiss(self, button)
-    if button == "RightButton" then
+    if button == "RightButton" and self.hideAt then -- the layout preview has no time to leave at
         self.hideAt = math.min(self.hideAt, GetTime())
     end
 end

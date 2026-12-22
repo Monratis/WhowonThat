@@ -1285,7 +1285,7 @@ local function Replay(old)
     d.replay = true
     for _, o in ipairs(old.list) do
         local p = { full = o.full, short = o.short, order = o.order, class = o.class, isSelf = o.isSelf,
-            st = o.st, roll = o.roll, tieRolls = o.tieRolls, out = o.out }
+            st = o.st, roll = o.roll, rollTop = o.rollTop, tieRolls = o.tieRolls, out = o.out }
         d.players[p.short] = p
         d.list[#d.list + 1] = p
         if o == old.winner then

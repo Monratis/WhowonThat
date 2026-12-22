@@ -203,6 +203,8 @@ return {
         t.ok(shown(me, "WhoWonThatLootToast"), "a stand-in to grab")
         frames(w, me, 400)
         t.ok(shown(me, "WhoWonThatLootToast"), "it does not fade while the editor is open")
+        f:GetScript("OnMouseUp")(f, "RightButton") -- no message has played yet: nothing to dismiss, no error
+        t.ok(shown(me, "WhoWonThatLootToast"))
         ns.StoreToastPos("TOP", "TOP", 10, -90)
         ns.LootToastPreview(false)
         t.ok(not shown(me, "WhoWonThatLootToast"))

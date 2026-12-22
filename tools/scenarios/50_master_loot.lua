@@ -169,6 +169,23 @@ return {
         rp.dice:GetScript("OnClick")(rp.dice)
         t.eq(rolled and rolled[2], 10, "the dice rolls 1-10")
     end },
+    { "a replay from chat keeps the /roll range: a 1 of 10 is no critical fail", function(w, t)
+        local me, b = mlGroup(w)
+        local ring = item(501, "Small Ring", "0070dd")
+        say(w, b, "roll 10 for " .. ring)
+        me.nextRoll = 1
+        me.env.RandomRoll(1, 10)
+        w:advance(2)
+        receives(w, "Monra", ring)
+        w:advance(30)
+        me.env.SetItemRef(ring:match("|H(item:[^|]+)|h"), ring, "LeftButton")
+        w:advance(3)
+        local d = me.ns.RW.current
+        t.ok(d and d.replay, "the replay is on screen")
+        t.eq(d.players.Monra.rollTop, 10, "the range is kept")
+        t.lacks(World.screen(me), "Critical fail")
+        t.eq(#me.errors, 0)
+    end },
     { "only the master looter or the leader puts items up", function(w, t)
         local me, _, r = mlGroup(w)
         say(w, r, item(502, "Shiny Thing", "0070dd") .. " anyone?")
