@@ -195,6 +195,7 @@ ns.locales.ptBR = {
     rw_tip = "Arraste para mover, puxe o canto para redimensionar, Ctrl + roda do mouse para a escala. Clique direito ou X fecha (ela volta na próxima rolagem).",
     rw_mover_label = "Janela de rolagens",
     rb_mover_label = "Botões de rolagem (Necessidade / Ganância)",
+    toast_mover_label = "Aviso de saque",
     rw_pos_reset = "Posição e tamanho da janela de rolagens redefinidos.",
     rw_demo_name = "Janela de rolagens",
     rw_demo = "Mostrar uma rolagem de exemplo",

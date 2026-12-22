@@ -11,6 +11,9 @@ local StoreRollWinPos, ClearRollWinPos = ns.StoreRollWinPos, ns.ClearRollWinPos
 local EnsureRollButtons, RollButtonsPreview, PlaceRollButtons = ns.EnsureRollButtons, ns.RollButtonsPreview,
     ns.PlaceRollButtons
 local StoreRollBtnPos, ClearRollBtnPos = ns.StoreRollBtnPos, ns.ClearRollBtnPos
+local EnsureLootToast, LootToastPreview, PlaceLootToast = ns.EnsureLootToast, ns.LootToastPreview, ns.PlaceLootToast
+local StoreToastPos, ClearToastPos = ns.StoreToastPos, ns.ClearToastPos
+local LOOT_TOAST_W, LOOT_TOAST_H = ns.LOOT_TOAST_W, ns.LOOT_TOAST_H
 
 local function ValidPos(p)
     if type(p) == "table" and type(p.point) == "string" and type(p.relPoint) == "string"
@@ -80,6 +83,24 @@ local MOVABLES = {
         clear = ClearRollBtnPos,
         apply = PlaceRollButtons,
         default = { point = "BOTTOM", x = 0, y = 230 }, -- about where the game's own roll popups sit
+    },
+    {
+        key = "WWT_LootToast", owner = "WhoWonThatLootToast", moverName = "WhoWonThatLootToast",
+        label = "Monra - Who Won That loot toast",
+        euiLabel = function() return ns.L("toast_mover_label") end, order = 903,
+        ensure = EnsureLootToast,
+        preview = function() LootToastPreview(true) end,
+        unpreview = function() LootToastPreview(false) end,
+        size = function() return LOOT_TOAST_W, LOOT_TOAST_H end,
+        store = StoreToastPos, saved = function() return ns.db and ns.db.toastPos end,
+        clear = ClearToastPos,
+        apply = function()
+            local f = EnsureLootToast()
+            if f then
+                PlaceLootToast(f)
+            end
+        end,
+        default = { point = "BOTTOM", x = 0, y = 220 }, -- where the toast sits without the game's AlertFrame
     },
 }
 

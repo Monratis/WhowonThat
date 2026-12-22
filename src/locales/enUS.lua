@@ -200,6 +200,7 @@ ns.locales.enUS = {
     rw_tip = "Drag to move, drag the corner to resize, Ctrl + mouse wheel to scale. Right-click or X closes it (it comes back with the next roll).",
     rw_mover_label = "Roll window",
     rb_mover_label = "Roll buttons (Need / Greed)",
+    toast_mover_label = "Loot toast",
     rw_pos_reset = "Roll window position and size reset.",
     rw_demo_name = "Roll window",
     rw_demo = "Play a sample roll",

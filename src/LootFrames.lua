@@ -1129,14 +1129,84 @@ local function BuildToast()
     return f
 end
 
--- where the game's own alerts appear (so a moved AlertFrame moves the toast too)
+-- where the player put it in a layout editor, or else where the game's own alerts appear (so a moved AlertFrame
+-- moves the toast too)
 local function PlaceToast(f)
     f:ClearAllPoints()
+    local saved = ns.db and ns.db.toastPos
+    if type(saved) == "table" and type(saved.point) == "string" and type(saved.relPoint) == "string"
+        and PlainNumber(saved.x) and PlainNumber(saved.y) then
+        f:SetPoint(saved.point, UIParent, saved.relPoint, saved.x, saved.y)
+        return
+    end
     local alert = _G.AlertFrame
     if type(alert) == "table" and alert.GetBottom and alert:GetBottom() then
         f:SetPoint("BOTTOM", alert, "BOTTOM", 0, 0)
     else
         f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 220)
+    end
+end
+
+-- ===== position (layout editors: Movers.lua) =====
+local function StoreToastPos(point, relPoint, x, y)
+    if not ns.db or type(point) ~= "string" or not PlainNumber(x) or not PlainNumber(y) then
+        return
+    end
+    ns.db.toastPos = { point = point, relPoint = type(relPoint) == "string" and relPoint or point, x = x, y = y }
+    if toast then
+        PlaceToast(toast)
+    end
+end
+
+local function ClearToastPos()
+    if ns.db then
+        ns.db.toastPos = nil
+    end
+    if toast then
+        PlaceToast(toast)
+    end
+end
+
+-- The frame the editors move; nil while our toast is off.
+local function EnsureToast()
+    if not ToastOn() then
+        return nil
+    end
+    toast = toast or BuildToast()
+    return toast
+end
+
+-- While a layout editor is open the toast stands in as a sample, so there is something to grab.
+local function ToastPreview(on)
+    toast = toast or BuildToast()
+    local f = toast
+    if on then
+        if f.look and f:IsShown() then
+            return -- a real toast is playing: leave it alone
+        end
+        local link = DEMO_ITEMS[5] or DEMO_ITEMS[1]
+        local look = RollFX.Look(link)
+        f.look, f.previewing, f.hideAt = nil, true, math.huge
+        f.slot.link = link
+        TrySetFile(f.slot.icon, ns.ItemTexture(link))
+        StyleItemBorder(f.slot, link)
+        f.title:SetText(L("toast_won"))
+        f.name:SetText(ItemLabel(link))
+        f.sub:SetText("")
+        Gradient(f.wash, "HORIZONTAL", look.r, look.g, look.b, look.tier.wash + 0.06, look.r, look.g, look.b, 0)
+        f.glow:SetShown(false)
+        if f.rays then
+            f.rays:SetAlpha(0)
+        end
+        RollFX.ClearEmitter(f.motes)
+        PlaceToast(f)
+        f:SetAlpha(1)
+        f:Show()
+    elseif f.previewing then
+        f.previewing = false
+        if not f.look then
+            f:Hide()
+        end
     end
 end
 
@@ -1451,3 +1521,6 @@ ns.StoreRollBtnPos, ns.ClearRollBtnPos = StorePos, ClearPos
 ns.ROLL_BUTTONS_W, ns.ROLL_BUTTONS_PREVIEW_H = PROMPT_W, PREVIEW_H
 ns.RollButtonsWidth = SavedWidth -- the width the window takes, for a layout editor's mover
 ns.ROLL_BUTTONS_ROW_H = ROW_H -- one item's height, for the setup guide's preview box
+ns.EnsureLootToast, ns.LootToastPreview, ns.PlaceLootToast = EnsureToast, ToastPreview, PlaceToast
+ns.StoreToastPos, ns.ClearToastPos = StoreToastPos, ClearToastPos
+ns.LOOT_TOAST_W, ns.LOOT_TOAST_H = TOAST_W, TOAST_H
