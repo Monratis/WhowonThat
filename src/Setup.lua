@@ -1010,7 +1010,7 @@ local function ShowSetupSoon()
         if ns.db.setupDone or (win and win:IsShown()) then
             return
         end
-        if InCombatLockdown and InCombatLockdown() then
+        if (InCombatLockdown and InCombatLockdown()) or (_G.MonraGuideOpen and _G.MonraGuideOpen()) then
             ShowSetupSoon()
             return
         end

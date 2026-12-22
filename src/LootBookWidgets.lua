@@ -145,7 +145,7 @@ local function MakeSearchBox(parent, styled, onSearch)
         box = MakeFlatSearchBox(parent)
     end
     box:SetSize(250, FILTER_HEIGHT - 2)
-    box:SetPoint("LEFT", parent, "LEFT", 0, 0)
+    box:SetPoint("LEFT", parent, "LEFT", 6, 0) -- the game's search box draws its left cap outside itself
     box:SetAutoFocus(false)
     if type(box.Instructions) == "table" and box.Instructions.SetText then
         box.Instructions:SetText(ns.L("book_search"))

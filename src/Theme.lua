@@ -429,10 +429,30 @@ local function BlizzardPanel(frame)
     return false
 end
 
+-- EllesmereUI's skin fades every texture of a frame it is given, again on each loot open and on mail and calendar
+-- updates: it gets a frame of its own, at ours' level and filling it, so what we draw on ours stays.
+local function EuiPanel(frame)
+    local back = frame.skinBack
+    if not back then
+        back = CreateFrame("Frame", nil, frame)
+        back:SetAllPoints(frame)
+        back:SetFrameLevel(frame:GetFrameLevel() or 1) -- ours: nothing of the frames below shows through
+    end
+    if not pcall(euiSkin.Panel, back) then
+        back:Hide()
+        return false
+    end
+    frame.skinBack = back
+    if frame.SetBackdrop then
+        pcall(frame.SetBackdrop, frame, nil) -- built before the skin loaded: its first look goes
+    end
+    return true
+end
+
 -- Gives a frame the window look of the UI. Returns the kind that was applied. Call once per frame.
 local function Panel(frame)
     local kind = Kind()
-    if kind == "eui" and type(euiSkin.Panel) == "function" and pcall(euiSkin.Panel, frame) then
+    if kind == "eui" and type(euiSkin.Panel) == "function" and EuiPanel(frame) then
         return kind
     elseif kind == "elvui" or kind == "tukui" then
         if frame.SetTemplate and pcall(frame.SetTemplate, frame, "Transparent") then

@@ -11,7 +11,7 @@ local SummaryAccent, MatchFont = ns.SummaryAccent, ns.MatchFont
 -- ----- the pop-up button -----
 -- At the end of a dungeon the window does not pop up by itself: a small pulsing button appears (like a toast),
 -- a click opens the summary, right-click dismisses it. Draggable (position remembered), gone after 10 minutes.
-local SUMMARY_BTN_W, SUMMARY_BTN_H = 340, 94
+local SUMMARY_BTN_W, SUMMARY_BTN_H = 340, 100
 local SUMMARY_BTN_MAX_W = 470 -- the button grows up to this for a long item name
 local TEXT_LEFT = 18         -- margin left of the two text lines
 local TILE = 62              -- the dungeon picture on the left

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.29.16
+
+- Fixed: a replayed /roll range and right-click on the toast preview.
+- Fixed: with EllesmereUI's skin some window textures could disappear.
+- Small layout fixes (loot summary button, Loot Book search box); a new player sees one setup guide at a time.
+
 ## 4.29.15
 
 - Roll window: the legendary alert for a roll of 100 stays a little longer (5 seconds), appears where the "You won" message does, and no longer plays a sound of its own.
