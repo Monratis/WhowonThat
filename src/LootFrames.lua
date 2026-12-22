@@ -1239,6 +1239,7 @@ local function BuildToast()
     local f = CreateFrame("Frame", "WhoWonThatLootToast", UIParent, TEMPLATE)
     f:SetSize(TOAST_W, TOAST_H)
     f:SetFrameStrata("DIALOG")
+    f:SetFrameLevel(300) -- over the alerts of a 100 or a 1: their coins fall behind the message
     f:SetClampedToScreen(true)
     if f.SetClipsChildren then
         f:SetClipsChildren(true)
@@ -1676,6 +1677,15 @@ local function EnsureToast()
     end
     toast = toast or BuildToast()
     return toast
+end
+
+-- The "You won" message's frame, placed where it would appear (the roll of 100 and of 1 alerts stand there).
+function ns.ToastSpot()
+    local f = EnsureToast()
+    if f and not f:IsShown() then
+        PlaceToast(f)
+    end
+    return f
 end
 
 local function ToastPreview(on)

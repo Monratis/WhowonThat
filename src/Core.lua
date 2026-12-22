@@ -53,7 +53,6 @@ local DEFAULTS = {
     rollWinFade = 10,   -- seconds a result stays in the roll window before it fades (0 = it never fades on its own)
     chatLine = true,    -- one short line in your own chat per result; clicking its item replays the roll
     rollReels = true,    -- the roll window's numbers turn like slot machine reels
-    rollHundred = true,  -- a banner and falling coins when anybody rolls 100
     rollButtonsBelow = false, -- the roll buttons under the item and its countdown bar, in two rows
     rollTint = "soft", -- the item's quality colour on the roll button rows: "off" | "soft" | "strong"
     rollButtons = true, -- Need / Greed / Pass at the roll window instead of the game's roll frames

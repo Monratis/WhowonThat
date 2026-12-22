@@ -493,8 +493,6 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
     end
     AddBool(window, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
     AddPicture(window, "rollReels", L("reels_pick"), L("reels_opt"), L("reels_tip"), EffectChoices("reels", "reels"))
-    AddPicture(window, "rollHundred", L("hundred_pick"), L("hundred_opt"), L("hundred_tip"),
-        EffectChoices("hundred", "hundred"))
     AddBool(window, "masterLootAlert", L("ml_opt"), L("ml_opt_tip"))
 
     -- ===== Roll buttons, and the auto rolls they make (every rule off until turned on; never Need) =====

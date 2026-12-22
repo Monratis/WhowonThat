@@ -959,9 +959,7 @@ local function BuildWindow()
     f.boardPane:SetAllPoints()
     BuildRollPane(f.rollPane)
     BuildBoardPane(f.boardPane)
-    local banner = CreateFrame("Frame", nil, f) -- not in the roll pane, which clips: the alert stands outside
-    banner:SetFrameLevel(f:GetFrameLevel() + 150) -- its coins fall over the rows, moving ones too
-    f.hundred = RollFX.NewHundred(banner, function(size) return Text(banner, size, true) end)
+    f.hundred, f.one = Rarity.NewBanner(false), Rarity.NewBanner(true)
     f.edge = RollFX.NewEdge(f)
     f.rollPane:Hide()
     f.boardPane:Hide()
@@ -1302,33 +1300,45 @@ local function Reel(row, from, duration, delay, bounce)
     end
 end
 
--- ===== the row of a player who rolled 100 =====
+-- ===== the row of a player who rolled 100 (gold) or 1 (ash) =====
 -- `wave` 0..1 breathes the wash and the frame. Redrawn, not animated: an alpha animation turns a gradient white.
 function Rarity.PaintGold(row, wave)
     Gradient(row.goldWash, "HORIZONTAL", 1, 0.55, 0, 0.14 + 0.14 * wave, 1, 0.76, 0.1, 0.4 + 0.25 * wave)
     RollFX.ShowEdge(row.goldEdge, true, 1, 0.8, 0.2, 0.7 + 0.3 * wave)
 end
 
-function Rarity.Gold(row, on)
-    if not on then
-        if row.goldOn then
-            row.goldOn, row.goldAt = false, nil
-            row.goldWash:Hide()
+-- `fate`: "gold" (a roll of 100), "ash" (a roll of 1) or nil for an ordinary row.
+function Rarity.Fate(row, fate)
+    if row.fate ~= fate then
+        row.fate = fate
+        row.goldOn, row.ashOn, row.goldAt = fate == "gold", fate == "ash", nil
+        row.goldWash:SetShown(fate ~= nil)
+        row.glint[1]:Hide()
+        row.glint[2]:Hide()
+        if fate == "gold" then
+            row.goldAt = GetTime()
+            Rarity.PaintGold(row, 1)
+            Play(row.numPop)
+        elseif fate == "ash" then -- cold and still: nothing to celebrate
+            Gradient(row.goldWash, "HORIZONTAL", 0.3, 0.3, 0.34, 0.5, 0.35, 0.05, 0.05, 0.45)
+            RollFX.ShowEdge(row.goldEdge, true, 0.6, 0.12, 0.1, 0.85)
+        else
             RollFX.ShowEdge(row.goldEdge, false)
-            row.glint[1]:Hide()
-            row.glint[2]:Hide()
             row.numBg:SetColorTexture(0, 0, 0, 0.35)
         end
-        return
     end
-    if not row.goldOn then
-        row.goldOn, row.goldAt = true, GetTime()
-        row.goldWash:Show()
-        Rarity.PaintGold(row, 1)
-        Play(row.numPop)
+    for _, icon in ipairs({ row.cls, row.choice }) do
+        if icon.SetDesaturated then
+            icon:SetDesaturated(fate == "ash")
+        end
     end
-    row.numBg:SetColorTexture(0.78, 0.4, 0, 0.95)
-    row.num:SetTextColor(1, 0.97, 0.75)
+    if fate == "gold" then
+        row.numBg:SetColorTexture(0.78, 0.4, 0, 0.95)
+        row.num:SetTextColor(1, 0.97, 0.75)
+    elseif fate == "ash" then
+        row.numBg:SetColorTexture(0.22, 0.03, 0.03, 0.95)
+        row.num:SetTextColor(1, 0.45, 0.4)
+    end
 end
 
 -- One frame: the gold breathes and a glint runs over the row, then it all stays lit and still.
@@ -1525,16 +1535,12 @@ local function PaintRollRow(row, p, d, leader, index)
         row.landed = nil
         RollFX.StopDrum(row)
     end
-    local gold = row.hundredFx
-    if gold == nil then
-        gold = ns.db.rollHundred ~= false
+    local fate = (Rarity.Rolled(p, 100) and "gold") or (Rarity.Rolled(p, 1) and "ash") or nil
+    Rarity.Fate(row, fate)
+    if fate then
+        row.glow:Hide() -- the quality color over the gold or the ash would turn it muddy
     end
-    gold = gold and Rarity.Hundred(p)
-    Rarity.Gold(row, gold)
-    if gold then
-        row.glow:Hide() -- the quality color over the gold would turn it muddy
-    end
-    local outline = not gold and isWinner and d.look and d.look.tier.outline
+    local outline = not fate and isWinner and d.look and d.look.tier.outline
     if outline then
         RollFX.ShowEdge(row.outline, true, d.look.fr, d.look.fg, d.look.fb, outline)
     else
@@ -1576,66 +1582,199 @@ function Rarity.RenderHeader(rp, d)
     rp.headerPawn = type(_G.PawnIsReady) == "function" -- Pawn installed: its answer is checked on each redraw
 end
 
--- Has this player's number on screen, extra rolls included, come up 100 out of 100?
-function Rarity.Hundred(p)
+-- Has this player's number on screen, extra rolls included, come up `number` on a roll out of 100?
+function Rarity.Rolled(p, number)
     if not (p.shown and RW.Rolls(p)) or (p.rollTop or 100) ~= 100 then
         return false
     end
     for i = 1, p.tieShown or 0 do
-        if p.tieRolls[i] == 100 then
+        if p.tieRolls[i] == number then
             return true
         end
     end
-    return p.roll == 100
+    return p.roll == number
 end
 
--- Above the window, or under it when the window sits at the top of the screen.
-function Rarity.PlaceHundred()
-    local frame = win.hundred.frame
-    frame:ClearAllPoints()
-    local top, screen = win:GetTop(), UIParent:GetTop()
-    local k = UIParent:GetEffectiveScale() / win:GetEffectiveScale()
-    if top and screen and top + 125 > screen * k then
-        frame:SetPoint("TOP", win, "BOTTOM", 0, 4)
+local BANNER_STEP = 1.2 -- seconds a level stands before the next one
+local BANNER_TURN = 3 -- seconds an item's alert keeps its place before the next item's may take it
+
+-- The alert stands where the "You won" message does, not inside the roll window: it stays its full time when the
+-- next item takes the window. Above that message while it is up, and the second alert above the first.
+-- How far from the "You won" spot this alert stands: above the message and above the other alert, or, where the
+-- screen ends (the message moved high up, a large UI scale), below them.
+function Rarity.BannerOffset(h, toastFrame)
+    local half = 70 -- half the alert's height, the bigger one included
+    local toast = toastFrame and toastFrame:IsShown() and math.floor((toastFrame:GetHeight() or 62) / 2) + 56
+    local screen = UIParent:GetHeight()
+    local center
+    if toastFrame and toastFrame.GetCenter then
+        local _, y = toastFrame:GetCenter()
+        if ns.PlainNumber(y) then
+            center = y * toastFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        end
+    end
+    if not ns.PlainNumber(screen) then
+        screen = 768
+    end
+    center = center or screen / 2 + (ns.ToastDefaultY and ns.ToastDefaultY() or 154)
+    local own, reserve = h.extra or 0, h.reserve or 0 -- the list: how tall it is, and how tall it will get
+    local function Fits(up)
+        return center + up + reserve + half <= screen
+    end
+    local other = h.fail and win.hundred.at and win.hundred.up
+    if other then
+        local step = win.hundred.multi and 140 or 116
+        if other >= 0 and Fits(other + step) then
+            return other + step + own
+        end
+        local under = step + (win.hundred.extra or 0)
+        if other < 0 then
+            return other - under
+        end
+        return toast and -toast or -under
+    end
+    local up = toast or 0
+    if Fits(up) then
+        return toast and up + own or up -- the list unfolds downwards: keep it clear of the message under it
+    end
+    return toast and -toast or math.floor(screen - half - center)
+end
+
+-- `elapsed` set: glide to the new place (the message below came or went) instead of jumping there.
+function Rarity.PlaceBanner(h, elapsed)
+    local toastFrame = ns.ToastSpot and ns.ToastSpot()
+    local up = Rarity.BannerOffset(h, toastFrame)
+    h.up = up
+    if h.fail then -- the lower alert lies over the upper one, so no coins fall across its words
+        h.frame:SetFrameLevel(up < (win.hundred.up or 0) and 201 or 199)
+    end
+    if elapsed and h.y then
+        h.y = h.y + (up - h.y) * math.min(1, elapsed * 10)
     else
-        frame:SetPoint("BOTTOM", win, "TOP", 0, -4)
+        h.y = up
+    end
+    -- an offset is measured in the frame's own scale, which changes while the alert slams in
+    local y = h.y / (h.frame:GetScale() or 1)
+    h.frame:ClearAllPoints()
+    if toastFrame then
+        h.frame:SetPoint("CENTER", toastFrame, "CENTER", 0, y)
+    else
+        h.frame:SetPoint("CENTER", UIParent, "CENTER", 0, (ns.ToastDefaultY and ns.ToastDefaultY() or 154) + y)
     end
 end
 
--- Anybody's 100 gets its banner the moment the number is on screen. Another player's 100 on the same item joins
--- it: the banner then names them all, and comes back if it had already left.
-function Rarity.CheckHundred(d)
-    if ns.db.rollHundred == false then
+-- One level of an alert: its title and names, slamming in.
+function Rarity.ShowStep(h, again)
+    local step = h.alert.steps[h.index]
+    RollFX.StartHundred(h, step.title, step.text, step.level, again, step.names, step.number)
+end
+
+-- The alert climbs level by level ({ steps }), one number at a time, so each one gets its moment. More numbers on
+-- the item already up only make the climb longer.
+function Rarity.ShowBanner(alert)
+    local h = alert.banner
+    if h.at and h.owner == alert.drop then
+        h.alert, h.next = alert, nil
         return
     end
+    if not h.at then
+        h.y = nil -- a new alert appears in its place; one still up glides
+    end
+    h.alert, h.index, h.owner, h.next = alert, 1, alert.drop, nil
+    Rarity.ShowStep(h)
+    Rarity.PlaceBanner(h, h.y and 0)
+end
+
+local function Climbing(h)
+    return h.index < #h.alert.steps
+end
+
+-- Another item's alert that is still fresh keeps its place: this one takes its turn after it.
+function Rarity.Announce(alert)
+    local h = alert.banner
+    if h.at and h.owner ~= alert.drop and (Climbing(h) or GetTime() - h.at < BANNER_TURN) then
+        h.next = alert
+        return
+    end
+    Rarity.ShowBanner(alert)
+end
+
+function Rarity.NewBanner(fail)
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetFrameStrata("DIALOG") -- over the roll window, under the "You won" message (level 300)
+    frame:SetFrameLevel(fail and 201 or 200)
+    -- not in the window's list of fonts: a redraw would undo the sizes fitted to the text
+    local h = RollFX.NewHundred(frame, function(size)
+        local fs = frame:CreateFontString(nil, "OVERLAY")
+        Theme.SetFont(fs, size, true)
+        fs:SetWordWrap(false)
+        return fs
+    end, fail)
+    frame:SetScript("OnUpdate", function(_, elapsed)
+        if h.at and Climbing(h) and GetTime() - h.at >= BANNER_STEP then
+            h.index = h.index + 1
+            Rarity.ShowStep(h, true)
+        end
+        if h.next and h.at and not Climbing(h) and GetTime() - h.at >= BANNER_TURN then
+            Rarity.ShowBanner(h.next)
+        end
+        if h.at and RollFX.StepHundred(h, GetTime(), 320) then
+            Rarity.PlaceBanner(h, elapsed)
+        end
+    end)
+    return h
+end
+
+function RW.StopBanners()
+    if win then
+        RollFX.StopHundred(win.hundred)
+        RollFX.StopHundred(win.one)
+    end
+end
+
+-- everyone on this item whose number on screen is `number`
+function Rarity.Found(d, number)
     local found = {}
     for _, p in ipairs(d.list) do
-        if Rarity.Hundred(p) then
+        if Rarity.Rolled(p, number) then
             found[#found + 1] = p
         end
     end
-    if #found <= (d.hundred or 0) then
+    return found
+end
+
+-- "Legendary roll!", "Double legendary!" and on up: the last title serves every level beyond it
+function Rarity.Title(key, level)
+    return L(level == 1 and ("rw_" .. key) or ("rw_" .. key .. "_" .. math.min(level, 4)))
+end
+
+-- One banner for a number: it appears the moment the number is on screen. Every further player with it on the same
+-- item takes it a level up, and the list under it unfolds one name further.
+function Rarity.CheckBanner(d, number, key, h, found)
+    if #found <= (d[key] or 0) then
         return
     end
-    d.hundred = #found
-    local text
-    if #found == 1 then
-        text = L("rw_hundred_by", ClassText(ns.DisplayName(found[1].full), found[1].class))
-    else
+    d[key] = #found
+    local steps = { { level = 1, title = Rarity.Title(key, 1),
+        text = L("rw_" .. key .. "_by", ClassText(ns.DisplayName(found[1].full), found[1].class)) } }
+    for n = 2, #found do
         local names = {}
-        for i = 1, math.min(#found, 2) do
-            names[i] = ClassText(found[i].short, found[i].class)
+        for i = 1, n do
+            names[i] = ClassText(ns.DisplayName(found[i].full), found[i].class)
         end
-        text = "100: " .. table.concat(names, ", ") .. (#found > 2 and (" +" .. (#found - 2)) or "")
+        steps[n] = { level = n, title = Rarity.Title(key, n), text = n .. " x " .. number, names = names,
+            number = number }
     end
-    local h = win.hundred
-    if h.at then
-        h.sub:SetText(text) -- still up: only the names change
+    Rarity.Announce({ banner = h, drop = d, steps = steps })
+end
+
+-- Always on: a roll of 100 and a roll of 1 are not something to switch off. Silent: the picture is enough.
+function Rarity.CheckBanners(d)
+    if d.dismissed then -- the player closed the window on this roll: nothing may pop up for it
         return
     end
-    Rarity.PlaceHundred()
-    RollFX.StartHundred(h, L("rw_hundred"), text, math.min(1, W / 302))
-    RollFX.SoundAny("UI_LEGENDARY_LOOT_TOAST", "UI_EPICLOOT_TOAST", "LOOT_WINDOW_COIN_SOUND")
+    Rarity.CheckBanner(d, 100, "hundred", win.hundred, Rarity.Found(d, 100))
+    Rarity.CheckBanner(d, 1, "one", win.one, Rarity.Found(d, 1))
 end
 
 function RenderRoll()
@@ -1745,7 +1884,7 @@ function RenderRoll()
                 row.sweepStart, row.nextSpin, row.nextTieSpin = nil, nil, nil
                 row.spinNum, row.tieSpinNum, row.landed = nil, nil, nil
                 RollFX.StopDrum(row)
-                Rarity.Gold(row, false)
+                Rarity.Fate(row, nil)
                 row.solid:Hide()
                 row.sweep:Hide()
                 row.sweepHead:Hide()
@@ -1783,7 +1922,7 @@ function RenderRoll()
     rp.more:SetText(cut > 0 and (MUTED .. "+" .. cut .. "|r") or "")
     win:SetHeight(ROLL_HEAD + math.max(shownCount, 1) * ROW_H + (pinnedSelf and SELF_GAP or 0) + FOOT
         + (cut > 0 and 10 or 0))
-    Rarity.CheckHundred(d)
+    Rarity.CheckBanners(d)
     StartAnimating()
 end
 
@@ -2158,7 +2297,6 @@ local function Tick(self, elapsed)
                 end
             end
         end
-        busy = RollFX.StepHundred(win.hundred, now, 119 + self:GetHeight()) or busy
         busy = Rarity.Effects(d, now) or busy
     end
     if not busy then
@@ -2333,7 +2471,6 @@ function Rarity.ClearEffects(d)
     d.suspenseOn = nil
     d.edgeActive = nil
     RollFX.ShowEdge(win.edge, false)
-    RollFX.StopHundred(win.hundred)
     if win.rollPane.rays then
         win.rollPane.rays:SetAlpha(0)
     end
@@ -2352,62 +2489,49 @@ end
 local SAMPLE_ITEM = "|cffa335ee|Hitem:12640::::::::::::::|h[Lionheart Helm]|h|r"
 local SAMPLE_ROLLS = { { "Brakk", "WARRIOR", 87 }, { "Seluna", "PRIEST", 54 }, { "Rax", "ROGUE", 28 } }
 
--- kind "reels": the numbers keep turning (or, off, just change); kind "hundred": a won roll of 100, with the
--- banner or without. Returns the frame and its height, scaled to `width`.
-local function SamplePicture(parent, width, kind, on)
+-- The numbers keep turning (or, off, just change). Returns the frame and its height, scaled to `width`.
+local function SamplePicture(parent, width, _, on)
     local holder = CreateFrame("Frame", nil, parent)
     local full = DEFAULT_W - 2 * PAD
-    local fit = math.min(1, full / 302)
-    local top = kind == "hundred" and math.ceil(119 * fit) or 0
-    local height = top + #SAMPLE_ROLLS * ROW_H
+    local height = #SAMPLE_ROLLS * ROW_H
     local scale = math.min(1, width / full)
     holder:SetScale(scale)
     holder:SetSize(full, height)
-    local d = { item = SAMPLE_ITEM, list = {}, done = true, celebrated = kind == "hundred" }
+    local d = { item = SAMPLE_ITEM, list = {}, done = true }
     for i, s in ipairs(SAMPLE_ROLLS) do
         d.list[i] = { full = s[1], short = s[1], class = s[2], order = i, shown = true, revealAt = 0,
-            st = ns.STATE_INFO[ns.ROLL_STATE.NeedMainSpec], roll = (kind == "hundred" and i == 1) and 100 or s[3] }
+            st = ns.STATE_INFO[ns.ROLL_STATE.NeedMainSpec], roll = s[3] }
     end
-    d.winner = d.celebrated and d.list[1] or nil
     d.look = RollFX.Look(SAMPLE_ITEM)
     local rows = {}
     local keepW, keepInner = W, INNER
     W, INNER = DEFAULT_W, full
     for i, p in ipairs(d.list) do
         local row = MakeRollRow(holder)
-        row.reels, row.hundredFx = false, kind == "hundred" and on
-        row:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(top + (i - 1) * ROW_H))
+        row.reels = false
+        row:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(i - 1) * ROW_H)
         PaintRollRow(row, p, d, d.list[1], i)
         rows[i] = row
     end
     W, INNER = keepW, keepInner
-    if kind == "hundred" and on then
-        local banner = CreateFrame("Frame", nil, holder)
-        banner:SetPoint("TOP", holder, "TOP")
-        banner:SetFrameLevel(holder:GetFrameLevel() + 20)
-        local h = RollFX.NewHundred(banner, function(size) return Text(banner, size, true) end)
-        RollFX.StartHundred(h, L("rw_hundred"), L("rw_hundred_by", ClassText("Brakk", "WARRIOR")), fit)
-        RollFX.StepHundred(h, h.at + 0.75, height / fit)
-    elseif kind == "reels" then
-        local wait = 0
-        holder:SetScript("OnUpdate", function(_, elapsed)
-            wait = wait - elapsed
-            local now = GetTime()
-            for _, row in ipairs(rows) do
-                if wait <= 0 then
-                    local from = row.num:GetText()
-                    row.num:SetText(math.random(1, 100))
-                    if on then
-                        RollFX.RollDrum(row, from, 0.3, 0, true)
-                    end
-                end
-                RollFX.StepDrum(row, now)
-            end
+    local wait = 0
+    holder:SetScript("OnUpdate", function(_, elapsed)
+        wait = wait - elapsed
+        local now = GetTime()
+        for _, row in ipairs(rows) do
             if wait <= 0 then
-                wait = 0.6
+                local from = row.num:GetText()
+                row.num:SetText(math.random(1, 100))
+                if on then
+                    RollFX.RollDrum(row, from, 0.3, 0, true)
+                end
             end
-        end)
-    end
+            RollFX.StepDrum(row, now)
+        end
+        if wait <= 0 then
+            wait = 0.6
+        end
+    end)
     return holder, math.ceil(height * scale)
 end
 

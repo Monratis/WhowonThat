@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.29.15
+
+- Roll window: the legendary alert for a roll of 100 stays a little longer (5 seconds), appears where the "You won" message does, and no longer plays a sound of its own.
+- Roll window: a roll of 1 now gets the opposite: a grey "Critical fail!" alert, falling tarnished coins and an ashen row (`/wwt demo fail`).
+- Every further 100 (or 1) on the same item takes the alert a level up ("Double legendary!", "By the Light!", "LEEEROOOOY JENKINS!"): bigger, faster, with rays and waves of coins, and a list that unfolds to name everyone (`/wwt demo 100 100 100 100`, `/wwt demo fail fail`).
+- The alerts have their own details: a spark running round the frame and winking glints for a 100; spreading cracks and dying embers for a 1.
+- The roll of 100 celebration can no longer be switched off.
+
 ## 4.29.14
 
 - The "You won" message has a new look: a bar in the item's quality colour, the item's value in the top right corner, the roll next to the title, and long item names on two lines.

@@ -43,7 +43,7 @@ return {
         t.ok(shown(me, "WhoWonThatRollWindow"), "then the roll window")
         t.has(World.screen(me), "Ruined Pelt")
         local seen = {}
-        for _ = 1, 140 do
+        for _ = 1, 178 do
             frames(w, me, 1)
             local screen = World.screen(me)
             if screen:find("Legendary roll!", 1, true) then seen.hundred = true end
@@ -104,7 +104,7 @@ return {
     { "a second /wwt test drops the first one's steps", function(w, t)
         local me = solo(w)
         me.slash("/wwt test")
-        frames(w, me, 140)
+        frames(w, me, 178)
         me.ns.summaryBtn:Hide()
         me.slash("/wwt test")
         frames(w, me, 8) -- the first show's window step falls here and is dropped

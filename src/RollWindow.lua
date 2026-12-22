@@ -111,6 +111,9 @@ local function Close()
     if win then
         win.placing = false
     end
+    if RW.StopBanners then
+        RW.StopBanners()
+    end
     HideWindow(true)
 end
 
@@ -1607,6 +1610,9 @@ local function SetEnabled(on)
         if current then
             Retire(current)
         end
+        if RW.StopBanners then
+            RW.StopBanners()
+        end
         HideWindow(false)
     end
 end
@@ -1672,9 +1678,9 @@ local function Preview(on)
     return win
 end
 
--- /wwt demo [quality] [win] [100] [tie] [pass] [ml]: a made-up roll with you and four others, so the window can be seen (and placed) any
+-- /wwt demo [quality] [win] [100] [fail] [tie] [pass] [ml]: a made-up roll with you and four others, so the window can be seen (and placed) any
 -- time. The quality (poor .. legendary, or 0 .. 5) picks the sample item; "win" lets you win it,
--- "100" makes the winning number 100, "tie" makes two best numbers alike, "pass" has everyone pass, "ml" is a
+-- "100" makes the winning number 100, "fail" has somebody roll a 1 (twice: two of them), "tie" makes two best numbers alike, "pass" has everyone pass, "ml" is a
 -- Master Loot /roll.
 local function Demo(args)
     local DEMO_ITEMS = { -- [quality] = sample item
@@ -1687,12 +1693,15 @@ local function Demo(args)
     }
     DEMO_ITEMS.words = { poor = 0, grey = 0, gray = 0, common = 1, white = 1, uncommon = 2, green = 2, rare = 3,
         blue = 3, epic = 4, purple = 4, legendary = 5, orange = 5 }
-    local quality, youWin, hundred, tie, passed, master = 4, false, false, false, false, false
+    local quality, youWin, hundred, tie, passed, master = 4, false, 0, false, false, false
+    local fail = 0
     for word in tostring(args or ""):lower():gmatch("%S+") do
         if word == "win" then
             youWin = true
         elseif word == "100" then
-            hundred = true
+            hundred = math.min(hundred + 1, 4)
+        elseif word == "fail" then
+            fail = math.min(fail + 1, 2)
         elseif word == "tie" then
             tie = true
         elseif word == "pass" then
@@ -1746,11 +1755,24 @@ local function Demo(args)
     for n in pairs(used) do
         top = math.max(top, n)
     end
-    best.roll = hundred and 100 or math.random(top + 1, 100) -- the ninja (or you, with "win") always wins the demo
-    local rival = cast[1] -- Brakk
+    best.roll = hundred > 0 and 100 or math.random(top + 1, 100) -- the ninja (or you, with "win") always wins
     if tie then
         best.roll = math.max(best.roll, top + 1)
-        rival.roll = best.roll
+    end
+    -- "tie", or "100" said more than once: that many share the best number and go to extra rolls
+    local level = { best }
+    for _, i in ipairs({ 1, 5, 4 }) do
+        if #level < math.max(hundred, tie and 2 or 1) and cast[i] ~= best then
+            level[#level + 1] = cast[i]
+            cast[i][3], cast[i].roll = S.NeedMainSpec, best.roll
+        end
+    end
+    local ones = 0
+    for _, i in ipairs({ 5, 1, 4, 2, 3 }) do
+        local c = cast[i]
+        if ones < fail and c ~= best and c.roll ~= best.roll then
+            c[3], c.roll, ones = S.NeedMainSpec, 1, ones + 1
+        end
     end
     if passed then
         for _, c in ipairs(cast) do
@@ -1817,11 +1839,11 @@ local function Demo(args)
     end
     After(0.5 * #cast + 0.8, function()
         local drop = known[key]
-        if tie and drop then -- the extra roll of the two tied players
-            for _, c in ipairs(cast) do
+        if #level > 1 and drop then -- the extra rolls of the tied players: the winner's is the highest
+            for i, c in ipairs(level) do
                 local p = drop.players[ShortName(c[1])]
-                if p and (c == best or c == rival) then
-                    p.tieRolls = { c == best and 80 or 31 }
+                if p then
+                    p.tieRolls = { i == 1 and 80 or 40 - i * 8 }
                 end
             end
         end
@@ -1833,7 +1855,8 @@ end
 -- the demo words (several: items rolled at the same time) and the seconds it has the screen.
 local SHOW = {
     { { "poor" }, 9 }, { { "common" }, 9 }, { { "uncommon" }, 10 }, { { "rare" }, 11 }, { { "epic win" }, 12 },
-    { { "legendary" }, 15 }, { { "rare 100" }, 12 }, { { "epic 100 tie" }, 14 }, { { "uncommon pass" }, 8 },
+    { { "legendary" }, 15 }, { { "rare 100" }, 12 }, { { "epic 100 tie" }, 14 }, { { "rare fail" }, 12 }, { { "rare fail fail" }, 12 }, { { "epic 100 tie fail fail" }, 14 },
+    { { "uncommon pass" }, 8 },
     { { "rare ml" }, 10 }, { { "epic win", "rare", "uncommon" }, 24 },
 }
 
