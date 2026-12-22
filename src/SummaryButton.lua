@@ -272,6 +272,7 @@ end
 local function EnsureSummaryButton()
     if not ns.summaryBtn then
         local ok, b = pcall(BuildSummaryButton)
+        if ok and b and ns.PadBeside then ns.PadBeside(b) end
         if not ok or not b then
             if geterrorhandler and not ok then
                 geterrorhandler()(b)

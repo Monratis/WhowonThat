@@ -22,6 +22,7 @@ local TOP = HEADER + 64         -- where a step's page starts
 local FOOT = 58     -- room for the buttons at the bottom
 local ROW = 28      -- height of one switch or choice
 local LOGIN_DELAY = 4
+local ROW_BELOW_H = 64 -- one item with its buttons under the bar, on the screen (the taller layout)
 local DEMO_DELAY = 0.4 -- a sample roll after a change waits this long, so a quick run of clicks plays it once
 
 -- the sample items of the previews (the same ones the roll window's demo uses)
@@ -335,6 +336,60 @@ local function PreviewBox(p, height)
     return box
 end
 
+-- A setting picked from pictures, as in the settings: its name, then one card per choice side by side, each with its
+-- picture, label and note. choices: see Panel.lua (ns.PictureChoices). minHeight: room for a picture that grows when
+-- another setting on the page changes.
+local function Pictures(p, key, title, choices, minHeight)
+    local GAP, INSET = 8, 8
+    Para(p, title, "GameFontHighlight", nil, nil, nil, 6)
+    local w = math.floor((W - 2 * PAD - (#choices - 1) * GAP) / #choices)
+    local cards, pictureH = {}, minHeight or 0
+    for i, c in ipairs(choices) do
+        local card = CreateFrame("Button", nil, p)
+        card:SetPoint("TOPLEFT", PAD + (i - 1) * (w + GAP), p.y)
+        card:SetWidth(w)
+        card.fill = card:CreateTexture(nil, "BACKGROUND")
+        card.fill:SetAllPoints()
+        card.edges = AddEdges(card, "BORDER", 1, 1, 1, 0.12)
+        local hover = card:CreateTexture(nil, "HIGHLIGHT")
+        hover:SetAllPoints()
+        hover:SetColorTexture(1, 1, 1, 0.05)
+        card.label = Text(card, "GameFontHighlightSmall")
+        card.label:SetPoint("TOPLEFT", INSET, -6)
+        card.label:SetText(c.label)
+        local picture = CreateFrame("Frame", nil, card)
+        picture:SetPoint("TOPLEFT", INSET, -22)
+        picture:SetSize(w - 2 * INSET, 10)
+        local height, repaint = c.build(picture, w - 2 * INSET)
+        picture:SetHeight(height)
+        card.picture, card.repaint, card.value = picture, repaint, c.value
+        pictureH = math.max(pictureH, height)
+        card:SetScript("OnClick", function()
+            Changed(p, key, c.value)
+        end)
+        Explain(card, c.label, c.note)
+        cards[i] = card
+    end
+    for _, card in ipairs(cards) do
+        card:SetHeight(22 + pictureH + INSET)
+    end
+    p.paints[#p.paints + 1] = function()
+        local r, g, b = Accent()
+        for _, card in ipairs(cards) do
+            local chosen = ns.db[key] == card.value
+            card.fill:SetColorTexture(r, g, b, chosen and 0.18 or 0)
+            for _, edge in ipairs(card.edges) do
+                edge:SetColorTexture(chosen and r or 1, chosen and g or 1, chosen and b or 1, chosen and 0.9 or 0.12)
+            end
+            card.label:SetTextColor(chosen and 1 or MUTED_R, chosen and 1 or MUTED_G, chosen and 1 or MUTED_B)
+            if card.repaint then
+                card.repaint()
+            end
+        end
+    end
+    p.y = p.y - (22 + pictureH + INSET) - 10
+end
+
 ---------------------------------------------------------------------------
 -- The pages
 ---------------------------------------------------------------------------
@@ -445,10 +500,10 @@ function Pages.buttons(p)
         return
     end
     -- the roll buttons as they will look: an upgrade (Pawn's arrow), and junk an auto rule would Greed
-    local box = PreviewBox(p, 2 * 52 + 4 + 34)
-    local upgrade = ns.LootFrames.SampleRow(box)
+    local box = PreviewBox(p, 2 * ROW_BELOW_H + 4 + 34)
+    local upgrade = ns.LootFrames.SampleRow(box, { below = "setting" })
     upgrade:SetPoint("TOP", box, "TOP", 0, -6)
-    local junk = ns.LootFrames.SampleRow(box)
+    local junk = ns.LootFrames.SampleRow(box, { below = "setting" })
     junk:SetPoint("TOP", upgrade, "BOTTOM", 0, -4)
     local caption = Text(box, "GameFontHighlightSmall")
     caption:SetPoint("TOPLEFT", junk, "BOTTOMLEFT", 0, -6)
@@ -494,6 +549,18 @@ function Pages.buttons(p)
         end
         ShowCount(math.ceil(ns.AutoRoll.Delay() - (box.t or 0)))
     end
+end
+
+-- How the roll buttons look: their layout and the item's quality colour on their rows.
+function Pages.look(p)
+    if not (ns.PictureChoices and ns.LootFrames and ns.LootFrames.SampleRow) then
+        return
+    end
+    Pictures(p, "rollButtonsBelow", L("layout_pick"), ns.PictureChoices.layout())
+    -- the tint cards follow the layout: keep the room two rows of the taller one take in a card
+    local card = (W - 2 * PAD - 2 * 8) / 3 - 16
+    Pictures(p, "rollTint", L("tint_pick"), ns.PictureChoices.tint(),
+        math.ceil((2 * ROW_BELOW_H + 4) * math.min(1, card / ns.RollButtonsWidth(false))))
 end
 
 local function RaidIcons(text)
@@ -693,6 +760,7 @@ local STEPS = {
     { "language", "setup_lang_title", "setup_lang_intro" },
     { "window", "hdr_window", "setup_window_intro" },
     { "buttons", "hdr_buttons", "setup_buttons_intro" },
+    { "look", "setup_look_title", "setup_look_intro" },
     { "group", "hdr_group", "setup_group_intro" },
     { "summary", "hdr_summary", "setup_summary_intro" },
     { "addons", "setup_addons_title", "setup_addons_intro" },
@@ -802,6 +870,7 @@ local function Build()
     if close then
         close:SetPoint("RIGHT", f, "TOPRIGHT", -(PAD - 2), -(HEADER / 2) - 1)
         close:SetScript("OnClick", function() f:Hide() end)
+        close.padSkip = true -- B closes the guide
     end
 
     f.count = Text(f, "GameFontHighlightSmall", MUTED_R, MUTED_G, MUTED_B)
@@ -858,6 +927,20 @@ local function Build()
         if from ~= step and page.enter then
             page.enter()
         end
+    end
+
+    -- with a controller: D-pad and A over the step's own choices and buttons, LB / RB turn the steps
+    local pad = _G.MonraGamepad
+    if type(pad) == "table" and type(pad.AttachNav) == "function" then
+        f.gamepadNav = pad.AttachNav(f, {
+            auto = true,
+            promptBar = pad.CreatePromptBar and pad.CreatePromptBar(f, {
+                { key = "A", label = "Select" },
+                { key = "LB/RB", label = "Step" },
+                { key = "B", label = "Close" },
+            }, { height = 24, below = true }),
+            onTab = function(delta) f:Go(step + delta) end,
+        })
     end
 
     -- closed in any way (Finish, Skip, X, Escape): done, it will not open by itself again. Not when the UI goes

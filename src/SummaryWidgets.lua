@@ -30,8 +30,7 @@ local ART = {
     glow = "Interface\\Buttons\\UI-ActionButton-Border",
     hilight = "Interface\\Buttons\\ButtonHilight-Square",
     classes = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES",
-    starAtlas = "auctionhouse-icon-favorite",
-    star = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1",
+    crown = "Interface\\GroupFrame\\UI-Group-LeaderIcon",
 }
 
 -- The UI's highlight color (EllesmereUI's accent, ElvUI's value color) or the addon's gold. src/Theme.lua loads
@@ -388,6 +387,19 @@ local function ReleaseAll()
     end
 end
 
+-- Runs a render against another list and its own widgets (`own`, an empty table at first): the settings pictures
+-- draw the real rows this way without touching the open window.
+local function DrawInto(content, own, render)
+    local keptPools, keptContent = pools, ns.summaryContent
+    pools, ns.summaryContent = own, content
+    local ok, result = pcall(render)
+    pools, ns.summaryContent = keptPools, keptContent
+    if not ok then
+        error(result, 0)
+    end
+    return result
+end
+
 -- full-width background of one row: zebra stripe, your own row (gold gradient + edge), or a column header strip
 local function MakeBand()
     local f = CreateFrame("Frame", nil, ns.summaryContent)
@@ -477,6 +489,13 @@ local function MakeName()
     b.text:SetPoint("RIGHT", 0, 0)
     b.text:SetJustifyH("LEFT")
     b.text:SetWordWrap(false)
+    b.crown = b:CreateTexture(nil, "OVERLAY") -- the run's top looter, worn on the class icon as in the roll window
+    b.crown:SetSize(18, 18)
+    b.crown:SetPoint("CENTER", b.cls, "CENTER", 0, 1)
+    if not TrySetFile(b.crown, ART.crown) then
+        b.crown:SetColorTexture(GOLD_R, GOLD_G, GOLD_B)
+    end
+    b.crown:Hide()
     b:SetScript("OnClick", NameClick)
     return b
 end
@@ -487,13 +506,26 @@ local function MakeText()
     return fs
 end
 
--- marker of the run's top looter (strictly the most items, at least two)
-local function MakeStar()
-    local t = ns.summaryContent:CreateTexture(nil, "OVERLAY")
-    t:SetSize(12, 12)
-    if not TrySetAtlas(t, ART.starAtlas) then
-        TrySetFile(t, ART.star)
-    end
+-- A board row's share of the loot: a slim meter along its bottom edge, like the roll window's rows. The track is
+-- the whole run's biggest haul, the fill this player's, in the class color.
+local METER_H = 2
+local function MakeMeter()
+    local f = CreateFrame("Frame", nil, ns.summaryContent)
+    f:SetFrameLevel(ns.summaryContent:GetFrameLevel())
+    f:SetHeight(METER_H)
+    f.track = f:CreateTexture(nil, "BORDER")
+    f.track:SetAllPoints()
+    f.track:SetColorTexture(1, 1, 1, 0.07)
+    f.fill = f:CreateTexture(nil, "BORDER", nil, 1)
+    f.fill:SetPoint("TOPLEFT")
+    f.fill:SetPoint("BOTTOMLEFT")
+    return f
+end
+
+-- the dark plate that keeps a row's count readable
+local function MakePlate()
+    local t = ns.summaryContent:CreateTexture(nil, "ARTWORK", nil, -1)
+    t:SetColorTexture(0, 0, 0, 0.35)
     return t
 end
 
@@ -540,7 +572,9 @@ ns.ART, ns.Acquire, ns.DETAIL_HEAD, ns.DETAIL_ROW = ART, Acquire, DETAIL_HEAD, D
 ns.FormatDuration, ns.GOLD_B, ns.GOLD_G, ns.GOLD_R = FormatDuration, GOLD_B, GOLD_G, GOLD_R
 ns.SummaryAccent, ns.MatchFont = SummaryAccent, MatchFont
 ns.Gradient, ns.ItemTexture, ns.MUTED_B, ns.MUTED_G = Gradient, ItemTexture, MUTED_B, MUTED_G
-ns.MUTED_R, ns.MakeDetailRow, ns.MakeName, ns.MakeStar = MUTED_R, MakeDetailRow, MakeName, MakeStar
+ns.MUTED_R, ns.MakeDetailRow, ns.MakeName, ns.MakeMeter = MUTED_R, MakeDetailRow, MakeName, MakeMeter
+ns.MakePlate = MakePlate
+ns.DrawInto = DrawInto
 ns.MakeText, ns.MakeTile, ns.PlaceBand, ns.ReleaseAll = MakeText, MakeTile, PlaceBand, ReleaseAll
 ns.SUMMARY_DETAILS_WIDTH, ns.SUMMARY_DOT, ns.SUMMARY_FOOT, ns.SUMMARY_FRAME_NAME = SUMMARY_DETAILS_WIDTH, SUMMARY_DOT, SUMMARY_FOOT, SUMMARY_FRAME_NAME
 ns.SUMMARY_MAX_BODY, ns.SUMMARY_NAME_COL, ns.SUMMARY_PAD = SUMMARY_MAX_BODY, SUMMARY_NAME_COL, SUMMARY_PAD

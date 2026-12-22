@@ -1,5 +1,23 @@
 # Changelog
 
+## 4.29.14
+
+- The "You won" message has a new look: a bar in the item's quality colour, the item's value in the top right corner, the roll next to the title, and long item names on two lines.
+- Controller: the loot book (cards, tabs, filters and rows), the loot summary and the setup guide can be used with the D-pad and A, not just scrolled and closed (needs Monra - Libraries 1.3.0).
+- Controller: the roll window, loot message, Master Loot card and summary button take the pad after `/mlib pad` (put it in a macro) or the "use Monra panels and pop-ups" key binding; B gives it back.
+- Alone in a dungeon or raid: loot that goes straight to your bags (uncommon and better, and wished items) is listed in the roll window's wins board and the dungeon summary, and a small message says what you got and what it is worth.
+- Wins window (between rolls): a new, cleaner look. The dungeon name is centered in the header, whoever's loot is worth the most comes first and wears a crown (by number of items when there are no prices), each haul's value stands at the right, item icons are bigger with readable roll numbers, the newest win is framed in gold, and players with nothing yet take one thin line.
+- Loot summary window: a new look matching the roll window (compact header with the dungeon name, class colored bars, a crown on the top looter).
+- Settings (Monra Addons hub): the roll buttons layout, quality colour, roll result and loot summary window are picked from pictures.
+- Setup guide: a new step for the look of the roll buttons (layout and quality colour), picked from pictures.
+- Roll window: the numbers turn like slot machine reels and snap into place the moment the result is known.
+- Roll window: anybody's roll of 100 is celebrated with the game's legendary loot alert above the window, a fountain of gold coins and the legendary sound, and the row of whoever rolled it turns to gold (`/wwt demo 100`).
+- Roll window: rows changing places no longer show through each other, and the class effects stay off the names.
+- Sparks and drifting particles are gone from the roll window, the roll buttons and the win toast; the winner's row gets an outline in the item's quality colour instead.
+- `/wwt demo` and `/wwt test` play every kind of roll one after another, from a grey item to a tie and a Master Loot /roll.
+- The reels and the roll of 100 can be switched off in the settings, picked from pictures.
+- The winner is shown as soon as the game decides a roll, without waiting for the numbers to spin in.
+
 ## 4.29.13
 
 - Controller support (new): scroll and close the loot summary and loot book with a gamepad; the roll buttons yield to the game's own in the Gamepad interface style.

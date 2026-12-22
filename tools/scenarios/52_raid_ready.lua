@@ -81,7 +81,7 @@ return {
         for k = 1, 8 do
             drops[k]:finish("Raider" .. k)
         end
-        w:advance(60)
+        w:advance(10)
         t.eq(#me.errors, 0)
         local screen = World.screen(me)
         t.has(screen, "Raid Epic")

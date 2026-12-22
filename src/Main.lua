@@ -146,6 +146,9 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if ns.db.rollBtnPos ~= nil and type(ns.db.rollBtnPos) ~= "table" then
             ns.db.rollBtnPos = nil
         end
+        if ns.db.toastPos ~= nil and type(ns.db.toastPos) ~= "table" then
+            ns.db.toastPos = nil
+        end
         SummaryCall(ns.RunLog.Init) -- the saved run in progress and the run history
         ApplyDetail()
         -- no switches in the panel for these: always the intended behavior
@@ -293,6 +296,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
     elseif event == "LOOT_HISTORY_UPDATE_DROP" then
         OnDropUpdate(arg1, arg2)
     elseif event == "CHAT_MSG_LOOT" then
+        SummaryCall(ns.OnSoloLoot, arg1)
         if HAS_HISTORY then
             SummaryCall(ns.RollWindow.OnChatLoot, arg1)
         else

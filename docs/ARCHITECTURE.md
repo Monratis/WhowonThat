@@ -44,7 +44,7 @@ local _, ns = ...       -- or: local ADDON, ns = ...
 ### Layer 2: Core Parsing, Data Rules & Group Comms (16–25)
 | # | File | Responsibility & Key Exports |
 |---|------|------------------------------|
-| 16 | `src/Core.lua` | `ns.DEFAULTS`, `ns.HAS_HISTORY`, `ns.STALE_SECONDS` (`180`), `ns.items`, `ns.IsSecret`, `ns.PlainString`, `ns.PlainNumber`, `ns.CompileFormat`, `ns.RollNumber`, `ns.Parse`, `ns.Filter`, `ns.Emit`, `ns.Print`, `ns.OpenChat`, `ns.ClassColor`. |
+| 16 | `src/Core.lua` | `ns.DEFAULTS`, `ns.HAS_HISTORY`, `ns.STALE_SECONDS` (`180`), `ns.items`, `ns.IsSecret`, `ns.PlainString`, `ns.PlainNumber`, `ns.CompileFormat`, `ns.RollNumber`, `ns.LootedItem`, `ns.Parse`, `ns.Filter`, `ns.Emit`, `ns.Print`, `ns.OpenChat`, `ns.ClassColor`. |
 | 17 | `src/Render.lua` | `ns.ROLL_STATE`, `ns.STATE_INFO`, `ns.RollOrder`, `ns.printedDrops`, `ns.printedCount`, `ns.ShortName`, `ns.UsableName`, `ns.DisplayName`, `ns.FullerName`, `ns.UnitFullName`, `ns.KindLetter`, `ns.KindIcon`, `ns.LABEL_COLOR`, `ns.ICON_NINJA`, `ns.ICON_OFFSPEC`, `ns.NINJA_ICON_PATH`, `ns.EncounterName`, `ns.CanClassUse`, `ns.FitsSpec`. |
 | 18 | `src/Announce.lua` | Group chat announcements & `"WWT"` prefix coordination/version check: `ns.commReady`, `ns.pendingCount`, `ns.pendingDrops`, `ns.MAX_PENDING` (`100`), `ns.wasInGroup`, `ns.ANNOUNCE_DELAY_*`, `ns.RegisterComm`, `ns.SendComm`, `ns.GroupChannel`, `ns.InAnyGroup`, `ns.IsSelfSender`, `ns.DropKey`, `ns.ItemIDOf`, `ns.IsCheapItem`, `ns.AnnounceActive`, `ns.AnnounceAnywhere`, `ns.AnnounceLines`, `ns.ProcessDrop`, `ns.OnGroupChat`, `ns.OnAddonMessage`, `ns.OnGroupRosterUpdate`, `ns.StartVersionCheck`, `ns.SendVersionSoon`, `ns.RemindNewerVersion`, `ns.WipeCoordination`. |
 | 19 | `src/Specs.lua` | `ns.specs` (`[shortName] = 1..3`), `ns.Specs` (`Start`, `SpecOf`, `OffSpec`). Listens to `"WWT"` (`S:<1-3>`) and `"LibSpec"` prefixes. |
@@ -68,11 +68,11 @@ local _, ns = ...       -- or: local ADDON, ns = ...
 | # | File | Responsibility & Key Exports |
 |---|------|------------------------------|
 | 31 | `src/Theme.lua` | UI skinning (`eui` / `elvui` / `tukui` / `blizzard`), companion accent following (`qtp` / `mbs`), multi-alphabet `CreateFontFamily` (Cyrillic/CJK fallbacks), restyle hooks: `ns.Theme`. |
-| 32 | `src/RollFX.lua` | Rarity tiers `TIERS[0..5]` (escalated by price bands 20g/100g/500g), particles (`NewEmitter`/`Emit`/`Step`), rays, quality edge, animation builders: `ns.RollFX`, `ns.Anim`. |
+| 32 | `src/RollFX.lua` | Rarity tiers `TIERS[0..5]` (escalated by price bands 20g/100g/500g), number drum, roll-of-100 banner, rays, quality edge, animation builders: `ns.RollFX`, `ns.Anim`. |
 | 33 | `src/RollWindowUI.lua` | Constructs `WhoWonThatRollWindow`, roll/board rendering, reel spinning, resize/scale/drag persistence; creates `ns.RW` namespace bridge for `RollQueue.lua` and `RollWindow.lua`. |
 | 34 | `src/RollQueue.lua` | Side queue strip (`2+` active drops), Need/Greed or Master Loot roll counts, self pick/number badge, hover breakdown, click-to-focus: attaches `RW.RenderQueue` and `RW.HideQueue`. |
 | 35 | `src/RollWindow.lua` | Drop queue state machine (`Early`, `Follow`, `Tie`, `Master*`, `Replay`), `OnItemRef` chat-click replay, `/wwt demo`: `ns.RollWindow`, `ns.EnsureRollWindow`, `ns.RollWindowPreview`, `ns.PlaceRollWindow`, `ns.StoreRollWinPos`, `ns.ClearRollWinPos`, `ns.ItemLabel`, `ns.ROLL_WINDOW_W`. |
-| 36 | `src/LootFrames.lua` | Replaces Blizzard `GroupLootContainer` (`GameEvent.UnregisterInternalEvent("START_LOOT_ROLL")`) with `WhoWonThatRollButtons` (8 visible + overflow queue, auto-roll countdowns, BoP confirm) and `WhoWonThatLootToast` (suppresses `LOOT_ITEM_ROLL_WON`): `ns.LootFrames`, `ns.EnsureRollButtons`, `ns.RollButtonsPreview`, `ns.PlaceRollButtons`, `ns.StoreRollBtnPos`, `ns.ClearRollBtnPos`, `ns.ROLL_BUTTONS_W`, `ns.ROLL_BUTTONS_PREVIEW_H`. |
+| 36 | `src/LootFrames.lua` | Replaces Blizzard `GroupLootContainer` (`GameEvent.UnregisterInternalEvent("START_LOOT_ROLL")`) with `WhoWonThatRollButtons` (8 visible + overflow queue, auto-roll countdowns, BoP confirm) and `WhoWonThatLootToast` (suppresses `LOOT_ITEM_ROLL_WON`): `ns.LootFrames`, `ns.EnsureRollButtons`, `ns.RollButtonsPreview`, `ns.PlaceRollButtons`, `ns.StoreRollBtnPos`, `ns.ClearRollBtnPos`, `ns.RollButtonsPreviewHeight()`, `ns.RollButtonsWidth()`, `ns.EnsureLootToast`, `ns.LootToastPreview`, `ns.PlaceLootToast`, `ns.StoreToastPos`, `ns.ClearToastPos`, `ns.ToastDefaultY()` (position saved in `toastPos`). |
 | 37 | `src/Movers.lua` | Registers `WhoWonThatSummaryButton`, `WhoWonThatRollWindow`, `WhoWonThatRollButtons` in ElvUI, Tukui, SpartanUI, EllesmereUI Unlock Mode, or LibEditMode: `ns.RegisterMovers`. |
 
 ### Layer 5: Loot Book, Drop Ingestion, Conflicts, Settings & Entry (38–53)
@@ -86,13 +86,13 @@ local _, ns = ...       -- or: local ADDON, ns = ...
 | 43 | `src/LootBookWidgets.lua` | Reusable Loot Book header (`ns.BookHeader`, `ns.BOOK_HEADER`, also used by Setup & Summary), tabs, chips, search box, back button: `ns.BookWidgets`. |
 | 44 | `src/LootBook.lua` | `WhoWonThatLootBook` UI (home cards, dungeon `Bosses` / `My runs` / `Quests` tabs, boss & run detail views): `ns.LootBook`. |
 | 45 | `src/MinimapButton.lua` | `WhoWonThatMinimapButton` (round/square minimap support, left=book, right=options): `ns.MinimapButton`. |
-| 46 | `src/Drops.lua` | `LOOT_HISTORY_UPDATE_DROP` 0s coalescing batch + `CHAT_MSG_LOOT` fallback + gem spam ignore list (`IGNORED_ITEM_IDS/NAMES`): `ns.MarkExistingDrops`, `ns.OnDropUpdate`, `ns.OnLoot`, `ns.addFilter`, `ns.IsIgnoredItem`. |
+| 46 | `src/Drops.lua` | `LOOT_HISTORY_UPDATE_DROP` 0s coalescing batch + `CHAT_MSG_LOOT` fallback + gem spam ignore list (`IGNORED_ITEM_IDS/NAMES`): `ns.MarkExistingDrops`, `ns.OnDropUpdate`, `ns.OnLoot`, `ns.OnSoloLoot` (loot picked up alone in an instance), `ns.addFilter`, `ns.IsIgnoredItem`. |
 | 47 | `src/Conflicts.lua` | Conflict Protocol v1 (`SIBLINGS` auto-yield + `EXTERNAL` user choice), registers provider with `MonraConflictCenter` at load time: `ns.Conflicts`. |
 | 48 | `src/Slash.lua` | `/wwt` command router, `/wwt test` validator + `PlayDemo()`, `WindowIntro`, `OpenPanel`: `ns.HandleSlash`, `ns.WindowIntro`, `ns.OpenPanel`. |
 | 49 | `src/Integrations.lua` | Settings > Integrations canvas subcategory (status + copyable CurseForge/Tukui URL dialog + conflict summary): `ns.RegisterIntegrations`, `ns.Integrations`. |
 | 50 | `src/MasterLoot.lua` | Master Loot state change alerts (QTP-style top card), `[Master Loot]` clickable help link, chat `/roll` & hand-out tracking: `ns.MasterLoot`. |
 | 51 | `src/Panel.lua` | Blizzard `Settings` vertical layout category + 4 subcategories (Roll window, Roll buttons, Group chat, Dungeon summary) + `ns.SettingChanged` + `ns.eventFrame`: `ns.ApplyDetail`, `ns.RegisterPanel`, `ns.SetMinValue`, `ns.UpdateGroupEvents`, `ns.SettingChanged`, `ns.PickAccentColor`, `ns.SilverOrOff`. |
-| 52 | `src/Setup.lua` | 6-step first-run wizard (`WhoWonThatSetup`) sharing `ns.SettingChanged` and live previews: `ns.ShowSetup`, `ns.ShowSetupSoon`. |
+| 52 | `src/Setup.lua` | 8-step first-run wizard (`WhoWonThatSetup`) sharing `ns.SettingChanged` and live previews: `ns.ShowSetup`, `ns.ShowSetupSoon`. |
 | 53 | `src/Main.lua` | SavedVariables load/migration, event frame wiring, `SlashCmdList` registration, companion `OnThemeChanged`/`OnQuestLogChanged` hooks, publishes `_G.WhoWonThatAPI`. |
 
 ---
@@ -115,7 +115,7 @@ Initialized from `accountDB.charTemplate` when empty, then backfilled from `ns.D
 
 - **Group Announcements**: `announce` (`"off"`|`"all"`), `detail` (`"all"`|`"rolls"`|`"winner"`), `announceQ1`..`announceQ5` (`true`), `announceRaid` (`"same"`|`"off"`|`"all"`), `detailRaid` (`"all"`|`"rolls"`|`"winner"`), `raidQ1`..`raidQ5` (`true`), `byBoss` (forced `true` in `Main.lua`).
 - **Roll Window & Chat**: `rollWindow` (`true`), `rollWinFade` (`10`, 0=never), `chatLine` (`true`), `masterLootAlert` (`true`), `flagUnusable` (forced `true` in `Main.lua`), `letterIcons` (`false`), `rollWinPos`, `rollWinWidth`, `rollWinScale`.
-- **Roll Buttons & Auto-Roll**: `rollButtons` (`true`), `rollBtnPos`, `autoUnusable` (`"greed"`|`"pass"`|`"off"`), `autoGreedBelow` (`100` silver = 1g), `autoJunk` (`true`), `autoMarkedJunk` (`"greed"`|`"pass"`|`"off"`), `autoDelay` (`20` sec, clamped 3..60).
+- **Roll Buttons & Auto-Roll**: `rollButtons` (`true`), `rollBtnPos`, `toastPos` (the "You won" message), `autoUnusable` (`"greed"`|`"pass"`|`"off"`), `autoGreedBelow` (`100` silver = 1g), `autoJunk` (`true`), `autoMarkedJunk` (`"greed"`|`"pass"`|`"off"`), `autoDelay` (`20` sec, clamped 3..60).
 - **Values & Shared Prices**: `showValues` (`true`), `sharePrices` (`true`), `minValueSilver` (`20`, clamped 0..200).
 - **Summary & UI**: `summary` (`"everyone"`|`"mine"`|`"off"`), `summaryPos`, `summaryBtnPos`, `language` (`"auto"`|locale), `accent` (`"gold"`|`ACCENTS`), `accentCustom` (`"ffcc40"`), `minimapButton` (`true`), `minimapAngle` (`215`).
 - **One-time Onboarding & Migrations**: `setupDone` (boolean), `windowHintSeen` (boolean), `cheapGreedOn` (4.24.4), `cheapGreedDefault` (4.27.2), `autoDefaultsOn` (4.27.3).

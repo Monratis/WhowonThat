@@ -226,6 +226,7 @@ local function BuildCard()
         self.hideAt = math.max(self.hideAt, GetTime() + 2) -- stays while the mouse is on it
     end)
     f:Hide()
+    if ns.PadBeside then ns.PadBeside(f, function() f:Hide() end) end
     return f
 end
 

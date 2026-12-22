@@ -65,7 +65,7 @@ return {
             d:roll("Raider" .. i, "need", 90 - i)
         end
         d:finish("Monra")
-        w:advance(15) -- every number has landed (spinning ones sort below the landed ones)
+        w:advance(5) -- every number has landed (spinning ones sort below the landed ones)
         local screen = World.screen(me)
         t.has(screen, "Raider7")
         t.lacks(screen, "Raider8") -- the two lowest rolls are left out

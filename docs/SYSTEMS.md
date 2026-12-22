@@ -13,6 +13,9 @@ Detailed mechanics, invariants, and data flows for every major subsystem in Who 
    - `CheckDrop` tracks finished drops in `ns.printedDrops[encounterID][lootListKey]` (bounded at `400` entries via `ns.printedCount`) and calls `MarkExistingDrops()` at login (+3s retry) so `/reload` never replays old drops.
 2. **Fallback (`HAS_HISTORY == false`)**: `CHAT_MSG_LOOT` -> `OnLoot(msg)` in `Drops.lua` assembles `ns.items[itemLink]` across `LOOT_ROLL_*` lines (`STALE_SECONDS = 180`), then triggers `ScheduleDrop(info)` when `p.kind == "win"`.
 
+### Solo Loot (`Drops.OnSoloLoot`)
+Alone in a `"party"` / `"raid"` instance (`not ns.InAnyGroup()`) there are no rolls, so `CHAT_MSG_LOOT` is read for `LOOT_ITEM_SELF[_MULTIPLE]` only (`ns.LootedItem`; pushed items such as quest rewards do not count). Items of quality `>= 2` (`SOLO_MIN_QUALITY`) and wished items, minus ignored ones, go to `Summary.RecordWin` (no roll, no kind) and `RollWindow.SoloLooted`: the wins board (unless the item is cheap) plus `LootFrames.Looted`, the loot toast titled `toast_looted`, the value in its top right corner. No roll is shown and nothing is written to chat or announced.
+
 ### Ignored / Cheap Items
 - `Drops.IsIgnoredItem(link)` suppresses common classic gems (`IGNORED_ITEM_IDS` / `IGNORED_ITEM_NAMES`, e.g. Malachite, Tigerseye, Black Diamond, Aquamarine) at `ScheduleDrop` and `Early.OpenFromRoll`.
 - `Announce.IsCheapItem(link)` returns true when `minValueSilver > 0` AND the item has an **auction price** (`auction ~= nil`) whose best value `< minValueSilver * 100`. BoP items (`auction == nil`) or items with no auction scan are NEVER skipped as cheap.
@@ -37,14 +40,16 @@ Detailed mechanics, invariants, and data flows for every major subsystem in Who 
 
 ### Logic vs UI Split
 - `src/RollWindowUI.lua` builds `WhoWonThatRollWindow` (`DEFAULT_W = 300`, resizable `220..600`, `Ctrl+Wheel` scale `0.6..1.8`, `MAX_ROLL_ROWS = 12`, `MAX_BOARD_ROWS = 12`) and exports `ns.RW`.
-- `src/RollWindow.lua` owns state, reel reveal scheduling (`ScheduleReveals`, shuffled within rank, solo suspense on final contender), result board (`run.board`), and public `ns.RollWindow` handlers.
+- `src/RollWindow.lua` owns state, reel reveal scheduling (`ScheduleReveals`, shuffled within rank, solo suspense on final contender; reels play for live rolls, demos and chat replays, while a decided live roll settles at once via `SettleNow`), result board (`run.board`), and public `ns.RollWindow` handlers.
+- Board (`RenderBoard`): header centered (dungeon name, or "Who Won That"), rows sorted by loot value (by item count while nothing is priced), slim rows for players with none, a crown for the sole leader (by count it takes two items), and a gold frame on the newest win (pops once, `bp.seen`).
 - `src/RollQueue.lua` attaches a side strip to `WhoWonThatRollWindow` whenever `#RW.queue >= 2` (flips left/right and top/bottom based on screen center), showing Need/Greed counts (or dice roll count in Master Loot) and your own corner pick + roll number.
 
 ### Rarity Finales (`RollFX.lua`)
 - `RollFX.Look(link)` selects `TIERS[0..5]` from item quality (`0..5`), then escalates:
   - Price `>= 100g` (`RICH_GOLD = 100`, `band >= 2`): `+1` tier (capped at `5`).
   - Price `>= 500g` (`TREASURE_GOLD = 500`, `band >= 3`): at least tier `4` (epic).
-  - Tier progression: `0` (crown), `1` (sparks + burst + tint), `2` (sweep + motes), `3` (iconGlow + photo-finish/near-miss mark), `4` (row dim + breathing wash + quality border edge), `5` (drifting embers + rotating rays + name fade-in). White (`q == 1`) uses `Theme.Accent()` for effect color.
+  - Tier progression: `0` (crown), `1` (burst + tint), `2` (sweep + winner outline), `3` (iconGlow + photo-finish/near-miss mark), `4` (row dim + breathing wash + quality border edge), `5` (rotating rays + name fade-in). White (`q == 1`) uses `Theme.Accent()` for effect color.
+- Number drum (`RollFX.RollDrum`/`StepDrum`): cosmetic only, `row.num` always holds the real number and is hidden while `row.drumIn`/`row.drumOut` move inside the clipped `row.box`; a settled number drops in within 0.2 s (rows staggered at most 0.25 s for a decided roll), so it never delays the winner. A 100 out of 100 shows the game's `LegendaryToast` art above the window (below it at the top of the screen) once per drop (`Rarity.CheckHundred`, `RollFX.NewHundred`). Settings `rollReels`, `rollHundred`.
 
 ### Master Loot (`MasterLoot.lua`, `RollWindow.lua`)
 - Tracks `C_PartyInfo.GetLootMethod()` (fallback `GetLootMethod`), `Enum.LootMethod.Masterlooter` (`2`), and `PARTY_LOOT_METHOD_CHANGED`.

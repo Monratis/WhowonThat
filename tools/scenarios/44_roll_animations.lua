@@ -42,6 +42,12 @@ local function party(w, count)
     return list
 end
 
+-- A decided roll shows its winner at once; the reels are watched by playing it again from its chat line.
+local function replay(w, me, id)
+    w:advance(20) -- the live result fades away first
+    me.env.SetItemRef("item:" .. id .. "::::::::::::::", "[item]", "LeftButton")
+end
+
 local function rowsByName(me)
     local out = {}
     for _, f in ipairs(me.frames) do
@@ -62,6 +68,7 @@ return {
             local d = w:drop(1, item(100 + round, "Sword " .. round, "0070dd"))
             d:roll("Monra", "need", 20):roll("Brakk", "need", 99):roll("Seluna", "need", 50)
                 :roll("Rax", "need", 70):finish("Brakk")
+            replay(w, me, 100 + round)
             local settled = {}
             local seen = {}
             stepCheck(w, me, 90, function()
@@ -94,6 +101,7 @@ return {
             :roll("Monra", "need", 12):roll("Brakk", "need", 98)
             :roll("Seluna", "need", 55):roll("Rax", "need", 73)
             :finish("Brakk")
+        replay(w, me, 40)
         frames(w, me, 4) -- 0.20s: all 4 are spinning, none has landed yet
         local r = rowsByName(me)
         for _, name in ipairs({ "Monra", "Brakk", "Seluna", "Rax" }) do
@@ -121,6 +129,7 @@ return {
         -- Solo main-spec Need vs one off-spec Need: quick reveal without suspense
         local d1 = w:drop(1, item(41, "Caster Ring", "a335ee"))
             :roll("Monra", "need", 70):roll("Brakk", "needos", 95):roll("Seluna", "pass"):finish("Monra")
+        replay(w, me, 41)
         local sawSuspense = false
         stepCheck(w, me, 40, function()
             local cur = me.ns.RW.current
@@ -134,6 +143,7 @@ return {
         w:drop(1, item(42, "Caster Belt", "a335ee"))
             :roll("Monra", "need", 85):roll("Seluna", "need", 40):roll("Brakk", "needos", 99)
             :finish("Monra")
+        replay(w, me, 42)
         local settled = {}
         local seen = {}
         stepCheck(w, me, 80, function()
@@ -158,6 +168,7 @@ return {
         w:drop(1, item(40, "Shiny Epic", "a335ee"))
             :roll("Monra", "need", 60):roll("Brakk", "need", 90):roll("Seluna", "need", 30)
             :finish("Brakk")
+        replay(w, me, 40)
         frames(w, me, 1) -- FlushDrops coalesces on next frame
         local win = me.env.WhoWonThatRollWindow
         local cur = me.ns.RW.current
@@ -224,13 +235,8 @@ return {
                     end
                 end
             end
-            for _, pt in ipairs(win.motes.live) do
-                if pt.x < 3 or pt.x > winW - 3 then
-                    overflow = true
-                end
-            end
         end)
-        t.ok(not overflow, "bars, class FX, and particles never overflow window bounds")
+        t.ok(not overflow, "bars and class FX never overflow window bounds")
         local cur = me.ns.RW.current
         for _, p in ipairs(cur.list) do
             t.eq(p.row.dx or 0, 0, p.short .. " horizontal shake settled back to 0")
@@ -287,6 +293,8 @@ return {
         local me = w:addClient({ name = "Monra", class = "MAGE" })
         w:advance(0.1)
         me.slash("/wwt test")
+        frames(w, me, 40) -- the show has started
+        me.slash("/wwt demo epic win") -- instead of waiting for the show to reach the won roll
         frames(w, me, 400) -- 20 seconds: buttons auto-roll + fade, demo roll + toast fade
         t.ok(not me.env.WhoWonThatRollButtons:IsShown(), "roll buttons finished and hid cleanly")
         t.ok(not me.env.WhoWonThatLootToast:IsShown(), "loot toast finished and hid cleanly")

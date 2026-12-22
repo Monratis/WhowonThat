@@ -301,8 +301,8 @@ return {
         c.ns.db.customAccent = { r = 0.2, g = 0.8, b = 0.9 }
         c.ns.Theme.Restyle()
 
-        -- Advance to Summary step (step 5) so the sample summary opens beside Setup, then simulate dragging it.
-        for _ = 1, 4 do clickText(c, "Next") end
+        -- Advance to Summary step (step 6) so the sample summary opens beside Setup, then simulate dragging it.
+        for _ = 1, 5 do clickText(c, "Next") end
         w:advance(0.2)
         local sf = c.ns.summaryFrame
         t.ok(sf and sf:IsShown(), "sample summary opened beside Setup")

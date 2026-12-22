@@ -50,6 +50,8 @@ local ON_CHANGE = {
         SummaryCall(ns.LootFrames.Apply) -- the roll buttons and the toast need the roll window
     end,
     rollButtons = function() SummaryCall(ns.LootFrames.Apply) end,
+    rollButtonsBelow = function() SummaryCall(ns.LootFrames.Relayout) end,
+    rollTint = function() SummaryCall(ns.LootFrames.Relayout) end,
     announce = UpdateGroupEvents,
     announceRaid = UpdateGroupEvents,
     detail = ApplyDetail,
@@ -230,6 +232,112 @@ local function Money(v)
     return v <= 0 and L("off") or ns.FormatMoney(v * 100)
 end
 
+-- ===== settings picked from pictures (the Monra Addons hub, Monra - Libraries 1.3 or newer) =====
+local SAMPLE_RARE = "|cff0070dd|Hitem:10399::::::::::::::|h[Blackened Defias Armor]|h|r"
+local SAMPLE_EPIC = "|cffa335ee|Hitem:12640::::::::::::::|h[Lionheart Helm]|h|r"
+local SAMPLE_GREEN = "|cff1eff00|Hitem:10400::::::::::::::|h[Blackened Defias Leggings]|h|r"
+
+-- Real roll button rows, drawn at their true size and scaled down to the card, centred in it. `stack` of rows of
+-- `look` (see LootFrames' SampleRow).
+local function RowsPicture(links, look)
+    return function(frame, width)
+        local holder = CreateFrame("Frame", nil, frame)
+        local full = ns.RollButtonsWidth(false) -- the one line layout, the wider of the two
+        holder:SetSize(full, 1)
+        local scale = math.min(1, width / full)
+        holder:SetScale(scale)
+        holder:SetPoint("TOP", frame, "TOP")
+        local rows = {}
+        for i in ipairs(links) do
+            rows[i] = ns.LootFrames.SampleRow(holder, look)
+            if i == 1 then
+                rows[i]:SetPoint("TOP", holder, "TOP")
+            else
+                rows[i]:SetPoint("TOP", rows[i - 1], "BOTTOM", 0, -4)
+            end
+        end
+        local function Paint()
+            local height = -4
+            for i, row in ipairs(rows) do
+                row:Sample(links[i])
+                height = height + (row:GetHeight() + 4) * row:GetScale()
+            end
+            holder:SetHeight(height)
+            return math.ceil(height * scale)
+        end
+        return Paint(), Paint
+    end
+end
+
+local function LayoutChoices()
+    return {
+        { value = false, label = L("layout_side"), note = L("layout_side_note"),
+            build = RowsPicture({ SAMPLE_RARE }, { below = false }) },
+        { value = true, label = L("layout_below"), note = L("layout_below_note"),
+            build = RowsPicture({ SAMPLE_RARE }, { below = true }) },
+    }
+end
+
+local function TintChoices()
+    local out = {}
+    for _, tint in ipairs({ "off", "soft", "strong" }) do
+        out[#out + 1] = { value = tint, label = L("tint_" .. tint), note = L("tint_" .. tint .. "_note"),
+            build = RowsPicture({ SAMPLE_EPIC, SAMPLE_GREEN }, { below = "setting", tint = tint }) }
+    end
+    return out
+end
+
+-- The summary window itself with the sample run (SummaryWindow.lua): everyone's wins, only the player's, or no
+-- window at all.
+local function SummaryPicture(mode)
+    return function(frame, width)
+        if mode ~= "off" then
+            local picture, height = ns.SummaryPicture(frame, mode == "mine", width)
+            picture:SetPoint("TOP", frame, "TOP")
+            return height
+        end
+        local box = CreateFrame("Frame", nil, frame)
+        box:SetSize(width, 60)
+        box:SetPoint("TOP", frame, "TOP")
+        local back = box:CreateTexture(nil, "BACKGROUND")
+        back:SetAllPoints()
+        back:SetColorTexture(0, 0, 0, 0.15)
+        local none = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        none:SetPoint("CENTER")
+        none:SetText(L("off"))
+        return 60
+    end
+end
+
+local function SummaryChoices()
+    return {
+        { value = "everyone", label = L("summary_everyone"), note = L("summary_everyone_tip"),
+            build = SummaryPicture("everyone") },
+        { value = "mine", label = L("summary_mine"), note = L("summary_mine_tip"), build = SummaryPicture("mine") },
+        { value = "off", label = L("off"), note = L("summary_off_tip"), build = SummaryPicture("off") },
+    }
+end
+
+-- the setup guide offers the same choices with the same pictures
+ns.PictureChoices = { layout = LayoutChoices, tint = TintChoices }
+
+-- the roll window's own rows (RollWindowUI.lua), with the effect on and off
+local function EffectChoices(kind, prefix)
+    return function()
+        local out = {}
+        for _, on in ipairs({ true, false }) do
+            local key = prefix .. (on and "_on" or "_off")
+            out[#out + 1] = { value = on, label = L(key), note = L(key .. "_note"),
+                build = function(frame, width)
+                    local picture, height = ns.RollSamplePicture(frame, width, kind, on)
+                    picture:SetPoint("TOP", frame, "TOP")
+                    return height
+                end }
+        end
+        return out
+    end
+end
+
 -- The panel is split into pages (the addon's entry in the options list, with one sub-page per topic), so each
 -- page stays short. A game without sub-pages gets everything on one page, each page's name as a section header.
 local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of the game's panel
@@ -267,6 +375,32 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
         local layout = Layout(category)
         if layout and CreateSettingsButtonInitializer then
             layout:AddInitializer(CreateSettingsButtonInitializer(name, text, onClick, tooltip, true))
+        end
+    end
+
+    -- A setting picked from pictures. Only the hub draws them, and only from Monra - Libraries 1.3 on: elsewhere the
+    -- same setting is a checkbox (`plain` its label) or a dropdown.
+    local function AddPicture(category, key, title, plain, tooltip, choices, onChange)
+        local layout = Layout(category)
+        local pictures = layout and api and api.CreatePictureChoiceInitializer
+        local kind = type(DEFAULTS[key]) == "boolean" and Settings.VarType.Boolean or Settings.VarType.String
+        local setting = Settings.RegisterAddOnSetting(category, "WWT_" .. key:upper(), key, ns.db, kind,
+            pictures and title or plain, DEFAULTS[key])
+        if onChange then
+            setting:SetValueChangedCallback(onChange)
+        end
+        if pictures then
+            layout:AddInitializer(api.CreatePictureChoiceInitializer(setting, choices(), tooltip))
+        elseif kind == Settings.VarType.Boolean then
+            Settings.CreateCheckbox(category, setting, tooltip)
+        else
+            Settings.CreateDropdown(category, setting, function()
+                local container = Settings.CreateControlTextContainer()
+                for _, c in ipairs(choices()) do
+                    container:Add(c.value, c.label, c.note)
+                end
+                return container:GetData()
+            end, tooltip)
         end
     end
 
@@ -358,11 +492,17 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
         end)
     end
     AddBool(window, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
+    AddPicture(window, "rollReels", L("reels_pick"), L("reels_opt"), L("reels_tip"), EffectChoices("reels", "reels"))
+    AddPicture(window, "rollHundred", L("hundred_pick"), L("hundred_opt"), L("hundred_tip"),
+        EffectChoices("hundred", "hundred"))
     AddBool(window, "masterLootAlert", L("ml_opt"), L("ml_opt_tip"))
 
     -- ===== Roll buttons, and the auto rolls they make (every rule off until turned on; never Need) =====
     local buttons = Page(L("hdr_buttons"))
     AddBool(buttons, "rollButtons", L("rb_opt"), L("rb_opt_tip"), ON_CHANGE.rollButtons)
+    AddPicture(buttons, "rollButtonsBelow", L("layout_pick"), L("below_opt"), L("below_opt_tip"), LayoutChoices,
+        ON_CHANGE.rollButtonsBelow)
+    AddPicture(buttons, "rollTint", L("tint_pick"), L("tint_pick"), L("tint_tip"), TintChoices, ON_CHANGE.rollTint)
     AddBool(buttons, "letterIcons", L("letters_opt"), L("letters_opt_tip"))
     Header(buttons, L("hdr_auto"))
     AddChoice(buttons, "autoUnusable", L("auto_unusable"), L("auto_unusable_tip", ns.AutoRoll.Delay()), {
@@ -428,11 +568,7 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
 
     -- ===== Dungeon summary =====
     local summary = Page(L("hdr_summary"))
-    AddChoice(summary, "summary", L("summary"), L("summary_tip"), {
-        { "everyone", L("summary_everyone"), L("summary_everyone_tip") },
-        { "mine", L("summary_mine"), L("summary_mine_tip") },
-        { "off", L("off"), L("summary_off_tip") },
-    }, ON_CHANGE.summary)
+    AddPicture(summary, "summary", L("summary"), L("summary"), L("summary_tip"), SummaryChoices, ON_CHANGE.summary)
     AddBool(summary, "showValues", L("values_opt"), L("values_opt_tip"), ON_CHANGE.showValues)
     AddBool(summary, "sharePrices", L("share_prices_opt"), L("share_prices_tip"), ON_CHANGE.sharePrices)
     -- items below this value (silver) are hidden from chat and not announced; 0 turns it off

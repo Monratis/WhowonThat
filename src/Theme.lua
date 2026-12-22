@@ -449,6 +449,22 @@ local function Panel(frame)
 end
 
 -- The close (X) button in the UI's style; the Blizzard one, or a plain "x" when the template is missing.
+-- With a controller a pop-up or a HUD card does not take the pad by itself: the player hands it over (the "Use
+-- Monra panels and pop-ups" key binding of Monra - Libraries, or /mlib pad), and B hands it back.
+function ns.PadBeside(frame, onCancel)
+    local pad = _G.MonraGamepad
+    if not (pad and pad.AttachNav) or frame.gamepadNav then return end
+    frame.gamepadNav = pad.AttachNav(frame, {
+        auto = true,
+        beside = true,
+        withRoot = true,
+        onCancel = onCancel,
+        promptBar = pad.CreatePromptBar and pad.CreatePromptBar(frame, {
+            { key = "A", label = "Select" }, { key = "B", label = "Back" },
+        }, { height = 20, below = true }),
+    })
+end
+
 local function CloseButton(parent)
     local ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelCloseButton")
     if not ok or not b then

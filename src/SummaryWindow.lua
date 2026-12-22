@@ -5,15 +5,23 @@ local ART, Acquire, DETAIL_HEAD, DETAIL_ROW = ns.ART, ns.Acquire, ns.DETAIL_HEAD
 local FormatDuration, GOLD_B, GOLD_G, GOLD_R = ns.FormatDuration, ns.GOLD_B, ns.GOLD_G, ns.GOLD_R
 local Gradient, ItemTexture, KindIcon, LABEL_COLOR = ns.Gradient, ns.ItemTexture, ns.KindIcon, ns.LABEL_COLOR
 local MUTED_B, MUTED_G, MUTED_R, MakeDetailRow = ns.MUTED_B, ns.MUTED_G, ns.MUTED_R, ns.MakeDetailRow
-local MakeName, MakeStar, MakeText, MakeTile = ns.MakeName, ns.MakeStar, ns.MakeText, ns.MakeTile
+local MakeMeter, MakeName, MakePlate, MakeText, MakeTile = ns.MakeMeter, ns.MakeName, ns.MakePlate, ns.MakeText, ns.MakeTile
 local PlaceBand, ReleaseAll, SUMMARY_DETAILS_WIDTH, SUMMARY_DOT = ns.PlaceBand, ns.ReleaseAll, ns.SUMMARY_DETAILS_WIDTH, ns.SUMMARY_DOT
 local SUMMARY_FOOT, SUMMARY_FRAME_NAME, SUMMARY_MAX_BODY = ns.SUMMARY_FOOT, ns.SUMMARY_FRAME_NAME, ns.SUMMARY_MAX_BODY
 local SUMMARY_NAME_COL, SUMMARY_PAD, SUMMARY_ROW_PAD, SUMMARY_SIDE = ns.SUMMARY_NAME_COL, ns.SUMMARY_PAD, ns.SUMMARY_ROW_PAD, ns.SUMMARY_SIDE
-local SUMMARY_SUB_Y, SUMMARY_TILE, SUMMARY_TILE_GAP, SUMMARY_TOP = ns.SUMMARY_SUB_Y, ns.SUMMARY_TILE, ns.SUMMARY_TILE_GAP, ns.SUMMARY_TOP
+local SUMMARY_TILE, SUMMARY_TILE_GAP, SUMMARY_TOP = ns.SUMMARY_TILE, ns.SUMMARY_TILE_GAP, ns.SUMMARY_TOP
 local SUMMARY_WIDTH, SetClassColor, SetClassIcon, StyleItemBorder = ns.SUMMARY_WIDTH, ns.SetClassColor, ns.SetClassIcon, ns.StyleItemBorder
 local VisibleCount = ns.VisibleCount
 local CanClassUse, MarkCantUse = ns.CanClassUse, ns.MarkCantUse
+local DrawInto = ns.DrawInto
 local Accent, MatchFont = ns.SummaryAccent, ns.MatchFont
+
+-- The window speaks the roll window's language: the same panel, a compact header under an accent wash, rows with
+-- a class colored meter. (The loot book keeps SUMMARY_TOP and its tall header.)
+local HEAD = 50
+local LIST_TOP = HEAD + 4
+local COUNT_W = 34
+local EMBLEM = "Interface\\AddOns\\WhoWonThat\\emblem.tga"
 
 -- Edge lines are kept exactly one screen pixel thick. One UI unit is a fraction of a pixel at a small UI scale
 -- (or a big one at a large scale), so a plain 1 unit line may blur, grow or vanish on some sides of a frame.
@@ -130,6 +138,7 @@ local function RenderBoard(run, mineOnly, width)
     local players = SummaryPlayers(run, mineOnly)
     local first, second = players[1], players[2]
     local leader = first and #first.drops >= 2 and (not second or #second.drops < #first.drops) and first
+    local most = math.max(1, first and #first.drops or 0)
     for idx, e in ipairs(players) do
         local lines = math.max(1, math.ceil(#e.drops / perLine))
         local rowH = lines * SUMMARY_TILE + (lines - 1) * SUMMARY_TILE_GAP + 2 * SUMMARY_ROW_PAD
@@ -146,6 +155,14 @@ local function RenderBoard(run, mineOnly, width)
         SetClassColor(name.text, e.p.class)
         SetClassIcon(name.cls, e.p.class)
         name.full, name.isSelf = e.p.full, e.p.isSelf
+        name.crown:SetShown(e == leader)
+        local meter = Acquire("meter", MakeMeter)
+        meter:SetPoint("BOTTOMLEFT", ns.summaryContent, "TOPLEFT", 0, -(y + rowH))
+        meter:SetWidth(width)
+        local color = ns.ClassColor(e.p.class)
+        meter.fill:SetColorTexture(color and color.r or 0.6, color and color.g or 0.6, color and color.b or 0.6, 0.9)
+        meter.fill:SetWidth(math.max(1, width * #e.drops / most))
+        meter.fill:SetShown(#e.drops > 0)
         if #e.drops == 0 then
             local none = Acquire("text", MakeText)
             none:SetPoint("LEFT", ns.summaryContent, "TOPLEFT", tilesX, top - SUMMARY_TILE / 2)
@@ -161,14 +178,13 @@ local function RenderBoard(run, mineOnly, width)
                 StyleItemBorder(tile, d.item)
                 MarkCantUse(tile, CantUse(d))
             end
+            local plate = Acquire("plate", MakePlate)
+            plate:SetPoint("TOPRIGHT", ns.summaryContent, "TOPRIGHT", -2, -y - 3)
+            plate:SetSize(COUNT_W, rowH - 8)
             local count = Acquire("text", MakeText)
-            count:SetPoint("RIGHT", ns.summaryContent, "TOPRIGHT", -SUMMARY_SIDE, top - SUMMARY_TILE / 2)
+            count:SetPoint("RIGHT", ns.summaryContent, "TOPRIGHT", -SUMMARY_SIDE, -y - rowH / 2)
             count:SetText("\195\151" .. #e.drops) -- multiplication sign + number
             count:SetTextColor(Accent())
-            if e == leader then
-                local star = Acquire("star", MakeStar)
-                star:SetPoint("RIGHT", count, "LEFT", -3, 0)
-            end
         end
         y = y + rowH
     end
@@ -263,7 +279,8 @@ function ns.RenderSummary()
     ReleaseAll()
     local mineOnly = ns.db and ns.db.summary == "mine"
     local count = VisibleCount(run, mineOnly)
-    fr.sub:SetText(run.name .. SUMMARY_DOT .. ns.Count("players", run.rosterCount))
+    fr.title:SetText(run.name)
+    fr.sub:SetText(ns.L("loot_summary") .. SUMMARY_DOT .. ns.Count("players", run.rosterCount))
     local duration = FormatDuration(ns.RunLog.Duration(run))
     if run.archived then
         duration = ns.RunLog.FormatDate(run.startedAt) .. SUMMARY_DOT .. duration -- an older run: when it was
@@ -281,7 +298,7 @@ function ns.RenderSummary()
     end
     ns.summaryContent:SetHeight(math.max(h, 1))
     local body = math.min(math.max(h, 20), SUMMARY_MAX_BODY)
-    fr:SetHeight(SUMMARY_TOP + 8 + body + SUMMARY_FOOT)
+    fr:SetHeight(LIST_TOP + 8 + body + SUMMARY_FOOT)
     -- another run or view starts at the top; a redraw of the same one (a new item won while you read) keeps the place
     local same = fr.drawnRun == run and fr.drawnDetails == ns.summaryDetails
     fr.drawnRun, fr.drawnDetails = run, ns.summaryDetails
@@ -303,7 +320,10 @@ end
 -- The game's red panel button with the dialog look; otherwise a dark button with an accent edge, skinned by
 -- ElvUI / TukUI when they offer it. b.minWidth is the width a later SetText may grow from.
 local function MakeButton(parent, text, width, styled)
-    local dialog = styled ~= nil and styled or (parent and parent.styled == true)
+    local dialog = styled
+    if dialog == nil then
+        dialog = parent ~= nil and parent.styled == true
+    end
     if dialog then
         local ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelButtonTemplate")
         if ok and b then
@@ -499,6 +519,66 @@ local function StopSlide(fr)
     end
 end
 
+-- The roll window's panel (the UI's own under a flat UI) and a compact header: the emblem, the dungeon's name and
+-- what this window is, under a wash of the accent color.
+local function DressWindow(fr)
+    -- (item icons keep the game's frame art on the Blizzard look)
+    fr.styled = not (ns.Theme and ns.Theme.IsFlat())
+    if ns.Theme then
+        ns.Theme.Panel(fr)
+    else
+        DecorateFlat(fr)
+    end
+    local wash = fr:CreateTexture(nil, "BACKGROUND", nil, 2)
+    wash:SetPoint("TOPLEFT", 3, -3)
+    wash:SetPoint("TOPRIGHT", -3, -3)
+    wash:SetHeight(HEAD - 3)
+    local rule = fr:CreateTexture(nil, "ARTWORK")
+    rule:SetPoint("TOPLEFT", SUMMARY_PAD, -HEAD)
+    rule:SetPoint("TOPRIGHT", -SUMMARY_PAD, -HEAD)
+    rule:SetHeight(1)
+    local function Paint()
+        local r, g, b = Accent()
+        Gradient(wash, "VERTICAL", r, g, b, 0.04, r, g, b, 0.22)
+        Gradient(rule, "HORIZONTAL", r, g, b, 0.8, r, g, b, 0.1)
+    end
+    Paint()
+    if ns.Theme then
+        ns.Theme.OnRestyle(Paint) -- a new accent color in the settings
+    end
+
+    fr.emblem = fr:CreateTexture(nil, "ARTWORK")
+    fr.emblem:SetSize(38, 38)
+    fr.emblem:SetPoint("TOPLEFT", 8, -7)
+    pcall(fr.emblem.SetTexture, fr.emblem, EMBLEM)
+
+    local function Line(template, y, right)
+        local fs = MatchFont(fr:CreateFontString(nil, "OVERLAY", template))
+        fs:SetPoint("TOPLEFT", 52, y)
+        fs:SetPoint("TOPRIGHT", right, y)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(false)
+        return fs
+    end
+    fr.title = Line("GameFontNormalLarge", -11, -34)
+    fr.title:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+    fr.sub = Line("GameFontHighlightSmall", -31, -62)
+    fr.sub:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    fr.dur = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+    fr.dur:SetPoint("TOPRIGHT", -(SUMMARY_PAD + 4), -31)
+    fr.dur:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+end
+
+-- the list panel, raised under the summary's compact header
+local function ListPanel(fr)
+    local scroll = MakeListPanel(fr)
+    local panel = scroll:GetParent()
+    panel:ClearAllPoints()
+    panel:SetPoint("TOPLEFT", SUMMARY_PAD, -LIST_TOP)
+    panel:SetPoint("BOTTOMRIGHT", -SUMMARY_PAD, SUMMARY_FOOT)
+    return scroll
+end
+
 local function CreateSummaryFrame()
     local fr
     if BackdropTemplateMixin then
@@ -527,26 +607,9 @@ local function CreateSummaryFrame()
     end)
     fr:Hide()
 
-    -- the Blizzard dialog look only under Blizzard's own UI: a flat UI gets its own panel, font and accent
-    local themed = ns.Theme ~= nil and ns.Theme.IsFlat()
-    fr.styled = not themed and fr.SetBackdrop ~= nil and DecorateDialog(fr) ~= nil
-    if not fr.styled then
-        DecorateFlat(fr, themed)
-    end
-    ns.BookHeader(fr, ns.L("loot_summary")) -- the loot book's header: emblem, title, the addon's name, a rule
+    DressWindow(fr)
 
-    fr.dur = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-    fr.dur:SetPoint("TOPRIGHT", -(SUMMARY_PAD + 4), SUMMARY_SUB_Y)
-    fr.dur:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
-
-    fr.sub = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-    fr.sub:SetPoint("TOPLEFT", SUMMARY_PAD + 4, SUMMARY_SUB_Y)
-    fr.sub:SetPoint("RIGHT", fr.dur, "LEFT", -8, 0)
-    fr.sub:SetJustifyH("LEFT")
-    fr.sub:SetWordWrap(false)
-    fr.sub:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
-
-    local scroll = MakeListPanel(fr)
+    local scroll = ListPanel(fr)
     ns.summaryContent = CreateFrame("Frame", nil, scroll)
     ns.summaryContent:SetSize(SUMMARY_WIDTH - 2 * SUMMARY_PAD - 8, 1)
     scroll:SetScrollChild(ns.summaryContent)
@@ -573,38 +636,33 @@ local function CreateSummaryFrame()
     local function Close()
         fr:Hide()
     end
-    local close = MakeButton(fr, ns.L("close"), 80)
+    local close = MakeButton(fr, ns.L("close"), 80, false)
     close:SetPoint("BOTTOMRIGHT", -(SUMMARY_PAD + 2), 13)
     fr.closeBtn = close
     close:SetScript("OnClick", Close)
-    fr.detailsBtn = MakeButton(fr, ns.L("details"), 80)
+    fr.detailsBtn = MakeButton(fr, ns.L("details"), 80, false)
     fr.detailsBtn:SetPoint("RIGHT", close, "LEFT", -6, 0)
     fr.detailsBtn:SetScript("OnClick", function()
         ns.summaryDetails = not ns.summaryDetails
         ns.RenderSummary()
     end)
-    local x
-    if fr.styled then
-        local ok, b = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
-        x = ok and b or nil
-    else
-        x = ns.Theme.CloseButton(fr)
-    end
-    if x then
-        x:SetPoint("RIGHT", fr, "TOPRIGHT", -(SUMMARY_PAD - 2), -(ns.BOOK_HEADER / 2) - 1) -- as in the loot book
-        x:SetScript("OnClick", Close)
-    end
+    local x = ns.Theme.CloseButton(fr) -- the roll window's X
+    x:SetPoint("TOPRIGHT", -6, -6)
+    x:SetScript("OnClick", Close)
+    x.padSkip = true -- B closes the window
 
     if type(UISpecialFrames) == "table" then
         table.insert(UISpecialFrames, SUMMARY_FRAME_NAME) -- Esc closes it
     end
     if type(_G.MonraGamepad) == "table" and type(_G.MonraGamepad.AttachNav) == "function" then
         local padBar = _G.MonraGamepad.CreatePromptBar and _G.MonraGamepad.CreatePromptBar(fr, {
+            { key = "A", label = "Select" },
             { key = "LT/RT", label = "Scroll" },
             { key = "B", label = "Close" },
         }, { height = 24, below = true })
         fr.gamepadNav = _G.MonraGamepad.AttachNav(fr, {
             promptBar = padBar,
+            auto = true,
             onPage = function(delta)
                 -- four notches of the wheel: the window's own limits and scroll bar apply
                 local wheel = fr.scroll and fr.scroll:GetScript("OnMouseWheel")
@@ -708,7 +766,63 @@ local function OpenSummary(run, origin)
     fr:Show()
 end
 
+-- A still copy of the window with the sample run, scaled to `width`, for the settings' picture cards: the same
+-- dress, header, rows and footer as the real one. Returns the holder frame and its height at that width.
+local function SummaryPicture(parent, mineOnly, width)
+    local holder = CreateFrame("Frame", nil, parent)
+    local fr = CreateFrame("Frame", nil, holder, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    fr:SetSize(SUMMARY_WIDTH, 200)
+    fr:SetPoint("TOPLEFT", holder, "TOPLEFT")
+    local scale = math.min(1, width / SUMMARY_WIDTH)
+    fr:SetScale(scale)
+    DressWindow(fr)
+
+    local run = ns.Summary.SampleRun()
+    fr.title:SetText(run.name)
+    fr.sub:SetText(ns.L("loot_summary") .. SUMMARY_DOT .. ns.Count("players", run.rosterCount))
+    fr.dur:SetText(FormatDuration(ns.RunLog.Duration(run)))
+    local function Line(point, x, y, text)
+        local fs = MatchFont(fr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+        fs:SetPoint(point, x, y)
+        fs:SetText(text)
+        fs:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+        return fs
+    end
+
+    local scroll = ListPanel(fr)
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(SUMMARY_WIDTH - 2 * SUMMARY_PAD - 8, 1)
+    scroll:SetScrollChild(content)
+    local rows = DrawInto(content, {}, function()
+        return RenderBoard(run, mineOnly, SUMMARY_WIDTH - 2 * SUMMARY_PAD - 8)
+    end)
+    content:SetHeight(math.max(rows, 1))
+    local height = LIST_TOP + 8 + math.max(rows, 20) + SUMMARY_FOOT
+    fr:SetHeight(height)
+
+    fr.count = Line("BOTTOMLEFT", SUMMARY_PAD + 4, 19,
+        ns.Count("items", VisibleCount(run, mineOnly)) .. (mineOnly and (" " .. ns.L("yours")) or ""))
+    fr.value = Line("BOTTOMLEFT", SUMMARY_PAD + 4, 6, "")
+    fr.closeBtn = MakeButton(fr, ns.L("close"), 80, false)
+    fr.closeBtn:SetPoint("BOTTOMRIGHT", -(SUMMARY_PAD + 2), 13)
+    fr.detailsBtn = MakeButton(fr, ns.L("details"), 80, false)
+    fr.detailsBtn:SetPoint("RIGHT", fr.closeBtn, "LEFT", -6, 0)
+    FitFooter(fr, SUMMARY_WIDTH, ns.RunValue(run, mineOnly))
+
+    -- a picture: clicks and the mouse go to the card under it
+    local function Still(frame)
+        if frame.EnableMouse then frame:EnableMouse(false) end
+        for _, child in ipairs({ frame:GetChildren() }) do Still(child) end
+    end
+    Still(holder)
+
+    local shown = math.ceil(height * scale)
+    holder:SetSize(math.floor(SUMMARY_WIDTH * scale), shown)
+    return holder, shown
+end
+
 -- ===== shared with the other files =====
+ns.SummaryPicture = SummaryPicture
 ns.AddEdges, ns.OpenSummary, ns.SnapPixelLines = AddEdges, OpenSummary, SnapPixelLines
 -- the loot book window is dressed like this one
 ns.SummaryChrome = { DecorateDialog = DecorateDialog, DecorateFlat = DecorateFlat, MakeButton = MakeButton,

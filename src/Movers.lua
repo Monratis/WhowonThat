@@ -1,4 +1,4 @@
--- Who Won That: lets the pop-up button, the roll window and the roll buttons be moved from the layout editors players already use.
+-- Who Won That: lets the pop-up button, the roll window, the roll buttons and the "You won" message be moved from the layout editors players already use.
 -- Each editor is skipped quietly when it is not installed.
 local _, ns = ...
 
@@ -11,6 +11,10 @@ local StoreRollWinPos, ClearRollWinPos = ns.StoreRollWinPos, ns.ClearRollWinPos
 local EnsureRollButtons, RollButtonsPreview, PlaceRollButtons = ns.EnsureRollButtons, ns.RollButtonsPreview,
     ns.PlaceRollButtons
 local StoreRollBtnPos, ClearRollBtnPos = ns.StoreRollBtnPos, ns.ClearRollBtnPos
+local EnsureLootToast, LootToastPreview, PlaceLootToast = ns.EnsureLootToast, ns.LootToastPreview, ns.PlaceLootToast
+local StoreToastPos, ClearToastPos, ToastDefaultY = ns.StoreToastPos, ns.ClearToastPos, ns.ToastDefaultY
+
+local TOAST_DEFAULT = { point = "CENTER", x = 0, y = 154 } -- y follows the screen's height, set when it is built
 
 local function ValidPos(p)
     if type(p) == "table" and type(p.point) == "string" and type(p.relPoint) == "string"
@@ -75,11 +79,30 @@ local MOVABLES = {
         ensure = EnsureRollButtons,
         preview = function() RollButtonsPreview(true) end,
         unpreview = function() RollButtonsPreview(false) end,
-        size = function() return ns.ROLL_BUTTONS_W, ns.ROLL_BUTTONS_PREVIEW_H end,
+        size = function() return ns.RollButtonsWidth(), ns.RollButtonsPreviewHeight() end,
         store = StoreRollBtnPos, saved = function() return ns.db and ns.db.rollBtnPos end,
         clear = ClearRollBtnPos,
         apply = PlaceRollButtons,
         default = { point = "BOTTOM", x = 0, y = 230 }, -- about where the game's own roll popups sit
+    },
+    {
+        key = "WWT_LootToast", owner = "WhoWonThatLootToast", moverName = "WhoWonThatLootToast",
+        label = "Monra - Who Won That \"You won\" message",
+        euiLabel = function() return ns.L("toast_mover_label") end, order = 903,
+        ensure = function()
+            TOAST_DEFAULT.y = ToastDefaultY()
+            return EnsureLootToast()
+        end,
+        preview = function() LootToastPreview(true) end,
+        unpreview = function() LootToastPreview(false) end,
+        size = function()
+            local f = EnsureLootToast()
+            return f:GetWidth(), f:GetHeight()
+        end,
+        store = StoreToastPos, saved = function() return ns.db and ns.db.toastPos end,
+        clear = ClearToastPos,
+        apply = PlaceLootToast,
+        default = TOAST_DEFAULT,
     },
 }
 

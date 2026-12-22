@@ -50,7 +50,7 @@ return {
         w:advance(2)
         t.ok(open(c), "open after the delay")
         t.has(World.screen(c), "Welcome to Monra - Who Won That!")
-        t.has(World.screen(c), "Step 1 of 7")
+        t.has(World.screen(c), "Step 1 of 8")
         t.eq(#c.errors, 0)
     end },
 
@@ -104,9 +104,9 @@ return {
     { "Next walks the steps, Finish closes it on the last one", function(w, t)
         local c = newPlayer(w)
         w:advance(DELAY + 1)
-        for n = 2, 7 do
+        for n = 2, 8 do
             click(c, "Next >")
-            t.has(World.screen(c), "Step " .. n .. " of 7")
+            t.has(World.screen(c), "Step " .. n .. " of 8")
         end
         t.has(World.screen(c), "All set!")
         click(c, "Finish")
@@ -134,7 +134,7 @@ return {
     { "a choice in the guide is saved and does what the panel does", function(w, t)
         local c = newPlayer(w)
         w:advance(DELAY + 1)
-        click(c, "4") -- the step bar: Group chat
+        click(c, "5") -- the step bar: Group chat
         t.has(World.screen(c), "Group chat")
         click(c, "All results")
         t.eq(c.ns.db.announce, "all")
@@ -162,7 +162,7 @@ return {
         local c = w:addClient({ name = "Monra", class = "MAGE" })
         c.slash("/wwt setup")
         t.ok(open(c))
-        t.has(World.screen(c), "Step 1 of 7")
+        t.has(World.screen(c), "Step 1 of 8")
     end },
     { "the roll buttons step shows the buttons as they will look", function(w, t)
         local c = newPlayer(w)
@@ -193,7 +193,7 @@ return {
     { "the group chat step shows the line the group would read", function(w, t)
         local c = newPlayer(w)
         w:advance(DELAY + 1)
-        click(c, "4")
+        click(c, "5")
         t.has(World.screen(c), "Nothing is sent to other players.")
         click(c, "All results")
         local screen = World.screen(c)
@@ -208,7 +208,7 @@ return {
     { "the summary step opens a sample summary next to the guide, closed with the step", function(w, t)
         local c = newPlayer(w)
         w:advance(DELAY + 1)
-        click(c, "5")
+        click(c, "6")
         local fr = c.ns.summaryFrame
         t.ok(fr and fr:IsVisible(), "sample summary open")
         t.eq(c.ns.summaryShowing.id, "sample")
@@ -225,12 +225,26 @@ return {
     { "the addons step recommends Pawn and GearQuest when they are missing", function(w, t)
         local c = newPlayer(w)
         w:advance(DELAY + 1)
-        click(c, "6")
+        click(c, "7")
         local screen = World.screen(c)
         t.has(screen, "Recommended")
         t.has(screen, "Pawn")
         t.has(screen, "GearQuest Forever")
         t.has(screen, "CurseForge")
+        t.eq(#c.errors, 0)
+    end },
+
+    { "the new look choices are picked from cards and saved", function(w, t)
+        local c = newPlayer(w)
+        w:advance(DELAY + 1)
+        click(c, "4")
+        t.has(World.screen(c), "Roll buttons: the look")
+        click(c, "Under the bar")
+        t.eq(c.ns.db.rollButtonsBelow, true)
+        click(c, "Strong")
+        t.eq(c.ns.db.rollTint, "strong")
+        click(c, "3")
+        w:advance(1)
         t.eq(#c.errors, 0)
     end },
 }

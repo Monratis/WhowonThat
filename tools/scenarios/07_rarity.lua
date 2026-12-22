@@ -90,6 +90,9 @@ return {
         t.has(screen, "You won it!")
         t.ok(shown(me, "WhoWonThatLootToast"), "the toast is up")
         t.has(screen, "You won |", "the toast's title")
+        local point, _, relative, x, y = me.env.WhoWonThatLootToast:GetPoint(1)
+        t.eq(point .. " " .. relative .. " " .. x, "CENTER CENTER 0", "the toast sits above the middle of the screen")
+        t.eq(y, math.floor(me.env.UIParent:GetHeight() * 0.2 + 0.5), "a fifth of the screen up")
         t.eq(#me.errors, 0)
     end },
 
@@ -188,6 +191,29 @@ return {
         me.endRoll(17)
         ns.ClearRollBtnPos()
         t.eq(me.ns.db.rollBtnPos, nil)
+        t.eq(#me.errors, 0)
+    end },
+
+    { "the win message can be moved: shown while an editor is open, kept where it was put", function(w, t)
+        local me = group(w)
+        w:advance(0.1)
+        local ns, env = me.ns, me.env
+        local f = ns.EnsureLootToast()
+        ns.LootToastPreview(true)
+        t.ok(shown(me, "WhoWonThatLootToast"), "a stand-in to grab")
+        frames(w, me, 400)
+        t.ok(shown(me, "WhoWonThatLootToast"), "it does not fade while the editor is open")
+        ns.StoreToastPos("TOP", "TOP", 10, -90)
+        ns.LootToastPreview(false)
+        t.ok(not shown(me, "WhoWonThatLootToast"))
+        me.slash("/wwt demo legendary win")
+        frames(w, me, 200)
+        local point, rel, _, x, y = f:GetPoint(1)
+        t.eq(point .. " " .. x .. " " .. y, "TOP 10 -90", "the win shows at the chosen place")
+        t.ok(rel == env.UIParent)
+        ns.ClearToastPos()
+        point, _, _, x, y = f:GetPoint(1)
+        t.eq(point .. " " .. x .. " " .. y, "CENTER 0 " .. ns.ToastDefaultY(), "reset goes back above the middle")
         t.eq(#me.errors, 0)
     end },
 

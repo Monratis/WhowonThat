@@ -115,7 +115,7 @@ return {
             d:roll("Raider" .. i, "need", 90 - i)
         end
         d:finish("Ren")
-        w:advance(15)
+        w:advance(5)
         local rows = visibleRows(me)
         local rp = me.env.WhoWonThatRollWindow.rollPane
         t.eq(#rows, 12, "capped at 12 rows")

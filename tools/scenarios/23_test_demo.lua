@@ -33,7 +33,7 @@ local function demoButton(me, rollType, id)
 end
 
 return {
-    { "the whole show plays in order without errors", function(w, t)
+    { "the whole show plays every variant in order without errors", function(w, t)
         local me = solo(w)
         me.slash("/wwt test")
         t.has(World.chatText(me, 1), "TEST finished")
@@ -41,19 +41,43 @@ return {
         t.has(World.screen(me), "Blackened Defias Armor")
         frames(w, me, 3)
         t.ok(shown(me, "WhoWonThatRollWindow"), "then the roll window")
-        local strip = 0
-        for _, f in ipairs(me.frames) do
-            if f.needMark and f.drop and f:IsVisible() then strip = strip + 1 end
+        t.has(World.screen(me), "Ruined Pelt")
+        local seen = {}
+        for _ = 1, 140 do
+            frames(w, me, 1)
+            local screen = World.screen(me)
+            if screen:find("Legendary roll!", 1, true) then seen.hundred = true end
+            if screen:find("Thunderfury", 1, true) then seen.legendary = true end
+            local d = me.ns.RW.current
+            if d and d.allPassed then seen.passed = true end
+            if d and d.master then seen.master = true end
+            for _, p in ipairs(d and d.list or {}) do
+                if p.tieRolls then seen.tie = true end
+            end
+            local strip = 0
+            for _, f in ipairs(me.frames) do
+                if f.needMark and f.drop and f:IsVisible() then strip = strip + 1 end
+            end
+            if strip == 3 then seen.queue = true end
+            if shown(me, "WhoWonThatLootToast") then seen.toast = true end
         end
-        t.eq(strip, 3, "three items at once: the queue strip lists them all")
-        frames(w, me, 7.5)
-        t.ok(shown(me, "WhoWonThatLootToast"), "your win brings the toast once the numbers land")
-        frames(w, me, 5)
-        t.ok(not (me.ns.summaryBtn and me.ns.summaryBtn:IsVisible()), "the other items play before the pop-up")
-        frames(w, me, 13)
-        t.ok(me.ns.summaryBtn and me.ns.summaryBtn:IsVisible(), "then the pop-up")
-        frames(w, me, 6)
+        for _, key in ipairs({ "hundred", "legendary", "passed", "master", "tie", "queue", "toast" }) do
+            t.ok(seen[key], key .. " was shown")
+        end
+        t.ok(me.ns.summaryBtn and me.ns.summaryBtn:IsVisible() or me.ns.summaryFrame and me.ns.summaryFrame:IsVisible(),
+            "then the pop-up")
+        frames(w, me, 8)
         t.ok(me.ns.summaryFrame and me.ns.summaryFrame:IsVisible(), "then the summary window")
+        t.eq(#me.errors, 0)
+    end },
+
+    { "closing the window stops the show", function(w, t)
+        local me = solo(w)
+        me.slash("/wwt demo epic")
+        frames(w, me, 3)
+        me.ns.RW.OnClose()
+        frames(w, me, 30)
+        t.ok(not shown(me, "WhoWonThatRollWindow"), "the window stays closed")
         t.eq(#me.errors, 0)
     end },
 
@@ -80,10 +104,10 @@ return {
     { "a second /wwt test drops the first one's steps", function(w, t)
         local me = solo(w)
         me.slash("/wwt test")
-        frames(w, me, 29)
+        frames(w, me, 140)
         me.ns.summaryBtn:Hide()
         me.slash("/wwt test")
-        frames(w, me, 6) -- the first show's window step (at 34 s) falls here and is dropped
+        frames(w, me, 8) -- the first show's window step falls here and is dropped
         t.ok(not (me.ns.summaryFrame and me.ns.summaryFrame:IsVisible()), "no summary window from the old show")
         t.eq(#me.errors, 0)
     end },

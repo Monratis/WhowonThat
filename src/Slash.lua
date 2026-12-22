@@ -31,11 +31,9 @@ local function WindowIntro()
 end
 
 -- The /wwt test show: every window the addon has, one after the other, the way a dungeon brings them. The roll
--- buttons first (if this client uses them), then a roll you win in the roll window (its toast follows on its own)
--- with two more items rolled at the same time (the queue strip beside the window lists all three, and they play
--- after it), then the end-of-dungeon pop-up, and its summary window if the pop-up was not clicked by then.
-local DEMO_STEPS = { buttons = 0, roll = 1.5, more = { 1.8, 2.1 }, popup = 28, window = 34 }
-local DEMO_MORE = { "rare", "uncommon" } -- the items rolled together with the first one
+-- buttons first (if this client uses them), then every variant of the roll window (the toast follows your win on
+-- its own), then the end-of-dungeon pop-up, and its summary window if the pop-up was not clicked by then.
+local DEMO_STEPS = { buttons = 0, roll = 1.5, popup = 1, window = 7 } -- popup, window: seconds after the roll show
 local demoToken = 0
 
 local function PlayDemo()
@@ -55,17 +53,16 @@ local function PlayDemo()
         end
     end
     At(DEMO_STEPS.buttons, ns.LootFrames.Demo)
-    At(DEMO_STEPS.roll, function() ns.RollWindow.Demo("epic win") end)
-    for i, quality in ipairs(DEMO_MORE) do
-        At(DEMO_STEPS.more[i], function() ns.RollWindow.Demo(quality) end)
+    local function AfterShow(length)
+        At(length + DEMO_STEPS.popup, function() ns.ShowSummaryButton(run) end)
+        At(length + DEMO_STEPS.window, function()
+            local btn = ns.summaryBtn
+            if btn and btn:IsShown() and btn.run == run then
+                ns.OpenSummary(run)
+            end
+        end)
     end
-    At(DEMO_STEPS.popup, function() ns.ShowSummaryButton(run) end)
-    At(DEMO_STEPS.window, function()
-        local btn = ns.summaryBtn
-        if btn and btn:IsShown() and btn.run == run then
-            ns.OpenSummary(run)
-        end
-    end)
+    At(DEMO_STEPS.roll, function() AfterShow(ns.RollWindow.Show()) end)
 end
 
 -- /wwt test: builds sample messages from the game's REAL strings (LOOT_ROLL_*), checks that the addon recognizes
@@ -171,7 +168,12 @@ local function HandleSlash(input)
             SummaryCall(ns.RollWindow.Toggle)
         end
     elseif cmd == "demo" then
-        SummaryCall(ns.RollWindow.Demo, (input or ""):match("^%s*%S+%s+(.-)%s*$")) -- e.g. "legendary win"
+        local words = (input or ""):match("^%s*%S+%s+(.-)%s*$") -- e.g. "legendary win"
+        if words and words ~= "" then
+            SummaryCall(ns.RollWindow.Demo, words)
+        else
+            SummaryCall(ns.RollWindow.Show) -- every variant, one after the other
+        end
     elseif cmd == "price" then
         local link = (input or ""):match("(|c[^|]*|Hitem:.-|h%[.-%]|h|r)") or (input or ""):match("(|Hitem:.-|h%[.-%]|h)")
         if not link then

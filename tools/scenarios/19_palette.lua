@@ -55,13 +55,13 @@ return {
         t.eq(#me.errors, 0)
     end },
 
-    { "the summary window wears the loot book's header", function(w, t)
+    { "the summary window names the dungeon under its compact header", function(w, t)
         local me = solo(w)
         me.ns.OpenSummary(me.ns.Summary.SampleRun())
         w:advance(1)
         local screen = World.screen(me)
         t.has(screen, "Loot summary")
-        t.has(screen, "Monra - Who Won That")
+        t.has(screen, me.ns.Summary.SampleRun().name)
         t.lacks(screen, "WHO WON THAT")
         t.eq(#me.errors, 0)
     end },

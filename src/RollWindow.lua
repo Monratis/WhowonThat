@@ -10,7 +10,7 @@ local RW = ns.RW
 local After, Sound, ClassText, Play = RW.After, RW.Sound, RW.ClassText, RW.Play
 local RenderRoll, RenderBoard, StartAnimating = RW.RenderRoll, RW.RenderBoard, RW.StartAnimating
 local EnsureWindow, ShowWindow, HideWindow, SetMode = RW.EnsureWindow, RW.ShowWindow, RW.HideWindow, RW.SetMode
-local FlashRow, Sparkle, Rarity = RW.FlashRow, RW.Sparkle, RW.Rarity
+local FlashRow, Rarity = RW.FlashRow, RW.Rarity
 local MUTED = RW.MUTED
 
 local SPIN = 0.7            -- seconds a reel decelerates to its landing number
@@ -38,6 +38,7 @@ local rollTimers = {}   -- [itemID] = { endsAt, duration } from START_LOOT_ROLL 
 local userClosed        -- run the player closed the window for: the board stays away until the next run
 local pinned = false    -- opened with /wwt window: the board stays even outside an instance
 local chatSeq, demoSeq, replaySeq = 0, 0, 0
+local showToken = 0     -- the running show of every variant (/wwt demo); a new number stops it
 local history = {}      -- finished drops the chat lines point to, oldest first
 
 RW.queue = queue
@@ -102,6 +103,7 @@ end
 local function Close()
     local win = RW.Win()
     userClosed = RunKey()
+    showToken = showToken + 1
     pinned = false
     for _, d in ipairs(queue) do
         d.dismissed = true -- the rolls already running stay away; the next new roll opens the window again
@@ -351,10 +353,6 @@ local function Celebrate(d)
                     FlashRow(p.row, look.fr, look.fg, look.fb)
                 end
                 Play(p.row.crownPop)
-                if tier.sparks > 0 then
-                    Sparkle(p.row, tier.sparks)
-                end
-                Rarity.Motes(d, p.row)
                 if tier.sweep then
                     p.row.sweepStart = d.celebratedAt + 0.1
                 end
@@ -493,8 +491,33 @@ function Follow.Later()
     end)
 end
 
+-- The game has decided: so every number lands at once and only the
+-- finale plays. Landings already scheduled find the drop settled and add nothing.
+local function SettleNow(d)
+    if d.instant then
+        return
+    end
+    d.instant = true
+    local now = GetTime()
+    for _, p in ipairs(d.list) do
+        if Rolls(p) then
+            p.revealAt = p.revealAt or now
+            p.shown = true
+            p.suspense = nil
+        end
+        if p.tieRolls then
+            p.tieShown = #p.tieRolls
+        end
+    end
+    d.lastLanding, d.nextLand = now, now
+    d.leader = Leader(d)
+    if d.suspenseOn then
+        Rarity.SuspenseOn(d, false)
+    end
+end
+
 local function Settle(d, p)
-    if d.retired then
+    if d.retired or d.instant then
         return
     end
     p.shown = true
@@ -565,6 +588,15 @@ end
 -- weakest-to-winner, so the winner can land early, mid-way, or steal the lead last). Off-spec rolls behind
 -- main-spec rolls land earlier so any final suspense belongs to the real showdown.
 local function ScheduleReveals(d)
+    if d.instant then -- a number that arrives after the result is shown at once
+        for _, p in ipairs(d.list) do
+            if Rolls(p) and not p.shown then
+                p.revealAt, p.shown = GetTime(), true
+            end
+        end
+        d.leader = Leader(d)
+        return
+    end
     local fresh = {}
     for _, p in ipairs(d.list) do
         if Rolls(p) and not p.revealAt then
@@ -621,7 +653,7 @@ end
 
 -- Extra roll number `level` lands: the tie is settled on screen (or ties again, and the next one spins).
 function Tie.Settle(d, p, level)
-    if d.retired then
+    if d.retired or d.instant then
         return
     end
     p.tieShown = math.max(p.tieShown or 0, level)
@@ -644,6 +676,14 @@ end
 -- Extra rolls that arrived since the last call: once every number of the drop has landed and the tie has been
 -- on screen a moment, they spin one after another; a tie again in the extra rolls waits for the round before it.
 function Tie.Schedule(d)
+    if d.instant then -- an extra roll that arrives after the result is shown at once
+        for _, p in ipairs(d.list) do
+            if p.tieRolls then
+                p.tieShown = #p.tieRolls
+            end
+        end
+        return
+    end
     local now = GetTime()
     d.tieRoundEnd = d.tieRoundEnd or {}
     local level = 1
@@ -662,7 +702,7 @@ function Tie.Schedule(d)
                 d.lastLanding = math.max(d.lastLanding or 0, t + Tie.SPIN)
                 local landed = level
                 After(t - now, function()
-                    if d == current and not d.retired then
+                    if d == current and not d.retired and not d.instant then
                         RenderRoll() -- the number before it moves left of the box ("55 » 40 »")
                         StartAnimating()
                     end
@@ -685,6 +725,10 @@ function Tie.Schedule(d)
 end
 
 local function Present(d)
+    -- demos (/wwt demo) and replays from the chat line exist to be watched: they always keep their reels
+    if d.done and not d.demo and not d.replay then
+        SettleNow(d)
+    end
     ScheduleReveals(d)
     Tie.Schedule(d)
     if d.done and not d.celebrateAt then
@@ -773,7 +817,7 @@ function Advance()
     end
 end
 
-local function AddResult(d)
+local function AddResult(d, noRender)
     local p = d.winner
     if d.demo then
         return
@@ -787,7 +831,7 @@ local function AddResult(d)
     end
     results[#results + 1] = { item = d.item, full = p.full, short = p.short, class = p.class, isSelf = p.isSelf,
         kind = p.st and p.st.kind, tag = p.st and p.st.tag, roll = p.roll }
-    if RW.Mode() == "board" and not current then
+    if not noRender and RW.Mode() == "board" and not current then
         RenderBoard()
     end
 end
@@ -999,6 +1043,9 @@ local function Update(key, info, finished, demo)
             return
         end
         d = NewDrop(key, item, demo)
+        if not demo then
+            showToken = showToken + 1 -- a real roll: the show makes room
+        end
     end
     Merge(d, info, finished)
     Early.DropGuesses(d)
@@ -1207,6 +1254,21 @@ local function MasterLooted(item, full, class, isSelf)
         Advance()
     end
     return true
+end
+
+-- Alone in a dungeon or raid (src/Drops.lua): an item went to your bags without a roll. There is nothing to watch, so
+-- the board lists it and the loot message says what it is worth.
+local function SoloLooted(item, full, class)
+    if not Enabled() or Skipped(item) then
+        return
+    end
+    AddResult({ item = item, winner = { full = full, short = ShortName(full), class = class, isSelf = true } }, true)
+    if not current then
+        Idle()
+    end
+    if ns.LootFrames then
+        ns.LootFrames.Looted(item)
+    end
 end
 
 -- Plays a finished drop again from the start (a click on its chat line): a copy, so the board does not count it
@@ -1610,8 +1672,10 @@ local function Preview(on)
     return win
 end
 
--- /wwt demo [quality] [win]: a made-up roll with you and four others, so the window can be seen (and placed) any
--- time. The quality (poor .. legendary, or 0 .. 5) picks the sample item; "win" lets you win it.
+-- /wwt demo [quality] [win] [100] [tie] [pass] [ml]: a made-up roll with you and four others, so the window can be seen (and placed) any
+-- time. The quality (poor .. legendary, or 0 .. 5) picks the sample item; "win" lets you win it,
+-- "100" makes the winning number 100, "tie" makes two best numbers alike, "pass" has everyone pass, "ml" is a
+-- Master Loot /roll.
 local function Demo(args)
     local DEMO_ITEMS = { -- [quality] = sample item
         [0] = "|cff9d9d9d|Hitem:4865::::::::::::::|h[Ruined Pelt]|h|r",
@@ -1623,10 +1687,18 @@ local function Demo(args)
     }
     DEMO_ITEMS.words = { poor = 0, grey = 0, gray = 0, common = 1, white = 1, uncommon = 2, green = 2, rare = 3,
         blue = 3, epic = 4, purple = 4, legendary = 5, orange = 5 }
-    local quality, youWin = 4, false
+    local quality, youWin, hundred, tie, passed, master = 4, false, false, false, false, false
     for word in tostring(args or ""):lower():gmatch("%S+") do
         if word == "win" then
             youWin = true
+        elseif word == "100" then
+            hundred = true
+        elseif word == "tie" then
+            tie = true
+        elseif word == "pass" then
+            passed = true
+        elseif word == "ml" then
+            master = true
         elseif DEMO_ITEMS.words[word] or (tonumber(word) and DEMO_ITEMS[tonumber(word)]) then
             quality = DEMO_ITEMS.words[word] or tonumber(word)
         end
@@ -1674,7 +1746,18 @@ local function Demo(args)
     for n in pairs(used) do
         top = math.max(top, n)
     end
-    best.roll = math.random(top + 1, 100) -- the ninja (or you, with "win") always wins the demo
+    best.roll = hundred and 100 or math.random(top + 1, 100) -- the ninja (or you, with "win") always wins the demo
+    local rival = cast[1] -- Brakk
+    if tie then
+        best.roll = math.max(best.roll, top + 1)
+        rival.roll = best.roll
+    end
+    if passed then
+        for _, c in ipairs(cast) do
+            c[3], c.roll = S.Pass, nil
+        end
+        best = nil
+    end
     local function Info(chosen, rolled, finished)
         local list = {}
         for i, c in ipairs(cast) do
@@ -1682,9 +1765,45 @@ local function Demo(args)
                 state = i <= chosen and c[3] or S.NoRoll, roll = rolled and c.roll or nil,
                 isWinner = finished and c == best }
         end
-        return { itemHyperlink = item, rollInfos = list }
+        return { itemHyperlink = item, rollInfos = list, allPassed = finished and passed }
     end
     userClosed = nil
+    if master then
+        -- an item the master looter put up: the group's /roll numbers come in one by one
+        local d = NewDrop(key, item, true)
+        d.master, d.mlRoll, d.rollLow, d.rollHigh, d.rangeNamed = true, true, 1, 100, true
+        if current then
+            RenderRoll()
+        else
+            Advance()
+        end
+        for i, c in ipairs(cast) do
+            After(0.5 * i, function()
+                if d.retired then
+                    return
+                end
+                local roll = c.roll or math.random(1, 14)
+                local p = { full = c[1], short = ShortName(c[1]), order = i, class = c[2], isSelf = c[4] == true,
+                    st = ROLL_ST, roll = roll, rollTop = 100 }
+                d.players[p.short], d.list[i] = p, p
+                if c == best then
+                    d.winner = p
+                end
+                if current == d then
+                    Present(d)
+                end
+            end)
+        end
+        After(0.5 * #cast + 1.8, function()
+            if not d.retired then
+                d.done = true
+                if current == d then
+                    Present(d)
+                end
+            end
+        end)
+        return
+    end
     Update(key, Info(0), false, true)
     local d = known[key]
     if d then
@@ -1697,8 +1816,67 @@ local function Demo(args)
         end)
     end
     After(0.5 * #cast + 0.8, function()
+        local drop = known[key]
+        if tie and drop then -- the extra roll of the two tied players
+            for _, c in ipairs(cast) do
+                local p = drop.players[ShortName(c[1])]
+                if p and (c == best or c == rival) then
+                    p.tieRolls = { c == best and 80 or 31 }
+                end
+            end
+        end
         Update(key, Info(#cast, true, true), true, true)
     end)
+end
+
+-- /wwt demo without words (and /wwt test): every variant of the roll window, one after the other. Each entry:
+-- the demo words (several: items rolled at the same time) and the seconds it has the screen.
+local SHOW = {
+    { { "poor" }, 9 }, { { "common" }, 9 }, { { "uncommon" }, 10 }, { { "rare" }, 11 }, { { "epic win" }, 12 },
+    { { "legendary" }, 15 }, { { "rare 100" }, 12 }, { { "epic 100 tie" }, 14 }, { { "uncommon pass" }, 8 },
+    { { "rare ml" }, 10 }, { { "epic win", "rare", "uncommon" }, 24 },
+}
+
+-- Plays the whole show; returns the seconds it takes.
+local function Show()
+    showToken = showToken + 1
+    local token = showToken
+    local at = 0
+    for i, step in ipairs(SHOW) do
+        local function Play()
+            if token ~= showToken then
+                return
+            end
+            local old = {}
+            for _, d in ipairs(queue) do
+                if d.demo then
+                    old[#old + 1] = d
+                end
+            end
+            for n, words in ipairs(step[1]) do
+                ns.Print(L("demo_step", i, #SHOW, "/wwt demo " .. words))
+                Demo(words)
+                if n == 1 then
+                    for _, d in ipairs(old) do
+                        Retire(d)
+                    end
+                end
+            end
+        end
+        if at == 0 then
+            Play()
+        else
+            After(at, Play)
+        end
+        at = at + step[2]
+    end
+    return at
+end
+
+-- one sample roll asked for by itself ends a running show
+local function OneDemo(args)
+    showToken = showToken + 1
+    Demo(args)
 end
 
 -- A price from the group arrived: windows that are already open were drawn with the old one, so draw them again.
@@ -1718,8 +1896,8 @@ ns.RollWindow = {
     OnPricesChanged = OnPricesChanged,
     OnProgress = OnProgress, OnFinished = OnFinished, OnStartRoll = OnStartRoll, OnRollGone = OnRollGone, OnZone = OnZone,
     OnChatLoot = Tie.OnChatLoot, Skipped = Skipped,
-    MasterLooted = MasterLooted, MasterAnnounce = MasterAnnounce, MasterRoll = MasterRoll,
-    SetEnabled = SetEnabled, Open = Open, Toggle = Toggle, ResetPos = ResetPos, Demo = Demo,
+    SoloLooted = SoloLooted, MasterLooted = MasterLooted, MasterAnnounce = MasterAnnounce, MasterRoll = MasterRoll,
+    SetEnabled = SetEnabled, Open = Open, Toggle = Toggle, ResetPos = ResetPos, Demo = OneDemo, Show = Show,
 }
 -- used by Movers.lua
 ns.EnsureRollWindow, ns.RollWindowPreview, ns.PlaceRollWindow = EnsureWindow, Preview, RW.Place

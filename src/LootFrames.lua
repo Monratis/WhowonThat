@@ -21,14 +21,32 @@ local Anim, RollFX, Theme = ns.Anim, ns.RollFX, ns.Theme
 local ART, Gradient, PlainNumber, StyleItemBorder = ns.ART, ns.Gradient, ns.PlainNumber, ns.StyleItemBorder
 local TrySetFile, UsableName, ItemLabel, UpgradeMarker = ns.TrySetFile, ns.UsableName, ns.ItemLabel, ns.UpgradeMarker
 
-local ROW_H, ROW_GAP, SLOT, BTN = 52, 4, 44, 38
+local ROW_H, ROW_GAP, SLOT, BTN = 60, 4, 44, 38
 local MAX_ROWS = 8
+-- "Buttons under the bar" (rollButtonsBelow): the item and its countdown on top, the buttons in columns below.
+-- Eight such rows and the "+N" band still fit a 768 unit high UI.
+local ROW_H_BELOW, BTN_BELOW = 80, 24
+local WIDTH_BELOW = 320         -- that layout is taller, so it is narrower too
+-- each layout is drawn smaller as a whole (icon, letters and buttons alike) than the units above
+local SCALE_LINE, SCALE_BELOW = 0.85, 0.8
+local SLOT_BELOW = ROW_H_BELOW - 12 -- there the icon is large and stands beside everything else
+local BTN_GAP = 16              -- between the buttons under the bar
+local BAR_LEFT = 5 + SLOT + 10  -- where the countdown starts, right of the icon
+local BAR_H, TIME_W = 8, 24     -- the countdown bar, and the room for its seconds at the right
+-- the head of a row, measured from the row's top: the name and the value's plate end well above the countdown
+local NAME_Y, NAME_ALONE_Y, BAR_Y = 6, 17, 45
+local BELOW_NAME_Y, BELOW_ALONE_Y, BELOW_BAR_Y = 4, 15, 42 -- the same for the two row layout
+local LAST_SECONDS = 5          -- the countdown turns red and pulses
+local SPARK_TEXTURE = "Interface\\Cooldown\\star4"
+-- a light that crosses the countdown now and then: it takes SWEEP seconds, once every SWEEP_EVERY
+local SWEEP, SWEEP_EVERY, SWEEP_W = 1.1, 4, 36
 local MORE_H = 20               -- the band above the rows that shows how many rolls wait for a free row
 local LIFT = 30                 -- pixels above the game's own roll popup spot (clear of what sits right under it)
 local PROMPT_W = 400            -- wider than the game's 277 pixel roll popup: easy to see and to hit
-local PREVIEW_H = 2 * ROW_H + ROW_GAP -- the stand-in shown in a layout editor: two rows
 local CHOSEN_HOLD = 0.9         -- seconds a row stays after you chose, showing your choice
-local TOAST_W, TOAST_H, TOAST_ICON = 290, 60, 40
+local TOAST_W, TOAST_H, TOAST_ICON = 310, 62, 42
+local TOAST_TEXT_W = TOAST_W - TOAST_ICON - 36 -- the text column right of the icon
+local TOAST_LINE = 17 -- what a second line of a long item name adds to the height
 local TOAST_TIME = 5            -- seconds a toast stays (plus the item's extra hold)
 local MUTED = ns.CODES.muted
 local TEMPLATE = BackdropTemplateMixin and "BackdropTemplate" or nil
@@ -45,6 +63,75 @@ local BUTTONS = {
     { type = 1, tex = "Interface\\Buttons\\UI-GroupLoot-Dice", label = "NEED", fallback = "Need", can = 6, reason = 9,
         kind = "need", artY = 2 },
 }
+
+local function ButtonsBelow()
+    return ns.db ~= nil and ns.db.rollButtonsBelow == true
+end
+
+local function RowHeight()
+    return ButtonsBelow() and ROW_H_BELOW * SCALE_BELOW or ROW_H * SCALE_LINE
+end
+
+-- the stand-in shown in a layout editor: two rows
+local function RowWidth(below)
+    if below == nil then
+        below = ButtonsBelow()
+    end
+    return below and WIDTH_BELOW * SCALE_BELOW or PROMPT_W * SCALE_LINE -- on the screen
+end
+
+local function PreviewHeight()
+    return 2 * RowHeight() + ROW_GAP
+end
+
+-- The tints' own colours, one per quality: the game's quality colours are made for text and turn loud or muddy as a
+-- background. tone = the row's wash, edge and stripe; text = the item's name on it (light, so it reads).
+local SHADES = {
+    [0] = { tone = { 0.44, 0.48, 0.54 }, text = { 0.74, 0.76, 0.80 } }, -- slate
+    [1] = { tone = { 0.62, 0.68, 0.80 }, text = { 0.97, 0.98, 1.00 } }, -- pearl
+    [2] = { tone = { 0.16, 0.66, 0.40 }, text = { 0.56, 0.95, 0.62 } }, -- emerald
+    [3] = { tone = { 0.18, 0.48, 0.92 }, text = { 0.56, 0.79, 1.00 } }, -- sapphire
+    [4] = { tone = { 0.60, 0.32, 0.90 }, text = { 0.85, 0.67, 1.00 } }, -- amethyst
+    [5] = { tone = { 0.95, 0.54, 0.14 }, text = { 1.00, 0.76, 0.42 } }, -- amber
+}
+-- How much of it a row wears (rollTint): the wash at its left and right end, its edge and the stripe at its left.
+-- Grey and white are paler tones, so they take less (`pale`).
+local TINTS = {
+    soft = { left = 0.23, right = 0.03, edge = 0.4, stripe = 0.85 },
+    strong = { left = 0.36, right = 0.09, edge = 0.65, stripe = 1 },
+}
+local PALE = 0.7
+
+local function PaintTint(row, look, choice)
+    local tint = TINTS[choice] or (choice ~= "off" and TINTS.soft) or nil
+    row.wash:SetShown(tint ~= nil)
+    row.shade:SetShown(tint ~= nil)
+    row.gloss:SetShown(tint ~= nil)
+    row.stripe:SetShown(tint ~= nil)
+    local tone = (SHADES[look.quality] or SHADES[1]).tone
+    local r, g, b = tone[1], tone[2], tone[3]
+    for i, halo in ipairs(row.halo) do
+        halo:SetShown(tint ~= nil)
+        halo:SetColorTexture(r, g, b, i == 1 and 0.55 or 0.2)
+    end
+    if not tint then
+        RollFX.ShowEdge(row.edge, false)
+        return
+    end
+    local share = look.quality <= 1 and PALE or 1
+    Gradient(row.wash, "HORIZONTAL", r, g, b, tint.left * share, r, g, b, tint.right * share)
+    Gradient(row.shade, "VERTICAL", 0, 0, 0, 0.4, 0, 0, 0, 0) -- depth: darker towards the bottom
+    row.gloss:SetColorTexture(1, 1, 1, 0.08)
+    row.stripe:SetColorTexture(r, g, b, tint.stripe)
+    RollFX.ShowEdge(row.edge, true, r, g, b, tint.edge)
+end
+
+-- The item's name as a tinted row writes it: in the tint's light shade instead of the game's quality colour.
+local function ShadeName(text, look)
+    local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", "")
+    local shade = (SHADES[look.quality] or SHADES[1]).text
+    return plain, shade[1], shade[2], shade[3]
+end
 
 local function Label(b)
     local text = _G[b.label]
@@ -186,7 +273,22 @@ local function StyleButton(b)
     end
 end
 
+local function Hover(b, on)
+    if b.size then
+        local size = on and b.size + 3 or b.size
+        b:SetSize(size, size) -- the icon under the pointer grows a little
+    end
+end
+
+local function ButtonLeave(self)
+    Hover(self, false)
+    ns.ItemButtonLeave()
+end
+
 local function ButtonEnter(self)
+    if self.usable then
+        Hover(self, true)
+    end
     if not GameTooltip then
         return
     end
@@ -291,7 +393,7 @@ local function MakeRow(parent)
     Theme.Panel(row)
     row.wash = row:CreateTexture(nil, "BACKGROUND", nil, 2)
     row.wash:SetPoint("TOPLEFT", 2, -2)
-    row.wash:SetPoint("BOTTOMLEFT", 2, 2)
+    row.wash:SetPoint("BOTTOMRIGHT", -2, 2)
     row.slot = SlotFor(row, SLOT)
     row.slot:SetPoint("LEFT", 5, 0)
     row.slot:SetScript("OnEnter", SlotEnter)
@@ -306,9 +408,8 @@ local function MakeRow(parent)
         pcall(b.SetHighlightTexture, b, def.tex .. "-Highlight")
         b.def = def
         b:SetScript("OnEnter", ButtonEnter)
-        b:SetScript("OnLeave", ns.ItemButtonLeave)
+        b:SetScript("OnLeave", ButtonLeave)
         b:SetScript("OnClick", ButtonClick)
-        b:RegisterForClicks("LeftButtonUp", "RightButtonUp") -- right: cancel the auto roll
         -- seconds left until an auto roll picks this button
         b.count = b:CreateFontString(nil, "OVERLAY")
         Theme.SetFont(b.count, 18, true)
@@ -324,27 +425,201 @@ local function MakeRow(parent)
     row.name = row:CreateFontString(nil, "OVERLAY")
     Theme.SetFont(row.name, 15)
     row.name:SetWordWrap(false)
-    row.name:SetJustifyH("LEFT")
+    row.name:SetJustifyH("CENTER")
     row.name:SetPoint("TOPLEFT", row.slot, "TOPRIGHT", 10, -8)
-    -- the auction house value, on the name's line at its right end (with a price addon that knows the item), so the
-    -- countdown bar has the bottom of the row to itself
+    -- the auction house value, on a small plate under the name (Arrange places both)
     row.value = row:CreateFontString(nil, "OVERLAY")
-    Theme.SetFont(row.value, 13, true)
+    Theme.SetFont(row.value, 12, true)
     row.value:SetWordWrap(false)
-    row.value:SetJustifyH("RIGHT")
+    row.value:SetJustifyH("CENTER")
+    row.plate = row:CreateTexture(nil, "ARTWORK")
+    row.plate:SetPoint("TOPLEFT", row.value, "TOPLEFT", -7, 1)
+    row.plate:SetPoint("BOTTOMRIGHT", row.value, "BOTTOMRIGHT", 7, -1)
+    row.plate:SetColorTexture(0, 0, 0, 0.45)
+    row.plate:Hide()
     row.chosen = row:CreateFontString(nil, "OVERLAY")
     Theme.SetFont(row.chosen, 14)
     row.chosen:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    -- the countdown: a dark track with a thin rim, the time left filling it with a light along its top, a bright
+    -- spark at its end and the seconds beside it
+    row.barRim = row:CreateTexture(nil, "ARTWORK", nil, -1)
     row.barBg = row:CreateTexture(nil, "ARTWORK")
-    row.barBg:SetHeight(5)
+    row.barBg:SetHeight(BAR_H)
     row.barBg:SetPoint("BOTTOMLEFT", row.slot, "BOTTOMRIGHT", 10, 6)
-    row.barBg:SetColorTexture(1, 1, 1, 0.07)
+    row.barBg:SetColorTexture(0, 0, 0, 0.82)
+    row.barRim:SetPoint("TOPLEFT", row.barBg, "TOPLEFT", -1, 1)
+    row.barRim:SetPoint("BOTTOMRIGHT", row.barBg, "BOTTOMRIGHT", 1, -1)
+    row.barRim:SetColorTexture(1, 1, 1, 0.14)
     row.bar = row:CreateTexture(nil, "ARTWORK", nil, 1)
-    row.bar:SetHeight(5)
+    row.bar:SetHeight(BAR_H)
     row.bar:SetPoint("LEFT", row.barBg, "LEFT")
+    row.barShine = row:CreateTexture(nil, "ARTWORK", nil, 2)
+    row.barShine:SetPoint("TOPLEFT", row.bar, "TOPLEFT")
+    row.barShine:SetPoint("TOPRIGHT", row.bar, "TOPRIGHT")
+    row.barShine:SetHeight(math.floor(BAR_H / 2))
+    row.barShine:SetColorTexture(1, 1, 1, 0.18)
+    row.spark = row:CreateTexture(nil, "OVERLAY")
+    TrySetFile(row.spark, SPARK_TEXTURE)
+    row.spark:SetBlendMode("ADD")
+    row.spark:SetSize(BAR_H * 2 + 4, BAR_H * 2 + 4)
+    row.spark:SetPoint("CENTER", row.bar, "RIGHT", 0, 0)
+    row.barGlow = row:CreateTexture(nil, "ARTWORK", nil, -2) -- the bar's own colour, spilling under it
+    row.barGlow:SetPoint("TOPLEFT", row.bar, "BOTTOMLEFT", 0, 0)
+    row.barGlow:SetPoint("TOPRIGHT", row.bar, "BOTTOMRIGHT", 0, 0)
+    row.barGlow:SetHeight(3)
+    row.sweep = {} -- two halves, so the light fades to both sides
+    for i = 1, 2 do
+        row.sweep[i] = row:CreateTexture(nil, "ARTWORK", nil, 3)
+        row.sweep[i]:SetHeight(BAR_H)
+        row.sweep[i]:SetBlendMode("ADD")
+        row.sweep[i]:Hide()
+        Gradient(row.sweep[i], "HORIZONTAL", 1, 1, 1, i == 1 and 0 or 0.28, 1, 1, 1, i == 1 and 0.28 or 0)
+    end
+    row.time = row:CreateFontString(nil, "OVERLAY")
+    Theme.SetFont(row.time, 12, true)
+    row.time:SetPoint("CENTER", row.barBg, "RIGHT", 4 + TIME_W / 2 - 2, 0)
+    row.badge = row:CreateTexture(nil, "ARTWORK")
+    row.badge:SetPoint("CENTER", row.time)
+    row.badge:SetSize(TIME_W - 2, 15)
+    row.badge:SetColorTexture(0, 0, 0, 0.55)
+    row.halo = {} -- a soft frame of the item's tone around its icon
+    for i = 1, 2 do
+        row.halo[i] = row:CreateTexture(nil, "BACKGROUND", nil, 5)
+        row.halo[i]:SetPoint("TOPLEFT", row.slot, "TOPLEFT", -i, i)
+        row.halo[i]:SetPoint("BOTTOMRIGHT", row.slot, "BOTTOMRIGHT", i, -i)
+    end
+    row.edge = RollFX.NewEdge(row) -- a thin edge in the item's quality color
+    row.shade = row:CreateTexture(nil, "BACKGROUND", nil, 3)
+    row.shade:SetPoint("TOPLEFT", 2, -2)
+    row.shade:SetPoint("BOTTOMRIGHT", -2, 2)
+    row.gloss = row:CreateTexture(nil, "BACKGROUND", nil, 4) -- a thin light along the top
+    row.gloss:SetPoint("TOPLEFT", 2, -2)
+    row.gloss:SetPoint("TOPRIGHT", -2, -2)
+    row.gloss:SetHeight(1)
+    row.stripe = row:CreateTexture(nil, "ARTWORK")
+    row.stripe:SetPoint("TOPLEFT", 1, -1)
+    row.stripe:SetPoint("BOTTOMLEFT", 1, 1)
+    row.stripe:SetWidth(3)
     row.fadeIn = Anim.MakePop(row, 1, 0.16)
     row.chosenPop = Anim.MakePop(row.chosen, 1.3, 0.22)
     return row
+end
+
+-- Where everything on a row stands. Rows are reused and the setting can change, so every anchor is set again.
+local function Arrange(row, below)
+    local size = below and BTN_BELOW or BTN
+    row:SetScale(below and SCALE_BELOW or SCALE_LINE)
+    row:SetHeight(below and ROW_H_BELOW or ROW_H) -- in the row's own units, as everything inside it
+    row.slot:ClearAllPoints()
+    row.chosen:ClearAllPoints()
+    local icon = below and SLOT_BELOW or SLOT
+    local left = 5 + icon + 10 -- where the name, the value and the countdown start, right of the icon
+    row.slot:SetSize(icon, icon)
+    local right = -7
+    if below then
+        row.slot:SetPoint("LEFT", 6, 0)
+        left = left + 1
+        right = -10
+    else
+        row.slot:SetPoint("LEFT", 5, 0)
+        row.chosen:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    end
+    local shown = {}
+    for _, b in ipairs(row.buttons) do
+        b.size = size
+        b:SetSize(size, size)
+        b:ClearAllPoints()
+        if b.showIt then
+            shown[#shown + 1] = b
+        end
+    end
+    if below then
+        -- a close group under the name and the countdown, Need first and Pass last (BUTTONS is listed right to left)
+        local width = WIDTH_BELOW
+        local middle = (left + width + right) / 2
+        for i, b in ipairs(shown) do
+            b:SetPoint("BOTTOM", row, "BOTTOMLEFT", middle + ((#shown + 1) / 2 - i) * (size + BTN_GAP), 3)
+        end
+        row.chosen:SetPoint("CENTER", row, "BOTTOMLEFT", middle, 3 + size / 2) -- where the buttons were
+    else
+        -- the shown buttons line up from the right edge; the name and the countdown end where they begin
+        for _, b in ipairs(shown) do
+            b:SetPoint("RIGHT", row, "RIGHT", right, 0)
+            right = right - size - 5
+        end
+        right = right - 6
+    end
+    row.textRight = right
+    -- The head of a row: the name centred over the countdown, and under it the item's value on its own small plate
+    -- (with a price addon that knows the item, or an upgrade arrow). Without one the name has the room to itself.
+    local value = row.value:GetText()
+    local has = value ~= nil and value ~= ""
+    local top = has and -(below and BELOW_NAME_Y or NAME_Y) or -(below and BELOW_ALONE_Y or NAME_ALONE_Y)
+    local barY = below and BELOW_BAR_Y or BAR_Y
+    row.name:ClearAllPoints()
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", left, top)
+    row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", right, top)
+    row.value:ClearAllPoints()
+    row.value:SetPoint("TOP", row.name, "BOTTOM", 0, -4)
+    row.plate:SetShown(has)
+    row.barBg:ClearAllPoints()
+    row.barBg:SetPoint("TOPLEFT", row, "TOPLEFT", left, -barY)
+    row.barBg:SetPoint("TOPRIGHT", row, "TOPRIGHT", right - TIME_W, -barY)
+    local width = below and WIDTH_BELOW or PROMPT_W
+    row.barW = width + right - TIME_W - left -- used until the game has laid the bar out
+end
+
+-- The countdown's colour: the accent while there is time, towards orange past half of it, red for the last seconds.
+local function BarColor(frac, left, ar, ag, ab)
+    if left <= LAST_SECONDS then
+        return 0.96, 0.24, 0.18
+    end
+    if frac >= 0.5 then
+        return ar, ag, ab
+    end
+    local k = frac / 0.5
+    return 1 + (ar - 1) * k, 0.5 + (ag - 0.5) * k, 0.14 + (ab - 0.14) * k
+end
+
+-- `frac` of the time is left, `left` seconds of it
+local function PaintBar(row, frac, left, now, ar, ag, ab)
+    local w = row.barBg:GetWidth()
+    if not PlainNumber(w) or w <= 1 then
+        w = row.barW or PROMPT_W
+    end
+    row.bar:SetWidth(math.max(1, w * frac))
+    local seconds = math.ceil(left)
+    if row.seconds ~= seconds then
+        row.seconds = seconds
+        row.time:SetText(seconds)
+    end
+    local pulse = left <= LAST_SECONDS and 0.55 + 0.45 * math.abs(math.sin(now * 5)) or 1
+    row.spark:SetAlpha(pulse)
+    row.time:SetAlpha(pulse)
+    -- the light crossing what is left of the bar, cut off at its ends
+    local at = (now % SWEEP_EVERY) / SWEEP
+    local from = at * (w * frac + SWEEP_W) - SWEEP_W
+    for i, half in ipairs(row.sweep) do
+        local a = math.max(0, from + (i - 1) * SWEEP_W / 2)
+        local b = math.min(w * frac, from + i * SWEEP_W / 2)
+        local shown = at < 1 and left > LAST_SECONDS and b - a >= 1
+        half:SetShown(shown)
+        if shown then
+            half:ClearAllPoints()
+            half:SetPoint("LEFT", row.barBg, "LEFT", a, 0)
+            half:SetWidth(b - a)
+        end
+    end
+    -- the colour is set again only when it changes (in small steps, or a new accent color)
+    local step = left <= LAST_SECONDS and -1 or math.floor(frac * 40)
+    if row.barStep ~= step or row.barAccent ~= ar + ag + ab then
+        row.barStep, row.barAccent = step, ar + ag + ab
+        local r, g, b = BarColor(frac, left, ar, ag, ab)
+        Gradient(row.bar, "HORIZONTAL", r * 0.6, g * 0.6, b * 0.6, 1, r, g, b, 1)
+        row.spark:SetVertexColor(r, g, b)
+        Gradient(row.barGlow, "VERTICAL", r, g, b, 0, r, g, b, 0.28)
+        row.time:SetTextColor(math.min(1, r + 0.2), math.min(1, g + 0.2), math.min(1, b + 0.2))
+    end
 end
 
 -- the item, its rarity wash and which buttons this character may use (with the game's reason when not)
@@ -359,7 +634,16 @@ local function Fill(e)
     local wish = ns.Wishlist.Marker(e.link)
     local qMark, qKind = ns.QuestItemMarker(e.link)
     local prefix = (wish and (wish .. " ") or "") .. (qMark and (qMark .. " ") or "")
-    row.name:SetText(prefix .. ItemLabel(e.link) .. count)
+    local tintChoice = row.tint or (ns.db and ns.db.rollTint)
+    local label = ItemLabel(e.link)
+    if tintChoice ~= "off" then
+        local r, g, b
+        label, r, g, b = ShadeName(label, look)
+        row.name:SetTextColor(r, g, b)
+    else
+        row.name:SetTextColor(1, 1, 1) -- the name carries the game's own quality colour
+    end
+    row.name:SetText(prefix .. label .. count)
     local worth = look.band >= 1 and ns.CODES.value or MUTED -- gold from 20 gold up, as in the roll window
     local upgrade = e.upgrade or UpgradeMarker(e.link)
     local extraTag = upgrade or (qKind == "done" and (ns.CODES.dim .. L("quest_done_tag") .. "|r") or nil)
@@ -372,7 +656,7 @@ local function Fill(e)
     else
         row.value:SetText(extraTag or "")
     end
-    Gradient(row.wash, "HORIZONTAL", look.r, look.g, look.b, look.tier.wash + 0.04, look.r, look.g, look.b, 0)
+    PaintTint(row, look, tintChoice)
     for _, b in ipairs(row.buttons) do
         local def = b.def
         local usable = def.can == nil or info[def.can] == true
@@ -381,41 +665,40 @@ local function Fill(e)
         b.entry, b.usable, b.why = e, usable, type(why) == "string" and why or nil
         StyleButton(b)
         SetCount(b, nil)
-        b:SetShown(not e.chosenAt and (usable or def.type ~= 3)) -- no Disenchant button when nobody can
+        Hover(b, false)
+        b.showIt = not e.chosenAt and (usable or def.type ~= 3) -- no Disenchant button when nobody can
+        b:SetShown(b.showIt) -- Arrange asks showIt, not IsShown(): a row in a hidden window reports false
         b:SetAlpha(usable and 1 or 0.3)
         local normal = b.GetNormalTexture and b:GetNormalTexture()
         if normal and normal.SetDesaturated then
             normal:SetDesaturated(not usable)
         end
     end
-    -- the shown buttons line up from the right edge; the name and the countdown end where they begin
-    local right = -7
-    for _, b in ipairs(row.buttons) do
-        if b:IsShown() then
-            b:ClearAllPoints()
-            b:SetPoint("RIGHT", row, "RIGHT", right, 0)
-            right = right - BTN - 5
-        end
+    local below = ButtonsBelow()
+    if e.sample and row.below ~= nil then
+        below = row.below -- a picture of one particular layout
     end
-    row.textRight = right - 6
-    row.value:ClearAllPoints()
-    row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", row.textRight, -9)
-    row.name:ClearAllPoints()
-    row.name:SetPoint("TOPLEFT", row.slot, "TOPRIGHT", 10, -8)
-    if row.value:GetText() ~= "" then
-        row.name:SetPoint("TOPRIGHT", row.value, "TOPLEFT", -8, 1) -- a long name is cut before the value
-    else
-        row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", row.textRight, -8)
+    if e.sample then
+        row.fixedWidth = below and WIDTH_BELOW or PROMPT_W -- a sample's parent is wider than the row
+        row:SetWidth(row.fixedWidth)
     end
-    row.barBg:SetPoint("RIGHT", row, "RIGHT", row.textRight, 0)
+    Arrange(row, below)
     row.chosen:SetShown(e.chosenAt ~= nil)
 end
 
 -- A row as the roll buttons show it, for the setup guide: a picture of what the settings change (letters, Pawn's
 -- arrow, an auto roll's countdown). Its buttons do nothing. row:Sample(link, autoKind, seconds, upgrade) fills it.
-local function SampleRow(parent)
+-- `look` (optional): below = true / false shows that layout, "setting" follows the player's choice (default: one
+-- line, as in the setup guide); tint = one of the rollTint choices (default: the player's).
+local function SampleRow(parent, look)
     local row = MakeRow(parent)
-    row:SetWidth(PROMPT_W)
+    local below = look and look.below
+    if below == nil then
+        row.below = false
+    elseif below ~= "setting" then
+        row.below = below
+    end
+    row.tint = look and look.tint
     row:SetHeight(ROW_H)
     row.slot:EnableMouse(false)
     for _, b in ipairs(row.buttons) do
@@ -423,9 +706,12 @@ local function SampleRow(parent)
     end
     function row:Sample(link, autoKind, seconds, upgrade)
         -- [1] icon, [3] count, [5] bind on pickup, [6..8] may Need / Greed / Disenchant
-        Fill({ row = self, id = 0, link = link, upgrade = upgrade,
+        Fill({ row = self, id = 0, link = link, upgrade = upgrade, sample = true, -- a picture of a row, not a real roll
             info = { nil, nil, 1, nil, false, true, true, false } })
         self:SetCountdown(autoKind, seconds)
+        local r, g, b = Theme.Accent()
+        self.barStep = nil
+        PaintBar(self, 0.65, 39, 0, r, g, b) -- a picture of a roll with time to spare
     end
     -- the auto roll countdown on the button of that kind (nil: none)
     function row:SetCountdown(autoKind, seconds)
@@ -494,7 +780,7 @@ function Layout()
     end
     if #entries == 0 then
         if prompt.placing then
-            prompt:SetHeight(PREVIEW_H)
+            prompt:SetSize(RowWidth(), PreviewHeight())
             Place()
             prompt:Show()
         else
@@ -502,14 +788,15 @@ function Layout()
         end
         return
     end
+    prompt:SetWidth(RowWidth())
     local y = 0
     for i, e in ipairs(entries) do
         local row = e.row
         row:ClearAllPoints()
         row:SetPoint("LEFT", prompt, "LEFT")
         row:SetPoint("RIGHT", prompt, "RIGHT")
-        row:SetPoint("BOTTOM", prompt, "BOTTOM", 0, y)
-        y = y + ROW_H + (i < #entries and ROW_GAP or 0)
+        row:SetPoint("BOTTOM", prompt, "BOTTOM", 0, y / row:GetScale()) -- offsets are in the row's units
+        y = y + RowHeight() + (i < #entries and ROW_GAP or 0)
     end
     -- waiting rolls: a band above the rows inside the frame, so the screen clamp never pushes "+N" out of sight
     if prompt.more then
@@ -675,20 +962,7 @@ local function PromptTick()
             else
                 AutoTick(e, now)
             end
-            local frac = math.max(0, math.min(1, left / e.duration))
-            local w = e.row.barBg:GetWidth() or 0
-            e.row.bar:SetWidth(math.max(1, w * frac))
-            -- the color is set again only when it changes (running low, or a new accent color)
-            local low = frac < 0.25
-            local bar = e.row.bar
-            if bar.low ~= low or (not low and (bar.r ~= ar or bar.g ~= ag or bar.b ~= ab)) then
-                bar.low, bar.r, bar.g, bar.b = low, ar, ag, ab
-                if low then
-                    bar:SetColorTexture(1, 0.3, 0.25, 0.9)
-                else
-                    bar:SetColorTexture(ar, ag, ab, 0.85)
-                end
-            end
+            PaintBar(e.row, math.max(0, math.min(1, left / e.duration)), left, now, ar, ag, ab)
         end
     end
 end
@@ -699,7 +973,7 @@ local function BuildPrompt()
     end
     prompt = CreateFrame("Frame", "WhoWonThatRollButtons", UIParent)
     prompt:SetFrameStrata("HIGH")
-    prompt:SetSize(PROMPT_W, PREVIEW_H) -- a layout editor's mover takes this size
+    prompt:SetSize(RowWidth(), PreviewHeight()) -- a layout editor's mover takes this size
     prompt:SetClampedToScreen(true)
     prompt:SetScript("OnUpdate", PromptTick)
     -- shown only while a layout editor is open, so there is something to grab when no roll is on
@@ -914,26 +1188,16 @@ end
 
 local ShowNextToast
 
-local function ToastTick(self, elapsed)
+local function ToastTick(self)
     local now = GetTime()
     local look = self.look
-    if not look then
+    if not look or self.placing then
         return
     end
     local tier = look.tier
-    if tier.embers and now - self.shownAt < 3 then
-        self.emberAcc = (self.emberAcc or 0) + elapsed * tier.embers * 1.5
-        while self.emberAcc >= 1 do
-            self.emberAcc = self.emberAcc - 1
-            RollFX.Emit(self.motes, 8 + math.random() * (TOAST_W - 16), 3, look.fr, look.fg * (0.7 + 0.3 * math.random()),
-                look.fb * 0.6, { vy = 10 + math.random() * 10, life = 1.8 + math.random(), size = 4 + math.random() * 2,
-                    flicker = true })
-        end
-    end
     if tier.rays then
         RollFX.StepRays(self.rays, now - self.shownAt, look.fr, look.fg, look.fb)
     end
-    RollFX.Step(self.motes, elapsed)
     if now >= self.hideAt then
         local k = math.min(1, (now - self.hideAt) / 0.4)
         if k >= 1 then
@@ -945,9 +1209,29 @@ local function ToastTick(self, elapsed)
     end
 end
 
+-- A fifth of the screen's height above its middle: where your eyes are after a fight.
+local function ToastDefaultY()
+    local height = UIParent:GetHeight()
+    if not PlainNumber(height) or height <= 0 then
+        height = 768
+    end
+    return math.floor(height * 0.2 + 0.5)
+end
+
 local function Dismiss(self, button)
     if button == "RightButton" then
         self.hideAt = math.min(self.hideAt, GetTime())
+    end
+end
+
+-- The value sits in the top right corner; where the title and the roll leave no room for it (a long translation, a
+-- large sum) it takes its own line under the name.
+local function PlaceToastValue(f, below)
+    f.value:ClearAllPoints()
+    if below then
+        f.value:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -4)
+    else
+        f.value:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -13)
     end
 end
 
@@ -963,11 +1247,15 @@ local function BuildToast()
     f:SetScript("OnMouseUp", Dismiss)
     Theme.Panel(f)
     f.wash = f:CreateTexture(nil, "BACKGROUND", nil, 2)
-    f.wash:SetPoint("TOPLEFT", 2, -2)
-    f.wash:SetPoint("BOTTOMLEFT", 2, 2)
-    f.wash:SetWidth(TOAST_W * 0.8)
+    f.wash:SetPoint("TOPLEFT", 4, -4)
+    f.wash:SetPoint("BOTTOMLEFT", 4, 4)
+    f.wash:SetWidth(TOAST_W * 0.45)
+    f.edge = f:CreateTexture(nil, "BORDER")
+    f.edge:SetPoint("TOPLEFT", 4, -4)
+    f.edge:SetPoint("BOTTOMLEFT", 4, 4)
+    f.edge:SetWidth(3)
     f.slot = SlotFor(f, TOAST_ICON)
-    f.slot:SetPoint("LEFT", 10, 0)
+    f.slot:SetPoint("TOPLEFT", 14, -10) -- from the top: a long name makes the window taller
     f.slot:SetScript("OnEnter", ns.ItemButtonEnter)
     f.slot:SetScript("OnLeave", ns.ItemButtonLeave)
     f.slot:SetScript("OnClick", ns.ItemButtonClick)
@@ -989,41 +1277,55 @@ local function BuildToast()
         f.burst:Hide()
     end
     f.rays = RollFX.NewRays(f, f.slot, TOAST_ICON * 1.6)
-    f.motes = RollFX.NewEmitter(f, 24)
     f.title = f:CreateFontString(nil, "OVERLAY")
     Theme.SetFont(f.title, ns.SIZE.small)
-    f.title:SetPoint("TOPLEFT", f.slot, "TOPRIGHT", 10, 0)
-    f.name = f:CreateFontString(nil, "OVERLAY")
-    Theme.SetFont(f.name, 13)
-    f.name:SetWordWrap(false)
-    f.name:SetJustifyH("LEFT")
-    f.name:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -3)
-    f.name:SetPoint("RIGHT", f, "RIGHT", -10, 0)
-    f.sub = f:CreateFontString(nil, "OVERLAY")
+    f.title:SetPoint("TOPLEFT", f.slot, "TOPRIGHT", 10, -4)
+    f.value = f:CreateFontString(nil, "OVERLAY")
+    Theme.SetFont(f.value, ns.SIZE.body)
+    f.sub = f:CreateFontString(nil, "OVERLAY") -- the roll you won with
     Theme.SetFont(f.sub, ns.SIZE.small)
-    f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -3)
+    f.sub:SetPoint("LEFT", f.title, "RIGHT", 8, 0)
+    f.sub:SetJustifyH("LEFT")
+    f.sub:SetWordWrap(false)
+    f.name = f:CreateFontString(nil, "OVERLAY")
+    Theme.SetFont(f.name, 15)
+    f.name:SetWordWrap(true)
+    if f.name.SetMaxLines then
+        f.name:SetMaxLines(2)
+    end
+    f.name:SetJustifyH("LEFT")
+    f.name:SetJustifyV("TOP")
+    f.name:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -5)
+    f.name:SetWidth(TOAST_TEXT_W)
+    PlaceToastValue(f)
     f.pop = Anim.MakePop(f, 0.94, 0.3)
     f:SetScript("OnUpdate", ToastTick)
     f:Hide()
+    if ns.PadBeside then ns.PadBeside(f, function() f:Hide() end) end
     return f
 end
 
--- where the game's own alerts appear (so a moved AlertFrame moves the toast too)
+-- where the player put it in a layout editor, else the default spot above the middle
 local function PlaceToast(f)
-    f:ClearAllPoints()
-    local alert = _G.AlertFrame
-    if type(alert) == "table" and alert.GetBottom and alert:GetBottom() then
-        f:SetPoint("BOTTOM", alert, "BOTTOM", 0, 0)
-    else
-        f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 220)
+    if f.moverOwned then
+        return -- a UI addon's mover (ElvUI, TukUI, SpartanUI) keeps the anchor and the saved position
     end
+    f:ClearAllPoints()
+    local p = ns.db and ns.db.toastPos
+    if type(p) == "table" and type(p.point) == "string" and type(p.relPoint) == "string"
+        and type(p.x) == "number" and type(p.y) == "number"
+        and pcall(f.SetPoint, f, p.point, UIParent, p.relPoint, p.x, p.y) then
+        return
+    end
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, ToastDefaultY())
 end
 
 local function PlayToast(t)
     toast = toast or BuildToast()
     local f, look = toast, t.look
     local tier = look.tier
-    f.look, f.shownAt, f.emberAcc = look, GetTime(), 0
+    f.look, f.shownAt = look, GetTime()
     f.hideAt = f.shownAt + TOAST_TIME + tier.hold
     PlaceToast(f)
     f.slot.link = t.item
@@ -1031,23 +1333,28 @@ local function PlayToast(t)
     StyleItemBorder(f.slot, t.item)
     local ar, ag, ab = Theme.Accent()
     f.title:SetText(string.format("|cff%02x%02x%02x%s|r", math.floor(ar * 255 + 0.5), math.floor(ag * 255 + 0.5),
-        math.floor(ab * 255 + 0.5), L("toast_won")))
+        math.floor(ab * 255 + 0.5), L(t.looted and "toast_looted" or "toast_won")))
     f.name:SetText(ItemLabel(t.item))
-    local parts = {}
-    if t.st and PlainNumber(t.roll) then
-        parts[#parts + 1] = KindText(t.st) .. " " .. t.roll
-    end
+    f.sub:SetText(t.st and PlainNumber(t.roll) and (MUTED .. KindText(t.st) .. " " .. t.roll .. "|r") or "")
+    local below = false
     if look.price then
-        parts[#parts + 1] = ns.FormatMoney(look.price)
+        ns.FitMoney(f.value, look.price, TOAST_TEXT_W)
+        below = (f.title:GetStringWidth() or 0) + (f.sub:GetStringWidth() or 0) + (f.value:GetStringWidth() or 0) + 16
+            > TOAST_TEXT_W
+    else
+        f.value:SetText("")
     end
-    f.sub:SetText(MUTED .. table.concat(parts, ns.SUMMARY_DOT or " - ") .. "|r")
-    Gradient(f.wash, "HORIZONTAL", look.r, look.g, look.b, tier.wash + 0.06, look.r, look.g, look.b, 0)
+    PlaceToastValue(f, below)
+    local lines = f.name.GetNumLines and f.name:GetNumLines() -- a second line needs its room
+    local more = (PlainNumber(lines) and lines > 1 and 1 or 0) + (below and 1 or 0)
+    f:SetHeight(TOAST_H + more * TOAST_LINE)
+    f.edge:SetColorTexture(look.r, look.g, look.b, 0.95)
+    Gradient(f.wash, "HORIZONTAL", look.r, look.g, look.b, tier.wash + 0.04, look.r, look.g, look.b, 0)
     f.glow:SetShown(f.glow.ok and tier.iconGlow == true)
     f.glow:SetVertexColor(look.r, look.g, look.b, 0.45)
     if f.rays then
         f.rays:SetAlpha(0)
     end
-    RollFX.ClearEmitter(f.motes)
     f:SetAlpha(1)
     f:Show()
     Anim.Play(f.pop)
@@ -1055,13 +1362,12 @@ local function PlayToast(t)
         f.burst:SetVertexColor(look.fr, look.fg, look.fb, tier.burst)
         Anim.Play(f.burstAnim)
     end
-    for i = 1, tier.motes do
-        RollFX.Emit(f.motes, 60 + math.random() * (TOAST_W - 80), 14 + math.random() * 10, look.fr, look.fg, look.fb,
-            { delay = 0.2 + i * 0.07 })
-    end
 end
 
 function ShowNextToast()
+    if toast and toast.placing then
+        return -- a layout editor holds the frame: the win waits until it closes
+    end
     local t = table.remove(toastQueue, 1)
     if t then
         PlayToast(t)
@@ -1069,20 +1375,26 @@ function ShowNextToast()
 end
 
 -- Called by the roll window when you won a roll and its numbers have landed.
-local function Toast(item, look, st, roll, sound)
+local function Toast(item, look, st, roll, sound, looted)
     if not (ToastOn() and CreateFrame) or type(item) ~= "string" then
         return
     end
     if sound then
         RollFX.SoundAny("UI_EPICLOOT_TOAST")
     end
-    toastQueue[#toastQueue + 1] = { item = item, look = look or RollFX.Look(item), st = st, roll = roll }
+    toastQueue[#toastQueue + 1] = { item = item, look = look or RollFX.Look(item), st = st, roll = roll,
+        looted = looted }
     if #toastQueue > 5 then
         table.remove(toastQueue, 1)
     end
     if not (toast and toast:IsShown()) then
         ShowNextToast()
     end
+end
+
+-- Loot picked up alone in a dungeon: the same message, saying what you got and what it is worth.
+local function Looted(item)
+    Toast(item, nil, nil, nil, false, true)
 end
 
 -- A won item that gets our toast: shown by the roll window (not ignored, not below the minimum value).
@@ -1211,15 +1523,32 @@ local function RefreshEntry(e)
     end
 end
 
+-- "Buttons under the bar" was switched: the rows on screen take the new layout at once
+local function Relayout()
+    for _, e in ipairs(entries) do
+        if e.row then
+            Fill(e)
+            if e.auto and e.auto.shown and not e.chosenAt then
+                local b = ButtonOf(e, e.auto.type)
+                if b then
+                    SetCount(b, e.auto.shown)
+                end
+            end
+        end
+    end
+    Layout()
+end
+
 local function RestyleRow(row)
     Theme.SetFont(row.name, 15)
-    Theme.SetFont(row.value, 13, true)
+    Theme.SetFont(row.value, 12, true)
     Theme.SetFont(row.chosen, 14)
     for _, b in ipairs(row.buttons) do
         Theme.SetFont(b.count, 18, true)
         Theme.SetFont(b.letter, 26, true)
     end
-    row.bar.r = nil
+    Theme.SetFont(row.time, 12, true)
+    row.barStep = nil
 end
 
 local function Restyle()
@@ -1234,8 +1563,9 @@ local function Restyle()
     end
     if toast then
         Theme.SetFont(toast.title, ns.SIZE.small)
-        Theme.SetFont(toast.name, 13)
+        Theme.SetFont(toast.name, 15)
         Theme.SetFont(toast.sub, ns.SIZE.small)
+        Theme.SetFont(toast.value, ns.SIZE.body)
     end
 end
 
@@ -1339,12 +1669,76 @@ local function OnPricesChanged()
     end
 end
 
+-- ===== the toast's position (layout editors: Movers.lua) =====
+local function EnsureToast()
+    if not CreateFrame then
+        return nil
+    end
+    toast = toast or BuildToast()
+    return toast
+end
+
+local function ToastPreview(on)
+    local f = toast
+    if not f then
+        return
+    end
+    f.placing = on or nil
+    if not on then
+        f:Hide()
+        ShowNextToast()
+        return
+    end
+    local ar, ag, ab = Theme.Accent()
+    f.slot.link = nil
+    TrySetFile(f.slot.icon, "Interface\\Icons\\INV_Misc_QuestionMark")
+    f.title:SetText(string.format("|cff%02x%02x%02x%s|r", math.floor(ar * 255 + 0.5), math.floor(ag * 255 + 0.5),
+        math.floor(ab * 255 + 0.5), L("toast_won")))
+    f.name:SetText(L("toast_mover_label"))
+    f:SetHeight(TOAST_H)
+    f.sub:SetText("")
+    f.value:SetText("")
+    PlaceToastValue(f)
+    f.edge:SetColorTexture(ar, ag, ab, 0.95)
+    f.glow:Hide()
+    f:SetAlpha(1)
+    PlaceToast(f)
+    f:Show()
+end
+
+local function StoreToastPos(point, relPoint, x, y)
+    if ns.db and type(point) == "string" and type(x) == "number" and type(y) == "number" then
+        ns.db.toastPos = { point = point, relPoint = type(relPoint) == "string" and relPoint or point, x = x, y = y }
+        if toast then
+            PlaceToast(toast)
+        end
+    end
+end
+
+local function ClearToastPos()
+    if ns.db then
+        ns.db.toastPos = nil
+    end
+    if toast then
+        PlaceToast(toast)
+    end
+end
+
 -- ===== shared with the other files =====
-ns.LootFrames = { OnPricesChanged = OnPricesChanged, Toast = Toast, Apply = Apply, GameSounded = GameSounded, SampleRow = SampleRow, Demo = Demo }
+ns.EnsureLootToast, ns.LootToastPreview, ns.ToastDefaultY = EnsureToast, ToastPreview, ToastDefaultY
+ns.PlaceLootToast = function()
+    if toast then
+        PlaceToast(toast)
+    end
+end
+ns.StoreToastPos, ns.ClearToastPos = StoreToastPos, ClearToastPos
+ns.LootFrames = { OnPricesChanged = OnPricesChanged, Toast = Toast, Looted = Looted, Apply = Apply, GameSounded = GameSounded, SampleRow = SampleRow, Demo = Demo, Relayout = Relayout }
 ns.EnsureRollButtons, ns.RollButtonsPreview, ns.PlaceRollButtons = EnsurePrompt, Preview, function()
     if prompt then
         Place()
     end
 end
 ns.StoreRollBtnPos, ns.ClearRollBtnPos = StorePos, ClearPos
-ns.ROLL_BUTTONS_W, ns.ROLL_BUTTONS_PREVIEW_H = PROMPT_W, PREVIEW_H
+ns.RollButtonsPreviewHeight = PreviewHeight
+ns.RollButtonsWidth = RowWidth
+ns.ROLL_BUTTONS_ROW_H = ROW_H * SCALE_LINE -- one item in one line, for the setup guide's picture

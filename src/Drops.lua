@@ -271,8 +271,38 @@ local function OnLoot(msg)
     end
 end
 
+-- ===== Alone in a dungeon or raid: nobody rolls, the loot goes straight to the bags =====
+-- Listed like a won roll (dungeon summary, board of the roll window) with a loot message that says what it is worth.
+-- Only what a group would have rolled on (uncommon and better), and wished items of any quality.
+local SOLO_MIN_QUALITY = 2
+
+local function OnSoloLoot(msg)
+    if not ns.db or not PlainString(msg) or ns.InAnyGroup() or not ns.InstanceRunInfo() then
+        return
+    end
+    local item = ns.LootedItem(msg)
+    if not item or IsIgnoredItem(item) then
+        return
+    end
+    local quality = select(4, ns.ItemQualityColorRaw(item))
+    if quality and quality < SOLO_MIN_QUALITY and not ns.Wishlist.Has(item) then
+        return
+    end
+    local me = ns.UnitFullName("player")
+    if not me then
+        return
+    end
+    local ok, _, class = pcall(UnitClass, "player")
+    class = ok and ns.UsableName(class) and class or nil
+    SummaryCall(ns.Wishlist.Seen, item)
+    SummaryCall(ns.Summary.RecordWin, { itemHyperlink = item,
+        winner = { playerName = me, playerClass = class, isSelf = true } })
+    SummaryCall(ns.RollWindow.SoloLooted, item, me, class)
+end
+
 local addFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
 
 -- ===== shared with the other files =====
 ns.MarkExistingDrops, ns.OnDropUpdate, ns.OnLoot, ns.addFilter = MarkExistingDrops, OnDropUpdate, OnLoot, addFilter
 ns.IsIgnoredItem = IsIgnoredItem
+ns.OnSoloLoot = OnSoloLoot

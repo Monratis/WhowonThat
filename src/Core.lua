@@ -52,6 +52,10 @@ local DEFAULTS = {
     rollWindow = true,  -- the roll window: live rolls and, between them, what the group has won
     rollWinFade = 10,   -- seconds a result stays in the roll window before it fades (0 = it never fades on its own)
     chatLine = true,    -- one short line in your own chat per result; clicking its item replays the roll
+    rollReels = true,    -- the roll window's numbers turn like slot machine reels
+    rollHundred = true,  -- a banner and falling coins when anybody rolls 100
+    rollButtonsBelow = false, -- the roll buttons under the item and its countdown bar, in two rows
+    rollTint = "soft", -- the item's quality colour on the roll button rows: "off" | "soft" | "strong"
     rollButtons = true, -- Need / Greed / Pass at the roll window instead of the game's roll frames
     accent = "gold",    -- highlight color of the windows: a preset from ns.ACCENTS, "ui" (the UI's accent) or "custom"
     accentCustom = "ffcc40", -- the player's own accent color ("rrggbb"), used while accent is "custom"
@@ -293,6 +297,29 @@ local function ReceivedItem(msg)
     return nil
 end
 
+-- The item link of a "You receive loot" line: loot you picked up, not an item pushed to you (a quest reward, mail).
+local lootPatterns = nil
+
+local function LootedItem(msg)
+    if not lootPatterns then
+        lootPatterns = {}
+        for _, name in ipairs({ "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_SELF" }) do
+            local text = _G[name]
+            if PlainString(text) and text:find("%%") then
+                lootPatterns[#lootPatterns + 1] = (Compile(text))
+            end
+        end
+    end
+    for _, pattern in ipairs(lootPatterns) do
+        local text = msg:match(pattern)
+        local item = text and text:match("|c[^|]*|Hitem:.-|h%[.-%]|h|r")
+        if item then
+            return item
+        end
+    end
+    return nil
+end
+
 -- Loot history drops already matched to a "You receive loot" line: each win hides one line only, so the same item
 -- looted again later still shows.
 local claimedWins = {}
@@ -384,4 +411,5 @@ ns.ClassColor, ns.DEFAULTS, ns.Emit, ns.OpenChat = ClassColor, DEFAULTS, Emit, O
 ns.Filter, ns.HAS_HISTORY, ns.Parse, ns.Print = Filter, HAS_HISTORY, Parse, Print
 ns.RollNumber, ns.STALE_SECONDS, ns.items = RollNumber, STALE_SECONDS, items
 ns.CompileFormat = Compile -- a game format string as a Lua pattern (src/MasterLoot.lua)
+ns.LootedItem = LootedItem -- (src/Drops.lua: loot picked up alone in a dungeon)
 ns.IsSecret, ns.PlainString, ns.PlainNumber = IsSecret, PlainString, PlainNumber

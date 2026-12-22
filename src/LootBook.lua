@@ -1272,6 +1272,7 @@ local function CreateBook()
     if x then
         x:SetPoint("RIGHT", fr, "TOPRIGHT", -(SUMMARY_PAD - 2), -(HEADER / 2) - 1)
         x:SetScript("OnClick", Close)
+        x.padSkip = true -- B closes the book
     end
     fr.gear = MakeSettingsButton(fr)
     if type(UISpecialFrames) == "table" then
@@ -1279,16 +1280,21 @@ local function CreateBook()
     end
     if type(_G.MonraGamepad) == "table" and type(_G.MonraGamepad.AttachNav) == "function" then
         fr.gamepadNav = _G.MonraGamepad.AttachNav(fr, {
+            auto = true, -- cards, rows, tabs and filters: D-pad and A
             promptBar = _G.MonraGamepad.CreatePromptBar and _G.MonraGamepad.CreatePromptBar(fr, {
+                { key = "A", label = "Select" },
+                { key = "X", label = "Right-click" },
                 { key = "LT/RT", label = "Scroll" },
-                { key = "B", label = "Close" },
+                { key = "B", label = "Back" },
             }, { height = 24, below = true }),
             onPage = function(delta)
                 local sc = (fr.home and fr.home:IsShown() and fr.homeScroll) or fr.scroll
                 local wheel = sc and sc:GetScript("OnMouseWheel")
                 if wheel then wheel(sc, -delta * 4) end
             end,
-            onCancel = Close,
+            onCancel = function()
+                if fr.back:IsShown() then Back() else Close() end
+            end,
         })
     end
     return fr

@@ -112,7 +112,8 @@ local function NewFrameClass(client)
     function Frame:GetTop() return 600 end
     function Frame:GetBottom() return 600 - self._h end
     function Frame:GetEffectiveScale() return 1 end
-    function Frame:GetScale() return 1 end
+    function Frame:SetScale(s) self._scale = s end
+    function Frame:GetScale() return self._scale or 1 end
     function Frame:IsMouseOver() return false end
 
     -- scripts
@@ -158,6 +159,7 @@ local function NewFrameClass(client)
     function Frame:SetColorTexture(r, g, b, a) self._color, self._grad, self._file = { r, g, b, a or 1 }, nil, nil end
     function Frame:SetVertexColor(r, g, b, a) self._vcolor = { r, g, b, a or 1 } end
     function Frame:SetTextColor(r, g, b, a) self._tcolor = { r, g, b, a or 1 } end
+    function Frame:GetTextColor() local c = self._tcolor or { 1, 1, 1, 1 }; return c[1], c[2], c[3], c[4] end
     function Frame:SetGradientAlpha(o, r1, g1, b1, a1, r2, g2, b2, a2)
         self._grad, self._color = { o, { r1, g1, b1, a1 }, { r2, g2, b2, a2 } }, nil
     end

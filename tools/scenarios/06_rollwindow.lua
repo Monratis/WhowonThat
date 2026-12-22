@@ -42,7 +42,7 @@ return {
         t.lacks(screen, "55") -- Greed does not count once someone needs
     end },
 
-    { "a roll in progress is shown live, the winner only after the numbers landed", function(w, t)
+    { "a roll in progress is shown live, the winner as soon as the game decides", function(w, t)
         local me = group(w)
         w:encounter(100, "Hogger")
         local d = w:drop(100, item(25, "Worn Shortsword"))
@@ -54,8 +54,6 @@ return {
         w:advance(0.3)
         d:finish("Seluna")
         w:advance(0.3)
-        t.lacks(World.screen(me), "Seluna wins!") -- still spinning
-        w:advance(4)
         t.has(World.screen(me), "Seluna wins!")
     end },
 
@@ -68,7 +66,8 @@ return {
         w:drop(1, item(25, "Worn Shortsword")):roll("Brakk", "need", 74):finish("Brakk")
         w:advance(15)
         local screen = World.screen(me)
-        t.has(screen, "Monra - Who Won That")
+        t.has(screen, "Who Won That")
+        t.lacks(screen, "Monra - Who Won That") -- the board's header is just the name
         t.has(screen, "Seluna") -- members without loot are listed too
         t.has(screen, "Brakk")
         t.has(screen, "74")
@@ -125,7 +124,7 @@ return {
 
     { "/wwt demo plays a made-up roll to the end: the ninja wins", function(w, t)
         local me = group(w)
-        me.env.SlashCmdList.WHOWONTHAT("demo")
+        me.env.SlashCmdList.WHOWONTHAT("demo epic")
         w:advance(1)
         t.ok(shown(me), "the demo opens the window")
         t.has(World.screen(me), "Lionheart Helm")
@@ -167,6 +166,33 @@ return {
         t.has(World.screen(me), "You lead!")
     end },
 
+    { "the board puts the top looter first", function(w, t)
+        local me = group(w, nil, true)
+        w:encounter(1, "Glubtok")
+        for i, r in ipairs({ { "Brakk", 70 }, { "Seluna", 80 }, { "Brakk", 64 } }) do
+            w:drop(1, item(30 + i, "Thing " .. i)):roll(r[1], "need", r[2]):finish(r[1])
+            w:advance(15)
+        end
+        local screen = World.screen(me)
+        t.ok(screen:find("Brakk", 1, true) < screen:find("Seluna", 1, true), "two items before one")
+        t.eq(#me.errors, 0)
+    end },
+
+    { "with prices the board ranks by value, not by the number of items", function(w, t)
+        local me = group(w, nil, true)
+        me.ns.ItemPrice = function(link)
+            return link:find("Thing 3", 1, true) and 50000 or 100
+        end
+        w:encounter(1, "Glubtok")
+        for i, r in ipairs({ { "Brakk", 70 }, { "Brakk", 64 }, { "Seluna", 80 } }) do
+            w:drop(1, item(30 + i, "Thing " .. i)):roll(r[1], "need", r[2]):finish(r[1])
+            w:advance(15)
+        end
+        local screen = World.screen(me)
+        t.ok(screen:find("Seluna", 1, true) < screen:find("Brakk", 1, true), "one dear item before two cheap ones")
+        t.eq(#me.errors, 0)
+    end },
+
     { "the board shows no roll statistics (they only crowded the names)", function(w, t)
         local me = group(w, nil, true)
         w:encounter(1, "Glubtok")
@@ -190,7 +216,7 @@ return {
         w:encounter(100, "Hogger")
         w:drop(100, item(25, "Worn Shortsword")):roll("Anton", "need", 77):roll("Monra", "need", 20):finish("Anton")
         w:advance(30)
-        local screen = World.screen(me):gsub("Monra %- Who Won That", "") -- the addon is no player
+        local screen = World.screen(me)
         t.has(screen, "Anton | Paladin", "the surname under the first name")
         t.eq(select(2, screen:gsub("Anton", "")), 1, "one row for Anton")
         t.eq(select(2, screen:gsub("Monra", "")), 1, "one row for Monra")
@@ -239,7 +265,7 @@ return {
 
     { "an item that is not loaded yet keeps its quality, and the window redraws when it loads", function(w, t)
         local me = group(w)
-        me.slash("/wwt demo")
+        me.slash("/wwt demo epic")
         w:advance(1)
         me.fire("GET_ITEM_INFO_RECEIVED", 12640, true)
         me.fire("GET_ITEM_INFO_RECEIVED", 12640, true)
@@ -269,12 +295,12 @@ return {
         frames(40)
         d:finish(list[1].name)
         frames(300) -- every number spins and lands, each with its class effect, then the winner
-        me.slash("/wwt demo")
+        me.slash("/wwt demo epic")
         frames(240)
         t.eq(#me.errors, 0)
         t.has(World.screen(me), "wins!")
     end },
-    { "one result line in your own chat, only once the winner is shown", function(w, t)
+    { "one result line in your own chat, once the winner is shown", function(w, t)
         local me = group(w)
         w:encounter(100, "Hogger")
         local d = w:drop(100, item(25, "Worn Shortsword"))
@@ -282,7 +308,6 @@ return {
         w:advance(0.3)
         d:finish("Brakk")
         w:advance(0.3)
-        t.eq(World.chatText(me, 1), "", "the chat does not give the result away while the numbers spin")
         w:advance(4)
         local chat = World.chatText(me, 1)
         t.has(chat, "[Worn Shortsword] won by Brakk (Need 74)")
