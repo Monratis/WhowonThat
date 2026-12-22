@@ -598,6 +598,21 @@ local function CreateSummaryFrame()
     if type(UISpecialFrames) == "table" then
         table.insert(UISpecialFrames, SUMMARY_FRAME_NAME) -- Esc closes it
     end
+    if type(_G.MonraGamepad) == "table" and type(_G.MonraGamepad.AttachNav) == "function" then
+        local padBar = _G.MonraGamepad.CreatePromptBar and _G.MonraGamepad.CreatePromptBar(fr, {
+            { key = "LT/RT", label = "Scroll" },
+            { key = "B", label = "Close" },
+        }, { height = 24, below = true })
+        fr.gamepadNav = _G.MonraGamepad.AttachNav(fr, {
+            promptBar = padBar,
+            onPage = function(delta)
+                -- four notches of the wheel: the window's own limits and scroll bar apply
+                local wheel = fr.scroll and fr.scroll:GetScript("OnMouseWheel")
+                if wheel then wheel(fr.scroll, -delta * 4) end
+            end,
+            onCancel = Close,
+        })
+    end
     PlaceSummaryFrame(fr)
     return fr
 end

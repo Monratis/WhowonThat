@@ -26,6 +26,7 @@ ns.locales.zhCN = {
     announce_raid_own = "独立设置",
     announce_raid_own_tip = "团队使用下面自己的详细程度和品质。",
     announce_quality_tip = "此品质的物品会通告给队伍。掷骰窗口仍显示所有物品。",
+    announce_from = "最低品质",
     hdr_summary = "副本总结",
     summary = "战利品总结窗口",
     summary_tip = "副本结束时（以及你离开时），一个小窗口会列出本次通关中谁赢得了哪件物品。战斗中不会打开。输入 /wwt summary 可再次打开。",

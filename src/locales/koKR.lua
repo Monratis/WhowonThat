@@ -26,6 +26,7 @@ ns.locales.koKR = {
     announce_raid_own = "별도 설정",
     announce_raid_own_tip = "공격대는 아래의 자체 상세 수준과 품질을 사용합니다.",
     announce_quality_tip = "이 품질의 아이템은 파티에 알립니다. 주사위 창에는 계속 모든 아이템이 표시됩니다.",
+    announce_from = "알릴 최소 품질",
     hdr_summary = "던전 요약",
     summary = "전리품 요약 창",
     summary_tip = "던전이 끝날 때(그리고 던전을 나갈 때) 작은 창이 진행 중 누가 어떤 아이템을 획득했는지 보여 줍니다. 전투 중에는 열리지 않습니다. /wwt summary로 다시 열 수 있습니다.",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.29.13
+
+- Controller support (new): scroll and close the loot summary and loot book with a gamepad; the roll buttons yield to the game's own in the Gamepad interface style.
+- Settings: the quality checkboxes are now two "from this quality" lists.
+
 ## 4.29.12
 
 - Monra - Libraries is now a required dependency (install it from CurseForge); the addon's own copy of the "who does what" conflict handling is gone, the shared one is used.

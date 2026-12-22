@@ -47,6 +47,19 @@ return {
         t.lacks(sentText(me), "Green Boots")
     end },
 
+    { "the panel's one quality choice reads and writes the five saved switches", function(w, t)
+        local me = group(w, "party", { announce = "all", announceQ2 = false })
+        local choice = me.settings.proxies.WWT_ANNOUNCEQ
+        t.eq(choice.get(), 1, "a saved set with a gap is shown by its lowest quality")
+        t.eq(me.ns.db.announceQ2, false, "and is kept until another choice is made")
+        choice.set(3)
+        t.eq(choice.get(), 3)
+        for slot = 1, 5 do t.eq(me.ns.db["announceQ" .. slot], slot >= 3, "announceQ" .. slot) end
+        choice.set(6)
+        t.eq(choice.get(), 6)
+        t.eq(me.ns.db.announceQ5, false)
+    end },
+
     { "a raid follows the party settings by default", function(w, t)
         local me = group(w, "raid", { announce = "all", announceQ2 = false })
         drop(w, 31, "Green Boots", GREEN)

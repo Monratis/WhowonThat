@@ -26,6 +26,7 @@ ns.locales.esES = {
     announce_raid_own = "Ajustes propios",
     announce_raid_own_tip = "Una banda usa su propio nivel de detalle y calidades de abajo.",
     announce_quality_tip = "Los objetos de esta calidad se anuncian al grupo. La ventana de tiradas sigue mostrando todos los objetos.",
+    announce_from = "Desde la calidad",
     hdr_summary = "Resumen de la mazmorra",
     summary = "Ventana de resumen del botín",
     summary_tip = "Al final de una mazmorra (y cuando sales de ella) una pequeña ventana lista quién ganó qué objeto durante la partida. Nunca se abre en combate. /wwt summary la vuelve a abrir.",

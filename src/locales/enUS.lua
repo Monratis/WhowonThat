@@ -27,6 +27,7 @@ ns.locales.enUS = {
     announce_raid_own = "Own settings",
     announce_raid_own_tip = "A raid uses its own detail and qualities below.",
     announce_quality_tip = "Items of this quality are posted to the group. The roll window still shows every item.",
+    announce_from = "From quality",
     hdr_summary = "Dungeon summary",
     summary = "Loot summary window",
     summary_tip = "At the end of a dungeon (and when you leave it) a small window lists who won which item during the run. Never opens during combat. /wwt summary opens it again.",

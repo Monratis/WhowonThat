@@ -26,6 +26,7 @@ ns.locales.itIT = {
     announce_raid_own = "Impostazioni proprie",
     announce_raid_own_tip = "Un'incursione usa il proprio livello di dettaglio e le qualità qui sotto.",
     announce_quality_tip = "Gli oggetti di questa qualità vengono annunciati al gruppo. La finestra dei tiri mostra comunque ogni oggetto.",
+    announce_from = "Dalla qualità",
     hdr_summary = "Riepilogo della spedizione",
     summary = "Finestra di riepilogo del bottino",
     summary_tip = "Alla fine di una spedizione (e quando la lasci) una piccola finestra elenca chi ha vinto quale oggetto durante la partita. Non si apre mai in combattimento. /wwt summary la riapre.",

@@ -26,6 +26,7 @@ ns.locales.ptBR = {
     announce_raid_own = "Configurações próprias",
     announce_raid_own_tip = "Uma raide usa seu próprio nível de detalhe e as qualidades abaixo.",
     announce_quality_tip = "Itens desta qualidade são anunciados ao grupo. A janela de rolagens ainda mostra todos os itens.",
+    announce_from = "A partir da qualidade",
     hdr_summary = "Resumo da masmorra",
     summary = "Janela de resumo do saque",
     summary_tip = "No fim de uma masmorra (e quando você sai dela) uma pequena janela lista quem ganhou qual item durante a partida. Nunca abre em combate. /wwt summary a abre de novo.",

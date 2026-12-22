@@ -26,6 +26,7 @@ ns.locales.frFR = {
     announce_raid_own = "Réglages propres",
     announce_raid_own_tip = "Un raid utilise son propre niveau de détail et ses qualités ci-dessous.",
     announce_quality_tip = "Les objets de cette qualité sont annoncés au groupe. La fenêtre de jets montre toujours chaque objet.",
+    announce_from = "À partir de la qualité",
     hdr_summary = "Résumé du donjon",
     summary = "Fenêtre de résumé du butin",
     summary_tip = "À la fin d'un donjon (et quand vous le quittez), une petite fenêtre liste qui a gagné quel objet pendant l'instance. Ne s'ouvre jamais en combat. /wwt summary la rouvre.",

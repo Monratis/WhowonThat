@@ -1277,6 +1277,20 @@ local function CreateBook()
     if type(UISpecialFrames) == "table" then
         table.insert(UISpecialFrames, BOOK_FRAME_NAME) -- Esc closes it
     end
+    if type(_G.MonraGamepad) == "table" and type(_G.MonraGamepad.AttachNav) == "function" then
+        fr.gamepadNav = _G.MonraGamepad.AttachNav(fr, {
+            promptBar = _G.MonraGamepad.CreatePromptBar and _G.MonraGamepad.CreatePromptBar(fr, {
+                { key = "LT/RT", label = "Scroll" },
+                { key = "B", label = "Close" },
+            }, { height = 24, below = true }),
+            onPage = function(delta)
+                local sc = (fr.home and fr.home:IsShown() and fr.homeScroll) or fr.scroll
+                local wheel = sc and sc:GetScript("OnMouseWheel")
+                if wheel then wheel(sc, -delta * 4) end
+            end,
+            onCancel = Close,
+        })
+    end
     return fr
 end
 

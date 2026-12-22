@@ -26,6 +26,7 @@ ns.locales.deDE = {
     announce_raid_own = "Eigene Einstellungen",
     announce_raid_own_tip = "Ein Schlachtzug nutzt seinen eigenen Detailgrad und die Qualitäten unten.",
     announce_quality_tip = "Gegenstände dieser Qualität werden an die Gruppe gesendet. Das Würfelfenster zeigt weiterhin jeden Gegenstand.",
+    announce_from = "Ab Qualität",
     hdr_summary = "Dungeon-Zusammenfassung",
     summary = "Beute-Zusammenfassung",
     summary_tip = "Am Ende eines Dungeons (und wenn du ihn verlässt) listet ein kleines Fenster auf, wer welchen Gegenstand gewonnen hat. Öffnet sich nie im Kampf. /wwt summary öffnet es erneut.",

@@ -670,6 +670,13 @@ function Wow.new(opts)
             client.settings.settings[#client.settings.settings + 1] = s
             return s
         end,
+        -- a setting over a getter and a setter instead of a saved key (kept apart from `settings`)
+        RegisterProxySetting = function(category, id, _, label, default, get, set)
+            local s = { category = category, id = id, label = label, default = default, get = get, set = set }
+            client.settings.proxies = client.settings.proxies or {}
+            client.settings.proxies[id] = s
+            return s
+        end,
         CreateCheckbox = function() return widget() end,
         -- a dropdown's choices are kept on its setting (setting.choices = the values, in menu order)
         CreateDropdown = function(_, setting, options)

@@ -307,6 +307,29 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
         return Settings.CreateDropdown(category, setting, Options, tooltip), setting
     end
 
+    -- One choice "from this quality up" over the five saved switches <prefix>1..5. A set saved earlier with gaps
+    -- stays as it is (shown by its lowest quality) until another choice is made.
+    local function AddFromQuality(category, prefix)
+        local setting = Settings.RegisterProxySetting(category, "WWT_" .. prefix:upper(), Settings.VarType.Number,
+            L("announce_from"), 1,
+            function()
+                for slot = 1, 5 do
+                    if ns.db[prefix .. slot] then return slot end
+                end
+                return 6
+            end,
+            function(from)
+                for slot = 1, 5 do ns.db[prefix .. slot] = slot >= from end
+            end)
+        local function Options()
+            local container = Settings.CreateControlTextContainer()
+            for slot = 1, 5 do container:Add(slot, QualityLabel(slot), "") end
+            container:Add(6, L("off"), "")
+            return container:GetData()
+        end
+        return Settings.CreateDropdown(category, setting, Options, L("announce_quality_tip"))
+    end
+
     -- ===== Main page: general =====
     Header(main, L("hdr_general"))
     local languages = { { "auto", L("lang_auto"), L("language_tip") } }
@@ -384,9 +407,7 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
         return ns.db.announce ~= "off"
     end
     Under(detailInit, announceInit, PartyOn)
-    for slot = 1, 5 do
-        Under(AddBool(group, "announceQ" .. slot, QualityLabel(slot), L("announce_quality_tip")), announceInit, PartyOn)
-    end
+    Under(AddFromQuality(group, "announceQ"), announceInit, PartyOn)
 
     -- the raid: the party settings above, nothing, or its own detail and qualities
     Header(group, L("hdr_raid"))
@@ -403,9 +424,7 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
         { "rolls", L("detail_rolls"), L("detail_rolls_tip") },
         { "winner", L("detail_winner"), L("detail_winner_tip") },
     }, ON_CHANGE.detailRaid), raidInit, RaidOwn)
-    for slot = 1, 5 do
-        Under(AddBool(group, "raidQ" .. slot, QualityLabel(slot), L("announce_quality_tip")), raidInit, RaidOwn)
-    end
+    Under(AddFromQuality(group, "raidQ"), raidInit, RaidOwn)
 
     -- ===== Dungeon summary =====
     local summary = Page(L("hdr_summary"))
@@ -425,7 +444,10 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
         local minSetting = AddSlider(Settings, summary, "minValueSilver", L("min_value"), minTip, 0, MIN_VALUE_MAX, 5, Money)
         if not api then minValueSetting = minSetting end
     end
-    AddButton(summary, L("min_value"), L("min_value_btn"), OpenMinValuePopup, L("min_value_tip"))
+    -- (the typed value: only where there is no slider)
+    if not hasSlider then
+        AddButton(summary, L("min_value"), L("min_value_btn"), OpenMinValuePopup, L("min_value_tip"))
+    end
     AddButton(summary, L("btn_move_name"), L("btn_move"), ns.MoveSummaryButton, L("btn_move_tip"))
     AddButton(summary, L("btn_reset_name"), L("btn_reset"), ns.ResetSummaryButtonPos, L("btn_reset_tip"))
 

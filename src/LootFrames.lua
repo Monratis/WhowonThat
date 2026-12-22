@@ -79,7 +79,13 @@ local function OtherRollFrames()
 end
 
 -- WoW Forever's Gamepad interface style drives its own roll frame with the controller.
+-- Delegates to MonraGamepad (MonraLibraries) when available, with an inline fallback for standalone/test loads.
 local function GamepadStyle()
+    local mg = _G.MonraGamepad
+    if type(mg) == "table" and type(mg.IsGamepadStyle) == "function" then
+        local ok, isPad = pcall(mg.IsGamepadStyle)
+        if ok then return isPad == true end
+    end
     local style, types = _G.C_InputInterfaceStyle, _G.Enum and _G.Enum.InputDeviceInterfaceType
     if type(style) ~= "table" or type(style.GetCurrentStyle) ~= "function" or type(types) ~= "table" then
         return false
@@ -1234,6 +1240,26 @@ local function Restyle()
 end
 
 Theme.OnRestyle(Restyle)
+
+-- React to live Mkb <-> Gamepad interface style switches via MonraLibraries.
+-- START_LOOT_ROLL cannot be reliably re-registered once Suppress() closed it, so warn once about /reload.
+local gamepadReloadWarned = false
+if type(_G.MonraGamepad) == "table" and type(_G.MonraGamepad.OnStyleChanged) == "function" then
+    _G.MonraGamepad.OnStyleChanged(function(isPad)
+        if not ns.db then return end
+        if isPad then
+            if prompt and prompt.Hide then
+                prompt:Hide()
+            end
+            if suppressed and not gamepadReloadWarned then
+                gamepadReloadWarned = true
+                ns.Print(L("rb_reload"))
+            end
+        else
+            Apply()
+        end
+    end)
+end
 
 local events = CreateFrame and CreateFrame("Frame")
 if events then
