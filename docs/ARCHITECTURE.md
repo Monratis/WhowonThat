@@ -25,7 +25,7 @@ local _, ns = ...       -- or: local ADDON, ns = ...
 
 ---
 
-## 2. Complete `.toc` Load Order (`WhoWonThat.toc` — 53 entries)
+## 2. Complete `.toc` Load Order (`WhoWonThat.toc` — 54 entries)
 
 ### Layer 0: Shared & Embedded Libraries (1–3)
 | # | File | Responsibility & Key Exports |
@@ -84,16 +84,17 @@ local _, ns = ...       -- or: local ADDON, ns = ...
 | 41 | `src/SummaryEnd.lua` | End-of-dungeon detection cascade, instance/group exit handling, `SampleRun()`, `ns.Summary`, `ns.SummaryCall`, `ns.RegisterEndOfRun`. |
 | 42 | `src/LootBookData.lua` | Front-page dungeon aggregation, search/filter (`all`/`played`/`new`/`favorites`/`upgrades`/`quests`), deferred Pawn & QuestTrackerPro queries: `ns.BookData`. |
 | 43 | `src/LootBookWidgets.lua` | Reusable Loot Book header (`ns.BookHeader`, `ns.BOOK_HEADER`, also used by Setup & Summary), tabs, chips, search box, back button: `ns.BookWidgets`. |
-| 44 | `src/LootBook.lua` | `WhoWonThatLootBook` UI (home cards, dungeon `Bosses` / `My runs` / `Quests` tabs, boss & run detail views): `ns.LootBook`. |
-| 45 | `src/MinimapButton.lua` | `WhoWonThatMinimapButton` (round/square minimap support, left=book, right=options): `ns.MinimapButton`. |
-| 46 | `src/Drops.lua` | `LOOT_HISTORY_UPDATE_DROP` 0s coalescing batch + `CHAT_MSG_LOOT` fallback + gem spam ignore list (`IGNORED_ITEM_IDS/NAMES`): `ns.MarkExistingDrops`, `ns.OnDropUpdate`, `ns.OnLoot`, `ns.OnSoloLoot` (loot picked up alone in an instance), `ns.addFilter`, `ns.IsIgnoredItem`. |
-| 47 | `src/Conflicts.lua` | Conflict Protocol v1 (`SIBLINGS` auto-yield + `EXTERNAL` user choice), registers provider with `MonraConflictCenter` at load time: `ns.Conflicts`. |
-| 48 | `src/Slash.lua` | `/wwt` command router, `/wwt test` validator + `PlayDemo()`, `WindowIntro`, `OpenPanel`: `ns.HandleSlash`, `ns.WindowIntro`, `ns.OpenPanel`. |
-| 49 | `src/Integrations.lua` | Settings > Integrations canvas subcategory (status + copyable CurseForge/Tukui URL dialog + conflict summary): `ns.RegisterIntegrations`, `ns.Integrations`. |
-| 50 | `src/MasterLoot.lua` | Master Loot state change alerts (QTP-style top card), `[Master Loot]` clickable help link, chat `/roll` & hand-out tracking: `ns.MasterLoot`. |
-| 51 | `src/Panel.lua` | Blizzard `Settings` vertical layout category + 4 subcategories (Roll window, Roll buttons, Group chat, Dungeon summary) + `ns.SettingChanged` + `ns.eventFrame`: `ns.ApplyDetail`, `ns.RegisterPanel`, `ns.SetMinValue`, `ns.UpdateGroupEvents`, `ns.SettingChanged`, `ns.PickAccentColor`, `ns.SilverOrOff`. |
-| 52 | `src/Setup.lua` | 8-step first-run wizard (`WhoWonThatSetup`) sharing `ns.SettingChanged` and live previews: `ns.ShowSetup`, `ns.ShowSetupSoon`. |
-| 53 | `src/Main.lua` | SavedVariables load/migration, event frame wiring, `SlashCmdList` registration, companion `OnThemeChanged`/`OnQuestLogChanged` hooks, publishes `_G.WhoWonThatAPI`. |
+| 44 | `src/LootBookInsight.lua` | Pure data for the Loot Book's boss page and Stats tab: item slot kind (`Kind`, `SlotText`, via `C_Item.GetItemInfoInstant`), `Usable` (class + spec), the boss-page filters kept on `ns.BookData.view` (`slot` = `armor`/`weapon`/`jewelry`/`other`, `only` = `usable`/`upgrades`/`mine`/`wish`; `Pass`) and `Dungeon(e)` stats (share of loot, drought, best roll, top winners): `ns.BookInsight`. |
+| 45 | `src/LootBook.lua` | `WhoWonThatLootBook` UI (home cards, dungeon `Bosses` / `My runs` / `Stats` / `Quests` tabs, boss page with 3D model + Encounter Journal text + slot/"for me" filters, run detail views): `ns.LootBook`. |
+| 46 | `src/MinimapButton.lua` | `WhoWonThatMinimapButton` (round/square minimap support, left=book, right=options): `ns.MinimapButton`. |
+| 47 | `src/Drops.lua` | `LOOT_HISTORY_UPDATE_DROP` 0s coalescing batch + `CHAT_MSG_LOOT` fallback + gem spam ignore list (`IGNORED_ITEM_IDS/NAMES`): `ns.MarkExistingDrops`, `ns.OnDropUpdate`, `ns.OnLoot`, `ns.OnSoloLoot` (loot picked up alone in an instance), `ns.addFilter`, `ns.IsIgnoredItem`. |
+| 48 | `src/Conflicts.lua` | Conflict Protocol v1 (`SIBLINGS` auto-yield + `EXTERNAL` user choice), registers provider with `MonraConflictCenter` at load time: `ns.Conflicts`. |
+| 49 | `src/Slash.lua` | `/wwt` command router, `/wwt test` validator + `PlayDemo()`, `WindowIntro`, `OpenPanel`: `ns.HandleSlash`, `ns.WindowIntro`, `ns.OpenPanel`. |
+| 50 | `src/Integrations.lua` | Settings > Integrations canvas subcategory (status + copyable CurseForge/Tukui URL dialog + conflict summary): `ns.RegisterIntegrations`, `ns.Integrations`. |
+| 51 | `src/MasterLoot.lua` | Master Loot state change alerts (QTP-style top card), `[Master Loot]` clickable help link, chat `/roll` & hand-out tracking: `ns.MasterLoot`. |
+| 52 | `src/Panel.lua` | Blizzard `Settings` vertical layout category + 4 subcategories (Roll window, Roll buttons, Group chat, Dungeon summary) + `ns.SettingChanged` + `ns.eventFrame`: `ns.ApplyDetail`, `ns.RegisterPanel`, `ns.SetMinValue`, `ns.UpdateGroupEvents`, `ns.SettingChanged`, `ns.PickAccentColor`, `ns.SilverOrOff`. |
+| 53 | `src/Setup.lua` | 8-step first-run wizard (`WhoWonThatSetup`) sharing `ns.SettingChanged` and live previews: `ns.ShowSetup`, `ns.ShowSetupSoon`. |
+| 54 | `src/Main.lua` | SavedVariables load/migration, event frame wiring, `SlashCmdList` registration, companion `OnThemeChanged`/`OnQuestLogChanged` hooks, publishes `_G.WhoWonThatAPI`. |
 
 ---
 

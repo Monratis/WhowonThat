@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.29.17
+
+- Loot Book: a boss's page opens with the boss's 3D model (drag it to turn it around) and the Encounter Journal's words on the fight, with your kills and wins beside it.
+- Loot Book: with Monra - Quest Buddy, a boss's page also shows a piece of the dungeon map with the boss marked (hover for the floor and the way there).
+- Loot Book: filter a boss's loot by slot (Armor, Weapons, Jewelry, Other) and by what is for you (usable by your class and spec, upgrades, won by you, wishlist); every item shows its slot.
+- Loot Book: a strip of boss faces on a boss's page switches bosses in one click, and "All loot" lists the whole dungeon's loot by boss under the same filters, with a search by item name; the Bosses list has a row for it too.
+- Loot Book: items show their item level, and the slot and "for you" filters are remembered between sessions.
+- With Monra - Quest Buddy's own weights scoring, upgrade arrows and gains come from Quest Buddy when Pawn is not answering (Quest Buddy 1.0.0.224).
+- Loot Book: a new Stats tab for each dungeon: runs, items dropped, your share of them, runs since your last win, epics, your best roll, average and fastest run, who wins the most and a table of every boss.
+
 ## 4.29.16
 
 - Fixed: a replayed /roll range and right-click on the toast preview.

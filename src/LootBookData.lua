@@ -250,15 +250,15 @@ local function ItemLink(id, seen)
     return seen
 end
 
--- Pawn's arrow and gain when the item would be a real upgrade for you (UPGRADE_MIN or more on a Pawn scale), else
--- nil (also without Pawn or with the option off).
+-- The arrow and gain when the item would be a real upgrade for you (UPGRADE_MIN or more on a Pawn scale, or by
+-- Quest Buddy's weights when those are the ones scoring), else nil (also without either or with the option off).
 local function BigUpgrade(link)
     local gain = link and ns.UpgradeGain(link)
     return gain and gain >= UPGRADE_MIN and ns.UpgradeMarker(link) or nil
 end
 
 local function PawnOn()
-    return ns.PawnReady() or false
+    return ns.UpgradesReady() or false
 end
 
 -- Pawn is slow to answer (it reads each item's tooltip) and the front page counts upgrades over every dungeon's

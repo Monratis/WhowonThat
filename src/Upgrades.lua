@@ -1,7 +1,8 @@
 -- Who Won That: Pawn's upgrade arrow on the items you roll on. With Pawn installed, an item that Pawn calls an
 -- upgrade for one of your scales shows Pawn's green arrow and the gain ("+12%") on the roll buttons and in the roll
 -- window (there with the scale's name too), so Need or Greed is an easy call. Pawn is optional: without it, or
--- before it has set itself up, nothing is shown.
+-- before it has set itself up, nothing is shown, unless Monra - Quest Buddy's own weights are the ones scoring
+-- (QuestTrackerProAPI.GetUpgradeInfo): they answer in Pawn's place, with a green bag arrow and their own gain text.
 local _, ns = ...
 
 local PlainString = ns.PlainString
@@ -11,10 +12,29 @@ local UsableName = ns.UsableName
 local ARROW = "|TInterface\\AddOns\\Pawn\\Textures\\UpgradeArrow:0|t"
 local GREEN = ns.CODES.good
 local BIG = 100 -- Pawn's PawnBigUpgradeThreshold: a gain this large (an empty slot) is shown without a number
+local QTP_ARROW = "|A:bags-greenarrow:14:14|a"
 
 -- [item link] = { pct = 0.12, scale = "Fury" }, { ilvl = 5 } or false (not an upgrade). Forgotten when your gear
 -- changes, because Pawn compares against what you wear.
 local answers = {}
+
+-- Quest Buddy's own weights answer for the upgrades when they are the ones scoring (the player's choice there, or
+-- nobody else scoring). Pawn answers otherwise.
+local qtpListening
+local function QTPReady()
+    local api = _G.QuestTrackerProAPI
+    if type(api) ~= "table" or type(api.GetUpgradeInfo) ~= "function" or type(api.UsesOwnScoring) ~= "function" then
+        return false
+    end
+    if not qtpListening and type(api.OnUpgradesChanged) == "function" then
+        qtpListening = true
+        pcall(api.OnUpgradesChanged, function()
+            wipe(answers)
+        end)
+    end
+    local ok, own, shown = pcall(api.UsesOwnScoring)
+    return ok and own == true and shown == true
+end
 
 local function PawnReady()
     if type(_G.PawnIsReady) ~= "function" or type(_G.PawnGetItemData) ~= "function"
@@ -23,6 +43,14 @@ local function PawnReady()
     end
     local ok, ready = pcall(_G.PawnIsReady)
     return ok and ready == true
+end
+
+-- Who answers for the upgrades: "qtp" (Quest Buddy's weights), "pawn", or nil (nobody).
+local function Source()
+    if QTPReady() then
+        return "qtp"
+    end
+    return PawnReady() and "pawn" or nil
 end
 
 -- True when the client has the item's data, so an empty answer from Pawn is final (not "still loading").
@@ -37,7 +65,22 @@ end
 
 -- What Pawn says about one item: the biggest gain over your gear on any of your shown scales, or the item level
 -- gain when Pawn only compares item levels for it. false = not an upgrade, nil = Pawn cannot tell yet.
+local function AskQTP(link)
+    local ok, info = pcall(_G.QuestTrackerProAPI.GetUpgradeInfo, link)
+    if not ok or info == nil then
+        return nil -- the item cannot be read yet
+    end
+    if type(info) ~= "table" then
+        return false
+    end
+    -- (an empty slot has no percent: it counts as a gain too big for a number)
+    return { pct = info.empty and BIG or info.pct or 0, text = info.text, qtp = true }
+end
+
 local function Ask(link)
+    if Source() == "qtp" then
+        return AskQTP(link)
+    end
     local ok, item = pcall(_G.PawnGetItemData, link)
     if not ok or type(item) ~= "table" or not item.Link then
         return ItemKnown(link) and false or nil -- not gear (Pawn has no stats for it) or data still loading
@@ -69,6 +112,8 @@ local function GainText(answer)
         return L("upgrade_ilvl", answer.ilvl)
     elseif answer.pct >= BIG then
         return nil
+    elseif answer.text then
+        return answer.text
     end
     local percent = answer.pct * 100
     return percent < 10 and string.format("+%.1f%%", percent) or string.format("+%d%%", math.floor(percent + 0.5))
@@ -77,7 +122,7 @@ end
 -- Pawn's answer: an answer table ({ pct, scale } or { ilvl }), false (no upgrade) or nil (no Pawn, or it cannot
 -- tell yet). Kept until your gear changes.
 local function RawAnswer(link)
-    if not PlainString(link) or not PawnReady() then
+    if not PlainString(link) or not Source() then
         return nil
     end
     local answer = answers[link]
@@ -98,7 +143,7 @@ end
 -- For auto rolls: true when the item may be an upgrade for you. With Pawn, only its firm "no" counts as no (an item
 -- still loading is treated as a possible upgrade); without Pawn there is nothing to protect.
 local function MaybeUpgrade(link)
-    if not PawnReady() then
+    if not Source() then
         return false
     end
     return RawAnswer(link) ~= false
@@ -123,7 +168,7 @@ local function UpgradeMarker(link, withScale)
     if not answer then
         return nil
     end
-    local parts = { ARROW }
+    local parts = { answer.qtp and QTP_ARROW or ARROW }
     local gain = GainText(answer)
     if gain then
         parts[#parts + 1] = gain
@@ -136,10 +181,11 @@ end
 
 -- What the marker looks like on an upgrade (the setup guide's picture of the option): nil while it would not show.
 local function SampleMarker()
-    if not PawnReady() then
+    local source = Source()
+    if not source then
         return nil
     end
-    return GREEN .. ARROW .. " " .. GainText({ pct = 0.12 }) .. "|r"
+    return GREEN .. (source == "qtp" and QTP_ARROW or ARROW) .. " " .. GainText({ pct = 0.12 }) .. "|r"
 end
 
 local events = CreateFrame("Frame")
@@ -149,6 +195,7 @@ events:SetScript("OnEvent", function()
 end)
 
 -- ===== shared with the other files =====
+ns.UpgradesReady = function() return Source() ~= nil end
 ns.PawnReady, ns.UpgradeMarker, ns.UpgradeGain, ns.UpgradeAnswered = PawnReady, UpgradeMarker, UpgradeGain,
     UpgradeAnswered
 ns.MaybeUpgrade, ns.UpgradeSample = MaybeUpgrade, SampleMarker

@@ -1,6 +1,8 @@
 -- Who Won That: the loot book. A dungeon journal for your own runs. The front page shows every dungeon as a picture
 -- card (in level order, also the ones you have not played); a dungeon's page has two tabs: Bosses (what each boss
--- can drop, who of your groups won it and how often it dropped) and My runs (your saved runs, and in one who won what).
+-- can drop, who of your groups won it and how often it dropped; a boss's page shows its model and the loot with
+-- filters by slot and by what is for you), My runs (your saved runs, and in one who won what) and Stats (the numbers
+-- of the dungeon: your share of the loot, your drought, who wins the most).
 local _, ns = ...
 
 local FormatDuration, KindIcon = ns.FormatDuration, ns.KindIcon
@@ -11,6 +13,7 @@ local MakeTile, AddEdges = ns.MakeTile, ns.AddEdges
 local SUMMARY_DOT, SUMMARY_PAD = ns.SUMMARY_DOT, ns.SUMMARY_PAD
 local LootTable, BookArt, Simple = ns.LootTable, ns.BookArt, ns.DungeonBook.Simple
 local BD, BW = ns.BookData, ns.BookWidgets
+local Insight = ns.BookInsight
 local view, asked, pawnTried, pawnUrgent, Defer = BD.view, BD.asked, BD.pawnTried, BD.pawnUrgent, BD.Defer
 local AskPawnLater, BigUpgrade, BossList, BossQuestItems = BD.AskPawnLater, BD.BigUpgrade, BD.BossList, BD.BossQuestItems
 local BossStats, CountUpgrades, DungeonQuests = BD.BossStats, BD.CountUpgrades, BD.DungeonQuests
@@ -38,6 +41,8 @@ local TILES = 11                                           -- tiles shown in a b
 local PAWN_ARROW = "Interface\\AddOns\\Pawn\\Textures\\UpgradeArrow"
 local WISH_STAR = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" -- the wishlist mark (a gold star)
 local WON_X = 440                                          -- where the "won by" column of an item row starts
+local SLOT_X = 304                                         -- the slot column of a boss's items
+local ILVL_X = 264                                         -- and the item level column before it
 local FILTERS = { { id = "all", text = "book_filter_all" }, { id = "played", text = "book_filter_played" },
     { id = "new", text = "book_filter_new" }, { id = "favorites", text = "book_filter_favorites" },
     { id = "upgrades", text = "book_filter_upgrades" }, { id = "quests", text = "book_filter_quests" } }
@@ -161,7 +166,7 @@ local function ChooseDungeon(name)
     Go("bosses")
 end
 
-local UP = { run = "runs", boss = "bosses", runs = "home", bosses = "home", quests = "home" }
+local UP = { run = "runs", boss = "bosses", loot = "bosses", runs = "home", bosses = "home", quests = "home", stats = "home" }
 local function Back()
     local last = table.remove(trail)
     if last then
@@ -436,6 +441,24 @@ local function RenderBosses(e)
     local y = 0
     local bosses = BossList(e)
     local pawn = PawnOn()
+    if #bosses > 0 then -- one row for all the loot of the dungeon at once, with the filters
+        local count = 0
+        for _, boss in ipairs(bosses) do
+            count = count + #boss.items
+        end
+        local row = Take("nav", MakeNavRow)
+        row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        row:SetSize(INNER_WIDTH, RUN_ROW - 6)
+        row.title:ClearAllPoints()
+        row.title:SetPoint("LEFT", 12, 0)
+        row.title:SetPoint("RIGHT", row.note, "LEFT", -8, 0)
+        row.title:SetText(ns.L("book_all_loot_row"))
+        row.title:SetTextColor(Accent())
+        row.note:SetText(ns.Count("items", count))
+        row.line:Hide()
+        row.open = function() Go("loot") end
+        y = y + RUN_ROW - 6
+    end
     for i, boss in ipairs(bosses) do
         Zebra(y, BOSS_ROW, i)
         local row = Take("boss", MakeBossRow)
@@ -540,6 +563,16 @@ local function MakeItemRow()
         GameTooltip:Show()
     end)
     row.item:SetWidth(WON_X - 40)
+    row.ilvl = Text(row) -- the boss page's item level column
+    row.ilvl:SetPoint("LEFT", ILVL_X, 0)
+    row.ilvl:SetWidth(34)
+    row.ilvl:SetJustifyH("RIGHT")
+    row.ilvl:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    row.slot = Text(row) -- the boss page's slot column (a run's page has none)
+    row.slot:SetPoint("LEFT", SLOT_X, 0)
+    row.slot:SetWidth(WON_X - SLOT_X - 6)
+    row.slot:SetJustifyH("LEFT")
+    row.slot:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
     row.cls:ClearAllPoints()
     row.cls:SetPoint("LEFT", WON_X, 0)
     row.winner:ClearAllPoints()
@@ -559,6 +592,12 @@ local function TableRow(id, s, kills, y, i)
     local row = Take("item", MakeItemRow)
     row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
     row:SetWidth(INNER_WIDTH)
+    row.item:SetWidth(ILVL_X - 36)
+    row.slot:SetText(Insight.SlotText(id))
+    row.slot:Show()
+    local level = Insight.Level(id)
+    row.ilvl:SetText(level and tostring(level) or "")
+    row.ilvl:Show()
     local link = ItemLink(id, s and s.link)
     row.link = link or ("item:" .. id)
     row.wishable = true -- Alt-click: wishlist
@@ -646,6 +685,8 @@ local function NeedRow(q, npc, y, i)
     return y + ITEM_ROW
 end
 
+local Extra = {} -- the boss page's header and filter bar, the Stats tab (a block of their own below)
+
 local function RenderBoss(e)
     local items, npc, look = {}, nil, nil
     for _, boss in ipairs(BossList(e)) do
@@ -655,19 +696,8 @@ local function RenderBoss(e)
     end
     local stats = BossStats(e.runs, view.boss, items, BossList(e))
     local r, g, b = Accent()
-    Band(0, BOSS_ROW, r, g, b, 0.1)
-    local head = Take("boss", MakeBossRow) -- the boss's row of the list as the page's heading
-    head:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
-    head:SetSize(INNER_WIDTH, BOSS_ROW)
-    head:EnableMouse(false)
-    head.face:SetShown(BookArt.SetBossFace(head.face, e.name, e.key, view.boss, npc, look))
-    head.more:Hide()
-    head.name:SetPoint("RIGHT", head, "RIGHT", -8, 0)
-    head.name:SetText(view.boss)
-    head.note:SetPoint("RIGHT", head, "RIGHT", -8, 0)
-    head.note:SetText(ns.L("book_killed_in", stats.kills, #e.runs))
-    head.open = nil
-    local y = BOSS_ROW + 2
+    local y = Extra.BossHeader(e, view.boss, npc, look, stats)
+    y = Extra.Strip(e, y, view.boss)
     -- first what your quests need from this boss
     local questItems = BossQuestItems({ name = view.boss, npc = npc })
     if #questItems > 0 then
@@ -679,24 +709,113 @@ local function RenderBoss(e)
         end
         y = y + 6
     end
+    y = Extra.FilterBar(y)
     Label(ns.L("book_col_item"), 32, y + 5, 200)
+    Label(ns.L("book_col_ilvl"), ILVL_X, y + 5, 34, "RIGHT")
+    Label(ns.L("book_col_slot"), SLOT_X, y + 5, 120)
     Label(ns.L("book_col_won"), WON_X, y + 5, 150)
     Label(ns.L("book_col_dropped"), INNER_WIDTH - 96, y + 5, 90, "RIGHT")
     y = y + HEAD_ROW
-    for i, id in ipairs(items) do
-        y = TableRow(id, stats.items[id], stats.kills, y, i)
+    local pawn = PawnOn()
+    local function Shows(id)
+        return Extra.Shows(stats, id, pawn, "")
     end
-    if #stats.extra > 0 then
-        Band(y + 4, HEAD_ROW, 0, 0, 0, 0.4)
-        Label(ns.L("book_seen"), 8, y + 9, INNER_WIDTH - 16):SetTextColor(r, g, b)
-        y = y + 4 + HEAD_ROW
-        for i, id in ipairs(stats.extra) do
-            y = TableRow(id, stats.items[id], stats.kills, y, i)
+    local n, total = 0, #items + #stats.extra
+    for _, id in ipairs(items) do
+        if Shows(id) then
+            n = n + 1
+            y = TableRow(id, stats.items[id], stats.kills, y, n)
         end
     end
-    if #items == 0 and #stats.extra == 0 then
+    local first = true
+    for _, id in ipairs(stats.extra) do
+        if Shows(id) then
+            if first then
+                first = false
+                Band(y + 4, HEAD_ROW, 0, 0, 0, 0.4)
+                Label(ns.L("book_seen"), 8, y + 9, INNER_WIDTH - 16):SetTextColor(r, g, b)
+                y = y + 4 + HEAD_ROW
+            end
+            n = n + 1
+            y = TableRow(id, stats.items[id], stats.kills, y, n)
+        end
+    end
+    if total == 0 then
         Label(ns.L("book_no_table"), 8, y + 8, INNER_WIDTH - 16):SetWordWrap(true)
         y = y + 48
+    elseif n == 0 then
+        Label(ns.L("book_filter_empty"), 8, y + 10, INNER_WIDTH - 16)
+        y = y + 40
+    end
+    return y
+end
+
+-- A boss heading of a run: a click opens what that boss can drop.
+local function MakeHeadButton()
+    local b = CreateFrame("Button", nil, content)
+    Highlight(b, 0.1)
+    b.name = Text(b)
+    b.name:SetPoint("LEFT", 8, 0)
+    b.clock = Text(b)
+    b.clock:SetPoint("RIGHT", -8, 0)
+    b.clock:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+    b:SetScript("OnClick", function(self)
+        if self.boss then
+            Go("boss", self.boss, true)
+        end
+    end)
+    return b
+end
+
+-- All the loot of the dungeon in one list, by boss, under the same filters (and a search by name).
+local function RenderLoot(e)
+    local y = Extra.Strip(e, 0, nil)
+    y = Extra.SearchRow(y)
+    y = Extra.FilterBar(y)
+    local r, g, b = Accent()
+    Label(ns.L("book_col_item"), 32, y + 5, 200)
+    Label(ns.L("book_col_ilvl"), ILVL_X, y + 5, 34, "RIGHT")
+    Label(ns.L("book_col_slot"), SLOT_X, y + 5, 120)
+    Label(ns.L("book_col_won"), WON_X, y + 5, 150)
+    Label(ns.L("book_col_dropped"), INNER_WIDTH - 96, y + 5, 90, "RIGHT")
+    y = y + HEAD_ROW
+    local needle = (view.lootSearch or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    local bosses, pawn, n = BossList(e), PawnOn(), 0
+    for _, boss in ipairs(bosses) do
+        local stats = BossStats(e.runs, boss.name, boss.items, bosses)
+        local ids = {}
+        for _, id in ipairs(boss.items) do
+            ids[#ids + 1] = id
+        end
+        for _, id in ipairs(stats.extra) do
+            ids[#ids + 1] = id
+        end
+        local shown = {}
+        for _, id in ipairs(ids) do
+            if Extra.Shows(stats, id, pawn, needle) then
+                shown[#shown + 1] = id
+            end
+        end
+        if #shown > 0 then
+            Band(y, HEAD_ROW, 0, 0, 0, 0.4)
+            local head = Take("head", MakeHeadButton)
+            head:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+            head:SetSize(INNER_WIDTH, HEAD_ROW)
+            head.boss = boss.name
+            head:EnableMouse(true)
+            head.name:SetText(boss.name)
+            head.name:SetTextColor(r, g, b)
+            head.clock:SetText(ns.Count("items", #shown))
+            y = y + HEAD_ROW
+            for _, id in ipairs(shown) do
+                n = n + 1
+                y = TableRow(id, stats.items[id], stats.kills, y, n)
+            end
+        end
+    end
+    if n == 0 then
+        Label(ns.L(#bosses == 0 and "book_no_bosses" or "book_filter_empty"), 8, y + 10, INNER_WIDTH - 16)
+        y = y + 40
     end
     return y
 end
@@ -949,6 +1068,9 @@ local function ItemRow(d, y, i)
     row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
     row:SetWidth(INNER_WIDTH)
     row.link = d.item
+    row.item:SetWidth(WON_X - 40)
+    row.slot:Hide()
+    row.ilvl:Hide()
     row.wishable = nil -- pooled with TableRow: runs are read-only history, not wishlist tables
     row.icon:SetTexture(ItemTexture(d.item))
     StyleItemBorder(row, d.item)
@@ -961,23 +1083,6 @@ local function ItemRow(d, y, i)
         .. (ns.RollNumber(d.roll) and (" " .. d.roll) or "")
     row.roll:SetText(roll ~= "" and roll or ns.CODES.dim .. "-|r")
     return y + ITEM_ROW
-end
-
--- A boss heading of a run: a click opens what that boss can drop.
-local function MakeHeadButton()
-    local b = CreateFrame("Button", nil, content)
-    Highlight(b, 0.1)
-    b.name = Text(b)
-    b.name:SetPoint("LEFT", 8, 0)
-    b.clock = Text(b)
-    b.clock:SetPoint("RIGHT", -8, 0)
-    b.clock:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
-    b:SetScript("OnClick", function(self)
-        if self.boss then
-            Go("boss", self.boss, true)
-        end
-    end)
-    return b
 end
 
 local function RenderRun()
@@ -1016,6 +1121,614 @@ local function Known(run)
     return false
 end
 
+-- ----- the boss page's header and filter bar, and the Stats tab -----
+-- (a block of its own: this file's main chunk is near Lua's limit of 200 locals.) Their frames live in the list and
+-- are made on first use; Extra.Hide puts them away when another page is drawn.
+do
+    local BOSS_HEAD, MODEL_W, BAR_HEIGHT = 120, 150, 30
+    local MAP_W, MAP_H = 214, BOSS_HEAD - 16 -- the piece of the dungeon map at the right of the heading
+    local MAP_ZOOM = 0.4                     -- how much of the map's width it shows
+    local TILE_H = 62
+    local head, bar, search
+
+    local function MakeBossHead()
+        local h = {}
+        h.shade = content:CreateTexture(nil, "BACKGROUND") -- a dark plate with a glow of the accent behind the model
+        h.shade:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
+        h.shade:SetSize(INNER_WIDTH, BOSS_HEAD)
+        h.shade:SetColorTexture(0, 0, 0, 0.42)
+        h.glow = content:CreateTexture(nil, "BORDER")
+        h.glow:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
+        h.glow:SetSize(INNER_WIDTH * 0.6, BOSS_HEAD)
+        h.glow:SetColorTexture(1, 1, 1, 1)
+        h.line = content:CreateTexture(nil, "ARTWORK")
+        h.line:SetPoint("BOTTOMLEFT", h.shade, "BOTTOMLEFT", 0, 0)
+        h.line:SetPoint("BOTTOMRIGHT", h.shade, "BOTTOMRIGHT", 0, 0)
+        h.line:SetHeight(2)
+        h.face = content:CreateTexture(nil, "ARTWORK") -- the journal's picture of the boss when there is no model
+        h.face:SetSize(72, 72)
+        local ok, m = pcall(CreateFrame, "PlayerModel", nil, content)
+        if ok and m and m.SetDisplayInfo then
+            h.model = m
+            m:SetSize(MODEL_W, BOSS_HEAD - 10)
+            m:EnableMouse(true) -- drag to turn the boss around
+            m:SetScript("OnMouseDown", function(self, button)
+                if button == "LeftButton" and GetCursorPosition then
+                    self.dragX = GetCursorPosition()
+                end
+            end)
+            m:SetScript("OnMouseUp", function(self) self.dragX = nil end)
+            m:SetScript("OnHide", function(self) self.dragX = nil end)
+            m:SetScript("OnUpdate", function(self)
+                if self.dragX then
+                    local x = GetCursorPosition()
+                    self.facing = (self.facing or 0) + (x - self.dragX) * 0.012
+                    self.dragX = x
+                    pcall(self.SetFacing, self, self.facing)
+                end
+            end)
+        end
+        h.map = CreateFrame("Frame", nil, content) -- the boss's place on the dungeon map (from Quest Tracker Pro)
+        h.map:SetSize(MAP_W, MAP_H)
+        h.map:SetClipsChildren(true)
+        h.map:EnableMouse(true)
+        h.mapBack = h.map:CreateTexture(nil, "BACKGROUND")
+        h.mapBack:SetAllPoints()
+        h.mapBack:SetColorTexture(0.05, 0.04, 0.03, 1)
+        h.page = CreateFrame("Frame", nil, h.map)
+        h.tiles = {}
+        for i = 1, 12 do
+            h.tiles[i] = h.page:CreateTexture(nil, "ARTWORK")
+        end
+        h.single = h.page:CreateTexture(nil, "ARTWORK")
+        h.top = CreateFrame("Frame", nil, h.map) -- over the pictures (a child frame draws above its parent's textures)
+        h.top:SetAllPoints(h.map)
+        h.top:SetFrameLevel(h.page:GetFrameLevel() + 2)
+        h.ring = h.top:CreateTexture(nil, "OVERLAY", nil, 1)
+        h.ring:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+        h.ring:SetSize(18, 18)
+        h.ring:SetVertexColor(0, 0, 0, 0.85)
+        h.pin = h.top:CreateTexture(nil, "OVERLAY", nil, 2)
+        h.pin:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+        h.pin:SetSize(11, 11)
+        h.pin:SetVertexColor(1, 0.25, 0.2, 1)
+        h.mapShade = h.top:CreateTexture(nil, "OVERLAY", nil, 0)
+        h.mapShade:SetPoint("BOTTOMLEFT", 0, 0)
+        h.mapShade:SetPoint("BOTTOMRIGHT", 0, 0)
+        h.mapShade:SetHeight(22)
+        h.mapShade:SetColorTexture(0, 0, 0, 0.6)
+        h.mapName = Text(h.top)
+        h.mapName:SetPoint("BOTTOMLEFT", 6, 4)
+        h.mapName:SetPoint("RIGHT", h.top, "RIGHT", -6, 0)
+        h.mapName:SetJustifyH("LEFT")
+        h.mapName:SetTextColor(1, 1, 1)
+        AddEdges(h.top, "BORDER", 1, 1, 1, 0.25)
+        h.map:SetScript("OnEnter", function(self)
+            if self.info and GameTooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+                GameTooltip:SetText(self.info.dungeon or "", 1, 0.82, 0)
+                GameTooltip:AddLine(self.info.floorName or ns.L("book_map_floor", self.info.floor or 1), 1, 1, 1)
+                if type(self.info.tip) == "string" and self.info.tip ~= "" then
+                    GameTooltip:AddLine(self.info.tip, 0.8, 0.8, 0.8, true)
+                end
+                if self.info.credit then
+                    GameTooltip:AddLine(self.info.credit, 0.6, 0.6, 0.6, true)
+                end
+                GameTooltip:Show()
+            end
+        end)
+        h.map:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        h.name = content:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+        h.name:SetJustifyH("LEFT")
+        h.name:SetWordWrap(false)
+        h.name:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+        h.note = Text(content)
+        h.note:SetJustifyH("LEFT")
+        h.desc = Text(content)
+        h.desc:SetWordWrap(true)
+        h.desc:SetJustifyH("LEFT")
+        h.desc:SetJustifyV("TOP")
+        h.desc:SetTextColor(SOFT_R, SOFT_G, SOFT_B)
+        h.hit = CreateFrame("Frame", nil, content) -- the whole text on hover
+        h.hit:EnableMouse(true)
+        h.hit:SetScript("OnEnter", function(self)
+            if self.text and GameTooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(self.text, 1, 1, 1, 1, true)
+                GameTooltip:Show()
+            end
+        end)
+        h.hit:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        return h
+    end
+
+    -- Quest Tracker Pro knows the dungeon routes: where the boss stands, and the floor's picture.
+    local function BossMap(npc, name)
+        local api = _G.QuestTrackerProAPI
+        if not (type(api) == "table" and type(api.GetBossMap) == "function") then
+            return nil
+        end
+        local ok, info = pcall(api.GetBossMap, npc, name)
+        if ok and type(info) == "table" and type(info.files) == "table" and type(info.x) == "number"
+            and type(info.y) == "number" then
+            return info
+        end
+        return nil
+    end
+
+    -- A piece of the floor around the boss, the boss marked: the picture is laid out as the dungeon map does (4 x 3
+    -- tiles of 256, 3 x 2 big ones, or one picture), scaled so MAP_ZOOM of its width fits, and moved so the boss is
+    -- in the middle (kept inside the picture at the edges).
+    local function DrawMap(h, info)
+        local picW, picH = info.picW or 1002, info.picH or 668
+        local scale = MAP_W / (MAP_ZOOM * picW)
+        local pw, ph = picW * scale, picH * scale
+        local ox = math.max(MAP_W - pw, math.min(0, MAP_W / 2 - info.x * pw))
+        local oy = math.max(MAP_H - ph, math.min(0, MAP_H / 2 - info.y * ph))
+        h.page:ClearAllPoints()
+        h.page:SetPoint("TOPLEFT", h.map, "TOPLEFT", ox, -oy)
+        h.page:SetSize(pw, ph)
+        for _, tex in ipairs(h.tiles) do
+            tex:Hide()
+        end
+        h.single:Hide()
+        if info.mode == "single" then
+            h.single:ClearAllPoints()
+            h.single:SetAllPoints(h.page)
+            h.single:SetTexture(info.files[1])
+            h.single:SetTexCoord(0, info.texRight or 1, 0, info.texBottom or 1)
+            h.single:Show()
+        elseif info.mode == "fan" then
+            for i = 1, math.min(6, #info.files) do
+                local tex = h.tiles[i]
+                local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+                tex:ClearAllPoints()
+                tex:SetPoint("TOPLEFT", h.page, "TOPLEFT", col * pw / 3, -row * ph / 2)
+                tex:SetSize(pw / 3, ph / 2)
+                tex:SetTexture(info.files[i])
+                tex:SetTexCoord(0, 1, 0, 1)
+                tex:Show()
+            end
+        else
+            for i = 1, math.min(12, #info.files) do
+                local tex = h.tiles[i]
+                local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+                local tw, th = math.min(256, picW - col * 256), math.min(256, picH - row * 256)
+                tex:ClearAllPoints()
+                tex:SetPoint("TOPLEFT", h.page, "TOPLEFT", col * 256 * scale, -row * 256 * scale)
+                tex:SetSize(tw * scale, th * scale)
+                tex:SetTexture(info.files[i])
+                tex:SetTexCoord(0, tw / 256, 0, th / 256)
+                tex:Show()
+            end
+        end
+        local px, py = ox + info.x * pw, -(oy + info.y * ph)
+        h.ring:ClearAllPoints()
+        h.ring:SetPoint("CENTER", h.map, "TOPLEFT", px, py)
+        h.pin:ClearAllPoints()
+        h.pin:SetPoint("CENTER", h.map, "TOPLEFT", px, py)
+        h.mapName:SetText(info.floorName or ns.L("book_map_floor", info.floor or 1))
+        h.map.info = info
+    end
+
+    -- The page's heading: the boss's model (or picture), its name, how it went for you and the journal's words on the
+    -- fight. Returns the y under it.
+    function Extra.BossHeader(e, name, npc, look, stats)
+        head = head or MakeBossHead()
+        local r, g, b = Accent()
+        head.shade:Show()
+        Gradient(head.glow, "HORIZONTAL", r * 0.22, g * 0.22, b * 0.22, 1, 0, 0, 0, 0) -- (dark accent, not a faint one)
+        head.glow:Show()
+        head.line:SetColorTexture(r, g, b, 0.9)
+        head.line:Show()
+        local display, text = BookArt.BossInfo(e.name, e.key, name, npc, look)
+        local modelOn = false
+        if head.model and display then
+            head.model:ClearAllPoints()
+            head.model:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -5)
+            if head.modelOf ~= display then
+                head.modelOf, head.model.facing = display, 0.45
+            end
+            modelOn = pcall(head.model.SetDisplayInfo, head.model, display)
+            if modelOn then
+                pcall(head.model.SetFacing, head.model, head.model.facing or 0.45)
+            end
+        end
+        if head.model then
+            head.model:SetShown(modelOn)
+        end
+        head.face:ClearAllPoints()
+        head.face:SetPoint("CENTER", content, "TOPLEFT", 6 + MODEL_W / 2, -BOSS_HEAD / 2)
+        local faced = not modelOn and BookArt.SetBossFace(head.face, e.name, e.key, name, npc, look)
+        head.face:SetShown(faced)
+        local x = (modelOn or faced) and (MODEL_W + 22) or 22 -- no picture of the boss: the text takes its place
+        local mapInfo = BossMap(npc, name)
+        local w = INNER_WIDTH - x - 14 - (mapInfo and (MAP_W + 14) or 0)
+        head.name:ClearAllPoints()
+        head.name:SetPoint("TOPLEFT", content, "TOPLEFT", x, text and -16 or -(BOSS_HEAD / 2 - 24))
+        head.name:SetWidth(w)
+        head.name:SetText(name)
+        head.name:Show()
+        local mine = 0
+        for _, s in pairs(stats.items) do
+            mine = mine + s.mine
+        end
+        head.note:ClearAllPoints()
+        head.note:SetPoint("TOPLEFT", head.name, "BOTTOMLEFT", 0, -5)
+        head.note:SetText(ns.L("book_killed_in", stats.kills, #e.runs) .. (mine > 0 and (SUMMARY_DOT .. ns.L("book_mine", mine)) or ""))
+        head.note:SetTextColor(r, g, b)
+        head.note:Show()
+        head.desc:ClearAllPoints()
+        head.desc:SetPoint("TOPLEFT", head.note, "BOTTOMLEFT", 0, -9)
+        head.desc:SetSize(w, BOSS_HEAD - 78)
+        head.desc:SetText(text or "")
+        head.desc:Show()
+        if mapInfo then
+            head.map:ClearAllPoints()
+            head.map:SetPoint("TOPRIGHT", content, "TOPRIGHT", -8, -8)
+            DrawMap(head, mapInfo)
+            head.map:Show()
+        else
+            head.map.info = nil
+            head.map:Hide()
+        end
+        head.hit:ClearAllPoints()
+        head.hit:SetAllPoints(head.desc)
+        head.hit.text = text
+        head.hit:SetShown(text ~= nil)
+        return BOSS_HEAD + 6
+    end
+
+    local function MakeBar()
+        local f = CreateFrame("Frame", nil, content)
+        f:SetSize(INNER_WIDTH, BAR_HEIGHT)
+        f.slots = MakeChipGroup(f)
+        f.slots:ClearAllPoints()
+        f.slots:SetPoint("LEFT", f, "LEFT", 0, 0)
+        f.slotChips = {}
+        for _, id in ipairs(Insight.SLOTS) do
+            local chip = MakeChip(f.slots, ns.L("book_slot_" .. id), function()
+                Insight.SetSlot(id)
+                Render(true)
+            end)
+            chip.value = id
+            f.slotChips[#f.slotChips + 1] = chip
+        end
+        f.onlys = MakeChipGroup(f)
+        f.onlyChips = {}
+        for _, id in ipairs(Insight.ONLY) do
+            if id ~= "all" then
+                local chip = MakeChip(f.onlys, ns.L("book_only_" .. id), function()
+                    Insight.SetOnly(id) -- a second click turns it off
+                    Render(true)
+                end)
+                chip.value = id
+                f.onlyChips[#f.onlyChips + 1] = chip
+            end
+        end
+        return f
+    end
+
+    local function PlaceChips(group, chips, active, shown)
+        local x = 2
+        for _, chip in ipairs(chips) do
+            local on = shown == nil or shown(chip)
+            chip:SetShown(on)
+            if on then
+                SetChip(chip, active == chip.value)
+                chip:ClearAllPoints()
+                chip:SetPoint("LEFT", group, "LEFT", x, 0)
+                x = x + chip:GetWidth()
+            end
+        end
+        group:SetWidth(x + 2)
+    end
+
+    -- The slot buttons at the left, "what is for you" at the right; returns the y under them.
+    function Extra.FilterBar(y)
+        bar = bar or MakeBar()
+        bar:ClearAllPoints()
+        bar:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(y + 2))
+        PlaceChips(bar.slots, bar.slotChips, Insight.Slot())
+        local pawn = PawnOn()
+        PlaceChips(bar.onlys, bar.onlyChips, Insight.Only(), function(chip) return chip.value ~= "upgrades" or pawn end)
+        bar:Show()
+        return y + BAR_HEIGHT + 6
+    end
+
+    function Extra.Hide()
+        if head then
+            head.shade:Hide()
+            head.glow:Hide()
+            head.line:Hide()
+            head.name:Hide()
+            head.note:Hide()
+            head.desc:Hide()
+            head.face:Hide()
+            head.hit:Hide()
+            head.map:Hide()
+            if head.model then
+                head.model:Hide()
+            end
+        end
+        if bar then
+            bar:Hide()
+        end
+        if search then
+            search:Hide()
+        end
+    end
+
+    -- Whether an item shows under the filters and the search (`needle`: lower case text from the item's name).
+    function Extra.Shows(stats, id, pawn, needle)
+        local seen = stats.items[id]
+        local link = ItemLink(id, seen and seen.link)
+        if needle ~= "" then
+            local name = link and link:match("%[(.-)%]")
+            if not (name and name:lower():find(needle, 1, true)) then
+                return false
+            end
+        end
+        if not Insight.Filtering() then
+            return true
+        end
+        return Insight.Pass(id, link, seen, Insight.Only() == "upgrades" and pawn and BigUpgrade(link) or nil)
+    end
+
+    -- A search box for the dungeon's loot (made once; the typed text is view.lootSearch).
+    function Extra.SearchRow(y)
+        if not search then
+            search = CreateFrame("Frame", nil, content)
+            search:SetSize(INNER_WIDTH, FILTER_HEIGHT)
+            search.box = MakeSearchBox(search, book.styled, function() Render(true) end, "lootSearch", "book_search_loot")
+        end
+        search:ClearAllPoints()
+        search:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(y + 2))
+        if (search.box:GetText() or "") ~= (view.lootSearch or "") then
+            search.box:SetText(view.lootSearch or "")
+        end
+        search:Show()
+        return y + FILTER_HEIGHT + 6
+    end
+
+    -- The strip of boss faces (and "All loot" before them) at the top of a boss's page and of the all-loot list:
+    -- another boss is one click away, without going back to the list.
+    local STRIP = 34
+    local function MakeStripButton()
+        local b = CreateFrame("Button", nil, content)
+        b.bg = b:CreateTexture(nil, "BACKGROUND")
+        b.bg:SetAllPoints()
+        b.bg:SetColorTexture(0, 0, 0, 0.55)
+        b.face = b:CreateTexture(nil, "ARTWORK")
+        b.face:SetPoint("TOPLEFT", 3, -3)
+        b.face:SetPoint("BOTTOMRIGHT", -3, 3)
+        b.num = Text(b)
+        b.num:SetPoint("CENTER")
+        b.edges = AddEdges(b, "OVERLAY", 1, 1, 1, 0.15)
+        local lift = b:CreateTexture(nil, "HIGHLIGHT")
+        lift:SetAllPoints()
+        lift:SetColorTexture(1, 1, 1, 0.12)
+        b:SetScript("OnClick", OnClickOpen)
+        b:SetScript("OnEnter", function(self)
+            if self.tipName and GameTooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+                GameTooltip:SetText(self.tipName, 1, 1, 1)
+                GameTooltip:Show()
+            end
+        end)
+        b:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        return b
+    end
+
+    local function Paint(b, selected)
+        local r, g, bl = Accent()
+        for _, edge in ipairs(b.edges) do
+            if selected then
+                edge:SetColorTexture(r, g, bl, 1)
+            else
+                edge:SetColorTexture(1, 1, 1, 0.15)
+            end
+        end
+        b.bg:SetColorTexture(selected and r * 0.25 or 0, selected and g * 0.25 or 0, selected and bl * 0.25 or 0, 0.55)
+        b.face:SetAlpha(selected and 1 or 0.7)
+        b.num:SetTextColor(selected and 1 or MUTED_R, selected and 1 or MUTED_G, selected and 1 or MUTED_B)
+    end
+
+    function Extra.Strip(e, y, current)
+        local all = Take("strip", MakeStripButton)
+        all:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        all:SetSize(88, STRIP)
+        all.face:Hide()
+        all.num:SetText(ns.L("book_all_loot"))
+        all.tipName = ns.L("book_all_loot_row")
+        all.open = function() Go("loot") end
+        Paint(all, current == nil)
+        local x = 92
+        for i, boss in ipairs(BossList(e)) do
+            local b = Take("strip", MakeStripButton)
+            b:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
+            b:SetSize(STRIP, STRIP)
+            local faced = BookArt.SetBossFace(b.face, e.name, e.key, boss.name, boss.npc, boss.look)
+            b.face:SetShown(faced)
+            b.num:SetText(faced and "" or tostring(i))
+            b.tipName = boss.name
+            b.open = function() Go("boss", boss.name) end
+            Paint(b, current ~= nil and SameBoss(boss.name, current))
+            x = x + STRIP + 4
+        end
+        return y + STRIP + 8
+    end
+
+    -- ----- the Stats tab -----
+    local function MakeStatTile()
+        local t = CreateFrame("Frame", nil, content)
+        t.bg = t:CreateTexture(nil, "BACKGROUND")
+        t.bg:SetAllPoints()
+        t.bg:SetColorTexture(0, 0, 0, 0.35)
+        t.top = t:CreateTexture(nil, "ARTWORK")
+        t.top:SetPoint("TOPLEFT", 0, 0)
+        t.top:SetPoint("TOPRIGHT", 0, 0)
+        t.top:SetHeight(2)
+        AddEdges(t, "BORDER", 1, 1, 1, 0.08)
+        t.num = t:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+        t.num:SetPoint("TOPLEFT", 12, -11)
+        t.num:SetJustifyH("LEFT")
+        t.cap = Text(t)
+        t.cap:SetPoint("BOTTOMLEFT", 12, 9)
+        t.cap:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
+        return t
+    end
+
+    local function MakeBar2()
+        return content:CreateTexture(nil, "ARTWORK")
+    end
+
+    local function Heading(text, y)
+        Band(y, HEAD_ROW, 0, 0, 0, 0.4)
+        Label(text, 8, y + 5, INNER_WIDTH - 16):SetTextColor(Accent())
+        return y + HEAD_ROW
+    end
+
+    local function Pair(name, value, y, i, color)
+        Zebra(y, ITEM_ROW, i)
+        Label(name, 8, y + 5, INNER_WIDTH / 2)
+        local v = Label(value, INNER_WIDTH / 2 - 8, y + 5, INNER_WIDTH / 2, "RIGHT")
+        if color then
+            v:SetTextColor(color())
+        else
+            v:SetTextColor(1, 1, 1)
+        end
+        return y + ITEM_ROW
+    end
+
+    function Extra.RenderStats(e)
+        if #e.runs == 0 then
+            Label(ns.L("book_stats_none"), 8, 10, INNER_WIDTH - 16):SetWordWrap(true)
+            return 48
+        end
+        local s = Insight.Dungeon(e)
+        local r, g, b = Accent()
+        local y = 0
+        -- four big numbers
+        local share = s.items > 0 and math.floor(100 * s.mine / s.items + 0.5) or 0
+        local tiles = { { s.runs, "book_stat_runs" }, { s.items, "book_stat_items" }, { s.mine, "book_stat_mine" },
+            { share .. "%", "book_stat_share" } }
+        local gap = 8
+        local w = (INNER_WIDTH - 3 * gap) / 4
+        for i, t in ipairs(tiles) do
+            local tile = Take("statTile", MakeStatTile)
+            tile:SetPoint("TOPLEFT", content, "TOPLEFT", (i - 1) * (w + gap), 0)
+            tile:SetSize(w, TILE_H)
+            tile.top:SetColorTexture(r, g, b, 0.9)
+            tile.num:SetText(t[1])
+            tile.num:SetTextColor(i >= 3 and GOLD_R or 1, i >= 3 and GOLD_G or 1, i >= 3 and GOLD_B or 1)
+            tile.cap:SetText(ns.L(t[2]))
+        end
+        y = TILE_H + 12
+
+        -- luck and pace
+        y = Heading(ns.L("book_stat_head_luck"), y)
+        local i = 0
+        local function Row(name, value, color)
+            i = i + 1
+            y = Pair(name, value, y, i, color)
+        end
+        local caution = function() return ns.RGB("caution") end
+        if s.mine == 0 then
+            Row(ns.L("book_stat_drought"), s.drought .. SUMMARY_DOT .. ns.L("book_stat_no_win"), s.drought >= 3 and caution or nil)
+        else
+            Row(ns.L("book_stat_drought"), tostring(s.drought), s.drought >= 5 and caution or nil)
+        end
+        Row(ns.L("book_stat_epics"), tostring(s.epics))
+        Row(ns.L("book_stat_need"), tostring(s.needs))
+        if s.best then
+            Row(ns.L("book_stat_best"), s.best .. SUMMARY_DOT .. s.bestItem)
+        end
+        if s.average then
+            Row(ns.L("book_stat_average"), FormatDuration(s.average))
+            Row(ns.L("book_stat_fastest"), FormatDuration(s.fastest))
+        end
+        y = y + 8
+
+        -- who wins the most: you and the party, as bars
+        local rows = {}
+        if s.mine > 0 then
+            rows[#rows + 1] = { name = ns.L("book_you"), n = s.mine, me = true }
+        end
+        for k = 1, math.min(#s.list, 6) do
+            rows[#rows + 1] = s.list[k]
+        end
+        table.sort(rows, function(a, c)
+            if a.n ~= c.n then
+                return a.n > c.n
+            end
+            return a.me == true and c.me ~= true
+        end)
+        if #rows > 0 then
+            y = Heading(ns.L("book_stat_head_winners"), y)
+            local most = rows[1].n
+            local BAR_X, BAR_W = 150, INNER_WIDTH - 150 - 60
+            for k, row in ipairs(rows) do
+                Zebra(y, ITEM_ROW, k)
+                local name = Label(row.name, 8, y + 5, 136)
+                if row.me then
+                    name:SetTextColor(r, g, b)
+                else
+                    SetClassColor(name, row.class)
+                end
+                local bar2 = Take("bar", MakeBar2)
+                bar2:SetPoint("TOPLEFT", content, "TOPLEFT", BAR_X, -(y + 6))
+                bar2:SetSize(math.max(3, BAR_W * row.n / most), ITEM_ROW - 12)
+                local cc = not row.me and row.class and ns.ClassColor(row.class)
+                if row.me then
+                    bar2:SetColorTexture(r, g, b, 0.8)
+                elseif cc then
+                    bar2:SetColorTexture(cc.r, cc.g, cc.b, 0.55)
+                else
+                    bar2:SetColorTexture(r, g, b, 0.3)
+                end
+                Label(tostring(row.n), BAR_X + BAR_W + 6, y + 5, 46, "RIGHT"):SetTextColor(1, 1, 1)
+                y = y + ITEM_ROW
+            end
+            y = y + 8
+        end
+
+        -- every boss: kills, what dropped, what was yours
+        local bosses = BossList(e)
+        if #bosses > 0 then
+            y = Heading(ns.L("book_stat_head_bosses"), y)
+            local COL = { INNER_WIDTH - 250, INNER_WIDTH - 170, INNER_WIDTH - 90 }
+            Label(ns.L("book_col_kills"), COL[1], y + 4, 70, "RIGHT")
+            Label(ns.L("book_col_dropped"), COL[2], y + 4, 70, "RIGHT")
+            Label(ns.L("book_col_yours"), COL[3], y + 4, 70, "RIGHT")
+            y = y + HEAD_ROW - 2
+            for k, boss in ipairs(bosses) do
+                local st = BossStats(e.runs, boss.name, boss.items, bosses)
+                local dropped, mine = 0, 0
+                for _, it in pairs(st.items) do
+                    dropped, mine = dropped + it.dropped, mine + it.mine
+                end
+                Zebra(y, ITEM_ROW, k)
+                Label(boss.name, 8, y + 5, COL[1] - 16):SetTextColor(1, 1, 1)
+                Label(tostring(st.kills), COL[1], y + 5, 70, "RIGHT")
+                Label(tostring(dropped), COL[2], y + 5, 70, "RIGHT")
+                local yours = Label(tostring(mine), COL[3], y + 5, 70, "RIGHT")
+                if mine > 0 then
+                    yours:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+                end
+                y = y + ITEM_ROW
+            end
+        end
+        return y + 4
+    end
+end
+
 -- ----- the whole window -----
 -- keepScroll: redraw in place (a star clicked, an item's data arrived), not a new page.
 Render = function(keepScroll)
@@ -1023,6 +1736,7 @@ Render = function(keepScroll)
         return
     end
     ReleaseAll()
+    Extra.Hide()
     local list = Dungeons()
     local e = view.level ~= "home" and Find(list, view.dungeon)
     if not e then
@@ -1048,8 +1762,20 @@ Render = function(keepScroll)
         view.level = "runs"
     end
 
+    local compact = view.level == "boss" or view.level == "loot"
     local pictured = BookArt.SetDungeonArt(book.banner, e.name, e.key, (BOOK_WIDTH - 2 * SUMMARY_PAD) / BANNER_HEIGHT)
-    book.banner:SetShown(pictured)
+    book.banner:SetShown(pictured and not compact)
+    book.bannerBack:SetShown(not compact)
+    book.bannerShade:SetShown(not compact)
+    book.title:SetShown(not compact)
+    book.info:SetShown(not compact)
+    book.crumb:SetShown(compact)
+    book.crumb:SetText(e.name)
+    book.tabBosses:ClearAllPoints()
+    book.tabBosses:SetPoint("TOPLEFT", book, "TOPLEFT", SUMMARY_PAD, -(TOP + (compact and 4 or BANNER_HEIGHT + 6)))
+    book.pagePanel:ClearAllPoints()
+    book.pagePanel:SetPoint("TOPLEFT", book, "TOPLEFT", SUMMARY_PAD, -(compact and (TOP + 34) or MAIN_TOP))
+    book.pagePanel:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -SUMMARY_PAD, FOOT)
     book.title:SetText(e.name)
     local qtp = QTPReady()
     local qd = qtp and DungeonQuests(e) or nil
@@ -1063,18 +1789,25 @@ Render = function(keepScroll)
     -- the Quests tab is always there: without Quest Tracker Pro it says what that addon would add here
     local qc = qd and qd.counts
     local openQ = qc and ((qc.inLog or 0) + (qc.available or 0)) or 0
+    book.tabStats.label:SetText(ns.L("book_tab_stats"))
     book.tabQuests.label:SetText(openQ > 0 and ns.L("book_tab_quests_n", openQ) or ns.L("book_tab_quests"))
-    local onBosses = view.level == "bosses" or view.level == "boss"
+    local onBosses = view.level == "bosses" or view.level == "boss" or view.level == "loot"
     local onQuests = view.level == "quests"
+    local onStats = view.level == "stats"
     SetTab(book.tabBosses, onBosses)
-    SetTab(book.tabRuns, not onBosses and not onQuests)
+    SetTab(book.tabRuns, not onBosses and not onQuests and not onStats)
+    SetTab(book.tabStats, onStats)
     SetTab(book.tabQuests, onQuests)
 
     local h
     if onQuests then
         h = RenderQuests(e)
+    elseif onStats then
+        h = Extra.RenderStats(e)
     elseif view.level == "boss" then
         h = RenderBoss(e)
+    elseif view.level == "loot" then
+        h = RenderLoot(e)
     elseif view.level == "runs" then
         h = RenderRuns(e)
     elseif view.level == "run" then
@@ -1219,9 +1952,11 @@ local function CreateBook()
     back:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -SUMMARY_PAD, -TOP)
     back:SetHeight(BANNER_HEIGHT)
     back:SetColorTexture(0, 0, 0, 0.5)
+    fr.bannerBack = back
     fr.banner = page:CreateTexture(nil, "BORDER")
     fr.banner:SetAllPoints(back)
     local shade = page:CreateTexture(nil, "ARTWORK") -- keeps the name readable on any picture
+    fr.bannerShade = shade
     shade:SetAllPoints(back)
     shade:SetColorTexture(1, 1, 1, 1)
     Gradient(shade, "HORIZONTAL", 0, 0, 0, 0.85, 0, 0, 0, 0)
@@ -1238,8 +1973,16 @@ local function CreateBook()
     fr.tabBosses:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -(TOP + BANNER_HEIGHT + 6))
     fr.tabRuns = MakeTab(page, "", function() Go("runs") end)
     fr.tabRuns:SetPoint("LEFT", fr.tabBosses, "RIGHT", 4, 0)
+    fr.tabStats = MakeTab(page, ns.L("book_tab_stats"), function() Go("stats") end)
+    fr.tabStats:SetPoint("LEFT", fr.tabRuns, "RIGHT", 4, 0)
     fr.tabQuests = MakeTab(page, ns.L("book_tab_quests"), function() Go("quests") end)
-    fr.tabQuests:SetPoint("LEFT", fr.tabRuns, "RIGHT", 4, 0)
+    fr.tabQuests:SetPoint("LEFT", fr.tabStats, "RIGHT", 4, 0)
+    -- on a boss's page and in the all-loot list the picture of the dungeon folds away (its name moves to the tab row):
+    -- the room goes to the loot
+    fr.crumb = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fr.crumb:SetPoint("RIGHT", fr, "TOPRIGHT", -SUMMARY_PAD - 2, -(TOP + 14))
+    fr.crumb:SetJustifyH("RIGHT")
+    fr.crumb:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
 
     local scroll = Panel(page, chrome, function(p)
         p:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -MAIN_TOP)

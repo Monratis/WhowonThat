@@ -96,7 +96,7 @@ local function MakeTab(fr, text, onClick)
 end
 
 -- A flat search box: a dark well with a faint frame (the accent while typing), a magnifier and a hint text.
-local function MakeFlatSearchBox(parent)
+local function MakeFlatSearchBox(parent, hintKey)
     local box = CreateFrame("EditBox", nil, parent)
     local bg = box:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
@@ -114,7 +114,7 @@ local function MakeFlatSearchBox(parent)
     hint:SetPoint("LEFT", 26, 0)
     hint:SetPoint("RIGHT", -8, 0)
     hint:SetJustifyH("LEFT")
-    hint:SetText(ns.L("book_search"))
+    hint:SetText(ns.L(hintKey or "book_search"))
     hint:SetTextColor(MUTED_R, MUTED_G, MUTED_B, 0.8)
     local function Refresh(self)
         local focused = self.HasFocus and self:HasFocus()
@@ -136,28 +136,29 @@ end
 
 -- The search box of the front page: the game's search box under the Blizzard dialog look, else a flat one that
 -- matches the UI addon's panels. onSearch draws the book again once typing pauses.
-local function MakeSearchBox(parent, styled, onSearch)
+local function MakeSearchBox(parent, styled, onSearch, key, hintKey)
+    key = key or "search"
     local ok, box = false, nil
     if styled then
         ok, box = pcall(CreateFrame, "EditBox", nil, parent, "SearchBoxTemplate")
     end
     if not ok or not box then
-        box = MakeFlatSearchBox(parent)
+        box = MakeFlatSearchBox(parent, hintKey)
     end
     box:SetSize(250, FILTER_HEIGHT - 2)
     box:SetPoint("LEFT", parent, "LEFT", 6, 0) -- the game's search box draws its left cap outside itself
     box:SetAutoFocus(false)
     if type(box.Instructions) == "table" and box.Instructions.SetText then
-        box.Instructions:SetText(ns.L("book_search"))
+        box.Instructions:SetText(ns.L(hintKey or "book_search"))
     end
     -- the search goes through every item of every dungeon: it runs once typing pauses, not on each key
     local typed = 0
     box:HookScript("OnTextChanged", function(self)
         local text = self:GetText() or ""
-        if text == (view.search or "") then
+        if text == (view[key] or "") then
             return
         end
-        view.search = text
+        view[key] = text
         if not (C_Timer and C_Timer.After) then
             onSearch()
             return

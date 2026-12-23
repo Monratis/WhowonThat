@@ -55,6 +55,7 @@ Defined in `src/Main.lua` (`version = 1`, `conflictProtocol = 1`):
 
 ### Item & Stat Addons
 - **Pawn** (`Upgrades.lua`, `LootBookData.lua`): `PawnIsReady()`, `PawnGetItemData(link)`, `PawnIsItemAnUpgrade(item)`, `PawnCommon.ShowItemLevelUpgrades`, `Pawn\\Textures\\UpgradeArrow`.
+- **Quest Buddy upgrades** (`Upgrades.lua`): when `QuestTrackerProAPI.UsesOwnScoring()` says its own weights are the ones scoring (and shown), `GetUpgradeInfo(link)` answers in Pawn's place (`{ pct, text, empty, level }`, `false` = no upgrade, `nil` = not readable yet) and `OnUpgradesChanged(fn)` clears the cached answers; the marker is the `bags-greenarrow` atlas with QTP's own gain text. Otherwise Pawn answers as before.
 - **GearQuest Forever** (`Render.lua`): `GearQuest.Data.itemStats[itemID]` fallback (calls `LoadAddOn("GearQuestForever_ItemStats")` on demand when `C_Item.GetItemStats` has no stats yet).
 
 ### UI Suites, Movers & Class Colors

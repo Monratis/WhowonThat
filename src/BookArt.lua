@@ -132,7 +132,8 @@ local function ScanJournal()
                 if EJ_GetCreatureInfo then
                     local okCreature, _, creatureName, _, display, icon = pcall(EJ_GetCreatureInfo, 1, encounterID)
                     if okCreature then
-                        local face = { icon = icon, display = type(display) == "number" and display > 0 and display or nil }
+                        local face = { icon = icon, display = type(display) == "number" and display > 0 and display or nil,
+                            encounter = encounterID }
                         for _, n in ipairs({ bossName, creatureName }) do
                             if type(n) == "string" and Simple(n) then
                                 e.bosses[Simple(n)] = face
@@ -407,6 +408,32 @@ local function SetBossFace(tex, dungeonName, key, bossName, npcID, look)
     return false
 end
 
+-- What the boss page shows beside the loot: the model's display ID (the loot table's, the journal's or a learned one)
+-- and the journal's few words about the fight (nil while the journal is not read yet or has none). Both can still
+-- be nil: the page then simply shows less.
+local descriptions = {} -- [encounter ID] = text, or false once the journal had none
+local function BossInfo(dungeonName, key, bossName, npcID, look)
+    local e = Journal(dungeonName, key)
+    local face = e and e.bosses[Simple(bossName) or ""]
+    local display = look or (face and face.display) or (npcID and Looks()[npcID]) or nil
+    local text
+    local id = face and face.encounter
+    if id then
+        text = descriptions[id]
+        if text == nil then
+            text = false
+            if EJ_GetEncounterInfo then
+                local ok, _, description = pcall(EJ_GetEncounterInfo, id)
+                if ok and type(description) == "string" and not IsSecret(description) and description ~= "" then
+                    text = description
+                end
+            end
+            descriptions[id] = text
+        end
+    end
+    return display, text or nil
+end
+
 local function OnFaceLearned(fn)
     onLearned = fn
 end
@@ -470,5 +497,5 @@ starter:SetScript("OnEvent", function(self)
 end)
 
 -- ===== shared with the other files =====
-ns.BookArt = { SetDungeonArt = SetDungeonArt, SetBossFace = SetBossFace,
+ns.BookArt = { SetDungeonArt = SetDungeonArt, SetBossFace = SetBossFace, BossInfo = BossInfo,
     OnFaceLearned = OnFaceLearned, Exists = Exists }
