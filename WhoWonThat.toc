@@ -12,12 +12,12 @@
 ## Notes-zhCN: 在小窗口中实时观看每次拾取掷骰：谁选了什么、滚动的数字以及谁赢了。另有地下城拾取总结和可选的队伍通告。设置：/wwt
 ## X-License: MIT
 ## Dependencies: MonraLibraries
-## OptionalDeps: Auctionator, TradeSkillMaster, Auc-Advanced, BootyBayBroker, GearQuestForever, Pawn, EllesmereUI, EllesmereUIQoL, ElvUI, Tukui, QuestTrackerPro, MonraBagSystem
+## OptionalDeps: ControllerForever, Auctionator, TradeSkillMaster, Auc-Advanced, BootyBayBroker, GearQuestForever, Pawn, EllesmereUI, EllesmereUIQoL, ElvUI, Tukui, QuestTrackerPro, MonraBagSystem
 ## X-Conflict-Handling: auto
 ## X-Handles-Conflicts-With: MonraBagSystem, QuestTrackerPro, EllesmereUIQoL, ElvUI, Auctionator, TradeSkillMaster
 ## IconTexture: Interface/AddOns/WhoWonThat/icon.tga
 ## Author: Monratis
-## Version: 4.29.18
+## Version: 4.29.19
 ## X-Curse-Project-ID: 1807384
 ## X-Website: https://github.com/Monratis/WhowonThat
 ## SavedVariables: WhoWonThatDB
@@ -57,6 +57,7 @@ src/RollWindowUI.lua
 src/RollQueue.lua
 src/RollWindow.lua
 src/LootFrames.lua
+src/PadRolls.lua
 src/Movers.lua
 src/DungeonBook.lua
 src/LootTable.lua

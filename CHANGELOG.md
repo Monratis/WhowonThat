@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.19
+
+- Controller: the roll buttons now work under the Gamepad interface style: Select picks the roll, D-pad the item, A Need, X Greed, B Pass. Each button shows what to press. D-pad or left stick up / down changes the item. No roll by accident: each choice is pressed twice, and one roll gives the buttons back.
+
 ## 4.29.18
 
 - Loot Book: the upgrade counts come back by themselves after a level-up or a talent change when Quest Buddy does the scoring.

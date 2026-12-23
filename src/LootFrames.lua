@@ -5,8 +5,8 @@
 --    (GameEvent.UnregisterInternalEvent), so no popup is ever built and GroupLootContainer - a frame of the managed
 --    bottom column - is never touched by addon code. Opening the route again from here would run the game's popup
 --    code under our taint, so turning the buttons off takes a /reload; until then the buttons keep showing rolls.
---    When EllesmereUI's or ElvUI's own roll list is on, or under WoW Forever's Gamepad interface style (it has its
---    own roll frame, which the closed route does not reach), the addon stays out of the way.
+--    When EllesmereUI's or ElvUI's own roll list is on, the addon stays out of the way. Under WoW Forever's Gamepad
+--    interface style the rows are driven with the controller (PadRolls.lua).
 --  * Loot toast: when you win a roll, the addon's own toast shows it once the numbers have landed in the roll window,
 --    in the item's rarity look. The game's "you won" toast would come at once, with its own sound, before the
 --    numbers land - two sounds for one win. So while our toast is on, the game's AlertFrame does not hear
@@ -201,11 +201,23 @@ local function Suppress()
     end
 end
 
+local function RollButtonsWanted()
+    return Enabled("rollButtons") and not OtherRollFrames()
+end
+ns.RollButtonsWanted = RollButtonsWanted
+
 -- Our buttons stand in for the game's popups (once the route is closed they show every roll, even after the option
 -- was turned off, until the next /reload).
 local function ButtonsOn()
-    return suppressed and not GamepadStyle()
+    if GamepadStyle() then
+        -- the game has a roll window of its own there, which the closed route does not reach: ours once it is away
+        return ns.PadRolls.Hold(RollButtonsWanted())
+    end
+    ns.PadRolls.Hold(false)
+    return suppressed
 end
+ns.RollButtonsActive = function() return GamepadStyle() and ButtonsOn() end
+ns.RollEntries = function() return entries end
 
 local function RollInfo(id)
     if not GetLootRollItemInfo then
@@ -1024,7 +1036,7 @@ end
 
 -- The frame the editors move; nil when our buttons do not stand in for the game's popups on this client.
 local function EnsurePrompt()
-    if OtherRollFrames() or GamepadStyle() or not Enabled("rollButtons") then
+    if not RollButtonsWanted() then
         return nil
     end
     return BuildPrompt()
@@ -1573,20 +1585,9 @@ end
 Theme.OnRestyle(Restyle)
 
 -- React to live Mkb <-> Gamepad interface style switches via MonraLibraries.
--- START_LOOT_ROLL cannot be reliably re-registered once Suppress() closed it, so warn once about /reload.
-local gamepadReloadWarned = false
 if type(_G.MonraGamepad) == "table" and type(_G.MonraGamepad.OnStyleChanged) == "function" then
-    _G.MonraGamepad.OnStyleChanged(function(isPad)
-        if not ns.db then return end
-        if isPad then
-            if prompt and prompt.Hide then
-                prompt:Hide()
-            end
-            if suppressed and not gamepadReloadWarned then
-                gamepadReloadWarned = true
-                ns.Print(L("rb_reload"))
-            end
-        else
+    _G.MonraGamepad.OnStyleChanged(function()
+        if ns.db then
             Apply()
         end
     end)
