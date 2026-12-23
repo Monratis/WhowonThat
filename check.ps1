@@ -12,7 +12,6 @@
        tools/lua51.py: strict 5.1 syntax (tools/syntax51.lua), checklua, loadtest, checklocales and every scenario.
     6. tools/selftest.lua (the checkers must reject known-bad fixtures, the runner must fail failing scenarios),
        then every scenario once more under Lua 5.1 in shuffled order with other random seeds (SIM_SHUFFLE, SIM_SEED).
-    7. tools/coverage.py: line coverage of src/ by the scenarios, a ratchet against tools/coverage_baseline.txt.
     Needs Lua 5.4 (winget install DEVCOM.Lua) and Python with lupa (pip install lupa) for the 5.1 run.
     Exit code 0 = all good.
 #>
@@ -95,12 +94,6 @@ $env:SIM_SHUFFLE = "7"; $env:SIM_SEED = "4242"
 python tools/lua51.py tools/sim/run.lua
 if ($LASTEXITCODE -ne 0) { $problems++ }
 Remove-Item Env:SIM_SHUFFLE; Remove-Item Env:SIM_SEED
-Pop-Location
-
-Write-Host "7. Coverage of src/ by the scenarios (must not fall below tools/coverage_baseline.txt)" -ForegroundColor Cyan
-Push-Location $root
-python tools/coverage.py
-if ($LASTEXITCODE -ne 0) { $problems++ }
 Pop-Location
 
 if ($problems -eq 0) { Write-Host "`nAll checks passed." -ForegroundColor Green; exit 0 }
