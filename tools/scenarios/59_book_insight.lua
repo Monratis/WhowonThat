@@ -218,7 +218,7 @@ return {
 
     { "the Bosses list has a row for all the loot", function(w, t)
         local me = group(w)
-        run(w, me, select(2, table.unpack(w.clients)), "Monra", CAPE, 90)
+        run(w, me, select(2, (table.unpack or unpack)(w.clients)), "Monra", CAPE, 90)
         me.slash("/wwt book")
         clickText(me, "Deadmines")
         clickText(me, "All the loot of this dungeon")

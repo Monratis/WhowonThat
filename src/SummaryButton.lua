@@ -1,4 +1,4 @@
-﻿-- Monra - Who Won That: dungeon loot summary: pop-up button and opening rules.
+-- Monra - Who Won That: dungeon loot summary: pop-up button and opening rules.
 local _, ns = ...
 
 local ART, AddEdges, ClassColor, GOLD_B = ns.ART, ns.AddEdges, ns.ClassColor, ns.GOLD_B

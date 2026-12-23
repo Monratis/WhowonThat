@@ -8,7 +8,18 @@
 -- client.missing so gaps stay visible).
 local Wow = {}
 
-local unpack = table.unpack
+local unpack = table.unpack or unpack
+
+-- Loads a file so that its globals live in `env`: Lua 5.1 (the game's language) uses setfenv, 5.4 takes an env
+-- argument. The simulator runs the same scenarios under both (see tools/lua51.py).
+local function LoadFileIn(path, env)
+    if setfenv then
+        local chunk, err = loadfile(path)
+        if chunk then setfenv(chunk, env) end
+        return chunk, err
+    end
+    return loadfile(path, "t", env)
+end
 
 -- ===== game strings (enUS; the addon builds its patterns from every global LOOT_ROLL_*) =====
 local GLOBAL_STRINGS = {
@@ -247,8 +258,24 @@ function Wow.new(opts)
         end
     end
     env._G = env
-    env.string = setmetatable({}, { __index = string })
-    env.table = setmetatable({}, { __index = table })
+    -- Only the library functions the game's Lua really offers (the same list tools/checklua.lua enforces), plus the
+    -- ones that exist in just the running Lua version, so a call to anything else fails here like it would in game.
+    local function Subset(lib, names)
+        local out = {}
+        for n in names:gmatch("%S+") do out[n] = lib[n] end
+        return out
+    end
+    env.string = Subset(string, "byte char find format gmatch gsub len lower match rep reverse sub upper")
+    env.table = Subset(table, "concat insert remove sort" .. (setfenv and " getn maxn" or " unpack"))
+    if setfenv then env.unpack = unpack else env.unpack = nil end -- 5.1 has the global, 5.4 has table.unpack
+    env.os = Subset(os, "clock date difftime time")
+    do
+        local random = env.math.random
+        env.math = Subset(math, "abs acos asin atan ceil cos deg exp floor fmod huge log max min modf pi rad randomseed sin sqrt tan"
+            .. (setfenv and " atan2 pow log10 ldexp frexp cosh sinh tanh" or "")) -- 5.1 still has these
+        env.math.random = random
+    end
+    env.utf8 = nil
     -- only what the game's Lua offers (no isyieldable, close)
     env.coroutine = { create = coroutine.create, resume = coroutine.resume, running = coroutine.running,
         status = coroutine.status, wrap = coroutine.wrap, yield = coroutine.yield }
@@ -789,6 +816,7 @@ function Wow.new(opts)
     end
 
     -- ===== loading the addon =====
+    client.loadFileIn = LoadFileIn -- scenarios load extra libraries into the client the same way
     function client.load(root)
         root = root or "."
         client.root = root
@@ -804,12 +832,22 @@ function Wow.new(opts)
         for k, v in pairs(opts.toc or {}) do -- a scenario can pretend to run another version
             client.toc[k] = v
         end
+        local baseline = {} -- every global the simulator itself provides; anything new later came from the addon
+        for k in pairs(env) do baseline[k] = true end
+        function client.newGlobals()
+            local out = {}
+            for k in pairs(env) do
+                if not baseline[k] then out[#out + 1] = tostring(k) end
+            end
+            table.sort(out)
+            return out
+        end
         for _, lib in ipairs({ "MonraConflictCenter", "MonraConflicts" }) do
-            local chunk = assert(loadfile(root .. "/../MonraLibraries/Libs/" .. lib .. ".lua", "t", env))
+            local chunk = assert(LoadFileIn(root .. "/../MonraLibraries/Libs/" .. lib .. ".lua", env))
             chunk("MonraLibraries", {})
         end
         for _, f in ipairs(files) do
-            local chunk, err = loadfile(root .. "/" .. f, "t", env)
+            local chunk, err = LoadFileIn(root .. "/" .. f, env)
             if not chunk then error(err) end
             local ok, e = pcall(chunk, "WhoWonThat", ns)
             if not ok then error(f .. ": " .. tostring(e)) end

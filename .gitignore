@@ -32,3 +32,4 @@ AGENTS.md
 CLAUDE.md
 
 tools/__pycache__/
+tools/.coverage/

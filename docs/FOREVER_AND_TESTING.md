@@ -61,6 +61,22 @@ Must exit `0` before every build/deploy (and matches CI in `.github/workflows/pa
 
 Also run `luacheck src` (config in `.luacheckrc`, 50 files in `src/`). Update `.luacheckrc` `globals` if you introduce any new WoW global API.
 
+### Lua 5.1 run (the language WoW's client uses)
+Everything in the gate also runs under a **real PUC-Rio Lua 5.1** interpreter, so 5.4-only behavior cannot hide:
+- `python tools/lua51.py <script.lua> [args]` runs a script under Lua 5.1 (via `pip install lupa`, which bundles `lupa.lua51`). Examples: `python tools/lua51.py tools/sim/run.lua 50_master`, `python tools/lua51.py tools/syntax51.lua`.
+- `check.ps1` stage 5 and CI run `syntax51`, `checklua`, `loadtest`, `checklocales` and all simulator scenarios under 5.1. `tools/syntax51.lua` is the strict 5.1 syntax gate (5.4's `luac -p` accepts `//`, `goto`, ...).
+- Test code must run on both versions: use `table.unpack or unpack`, `read("*a")` (not `"a"`), no BOM in `.lua` files (5.1 `loadfile` rejects it; `checklua` flags it), and load files into a client env with `client.loadFileIn(path, env)` (setfenv on 5.1, env argument on 5.4).
+- Known difference the tests cover: `string.format("%d", 2.6)` truncates on 5.1 and errors on 5.4; `ns.L` / `ns.Count` round fractions first on both.
+
+### Tests of the tests and robustness switches
+- `lua tools/selftest.lua` (also with `LUA_CMD="python tools/lua51.py"`): every `tools/fixtures/checklua/bad_*.lua` must be rejected by `checklua`, every `good_*.lua` accepted; the scenario runner (`SCENARIO_DIR` points it at `tools/fixtures/scenarios_*`) must fail a failing assertion and an error sent to the game's error handler. Add a `bad_` fixture whenever `checklua` learns a new rule.
+- `SIM_SHUFFLE=n` runs scenarios in a repeatable random order, `SIM_SEED=n` changes every client's random delays. Both must stay green (`check.ps1` runs one combination on 5.1).
+- The simulated game exposes only the stdlib the game has (same list as `checklua`; `unpack` global on 5.1, `table.unpack` on 5.4). `tools/scenarios/60_test_hygiene.lua` asserts that and that the addon leaves only its intended globals (`client.newGlobals()` lists what the addon added).
+
+### Coverage and the robustness scenarios
+- `python tools/coverage.py [--detail <file>] [--update]` runs every scenario file in parallel with a line hook, merges the hits and prints per-file coverage of `src/` (`tools/coverage.lua` does the report; `luac -l` gives the executable lines). The gate fails when the total falls more than 0.3 points under `tools/coverage_baseline.txt`; after adding scenarios run it with `--update` and commit the new baseline. `--detail LootBook` lists the lines nothing executes.
+- Robustness scenarios: `61_movers_ui_suites` (ElvUI / TukUI / SpartanUI / EllesmereUI / Edit Mode), `62_minimap_button`, `63_all_languages` (every text of the 12 locale codes, plural rules, windows per language), `64_event_fuzz` (every registered event with odd and secret payloads), `65_comm_abuse` (hostile addon messages), `66_slash_commands` (every `/wwt` form), `67_corrupt_saved_variables` (wrong types in every setting), `68_parsing_and_numbers` (roll numbers, secrets, parser orderings, money text).
+
 ### Multi-Client Behavioral Simulator (`tools/sim/`)
 - **Run all scenarios**: `lua tools/sim/run.lua`
 - **Filter scenarios**: `lua tools/sim/run.lua 50_master` (substring match on `<file>: <test name>`)

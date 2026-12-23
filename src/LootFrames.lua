@@ -1630,7 +1630,9 @@ if events then
             Add(a1)
         elseif event == "CANCEL_LOOT_ROLL" then
             Remove(a1)
-            durations[a1] = nil
+            if a1 ~= nil and a1 == a1 then -- not nil, not NaN: neither can be a table key
+                durations[a1] = nil
+            end
             ns.SummaryCall(ns.RollWindow.OnRollGone, a1)
         elseif event == "CANCEL_ALL_LOOT_ROLLS" then
             wipe(waiting)

@@ -44,6 +44,8 @@ function World:addClient(spec)
     -- setupDone = false, or play a brand new install (nothing saved yet) with savedVariables = false
     if spec.savedVariables == false then
         spec.savedVariables = nil
+    elseif spec.savedVariables ~= nil and type(spec.savedVariables) ~= "table" then
+        -- a file damaged beyond a table: handed over untouched (67_corrupt_saved_variables)
     else
         spec.savedVariables = spec.savedVariables or {}
         if spec.savedVariables.setupDone == nil then spec.savedVariables.setupDone = true end
@@ -59,6 +61,7 @@ function World:addClient(spec)
         if spec.savedVariables.autoUnusable == nil then spec.savedVariables.autoUnusable = "off" end
         if spec.savedVariables.autoGreedBelow == nil then spec.savedVariables.autoGreedBelow = 0 end
     end
+    spec.seed = spec.seed or tonumber(os.getenv("SIM_SEED") or "") -- SIM_SEED=n changes every client's random delays
     local c = Wow.new(spec)
     c.world = self
     c.surname = spec.surname

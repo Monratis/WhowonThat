@@ -8,7 +8,13 @@
     2. A global read in one file of a name that is a top-level local of another file = a missing
        `local X = ns.X` import (or a missing export).
     3. tools/loadtest.lua: loads all files in .toc order with a stub of the game API.
-    Needs Lua 5.4 (winget install DEVCOM.Lua). Exit code 0 = all good.
+    5. The same gates again under a real Lua 5.1 interpreter (the language the WoW client runs), through
+       tools/lua51.py: strict 5.1 syntax (tools/syntax51.lua), checklua, loadtest, checklocales and every scenario.
+    6. tools/selftest.lua (the checkers must reject known-bad fixtures, the runner must fail failing scenarios),
+       then every scenario once more under Lua 5.1 in shuffled order with other random seeds (SIM_SHUFFLE, SIM_SEED).
+    7. tools/coverage.py: line coverage of src/ by the scenarios, a ratchet against tools/coverage_baseline.txt.
+    Needs Lua 5.4 (winget install DEVCOM.Lua) and Python with lupa (pip install lupa) for the 5.1 run.
+    Exit code 0 = all good.
 #>
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -64,6 +70,36 @@ if ($LASTEXITCODE -ne 0) { $problems++ }
 
 Write-Host "4. Simulator scenarios (tools/scenarios, run against a fake WoW client)" -ForegroundColor Cyan
 lua tools/sim/run.lua
+if ($LASTEXITCODE -ne 0) { $problems++ }
+Pop-Location
+
+Write-Host "5. Lua 5.1 (the game's language): same checks through tools/lua51.py" -ForegroundColor Cyan
+Push-Location $root
+if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw "python not found (needed for the Lua 5.1 run: pip install lupa)" }
+foreach ($t in @("tools/syntax51.lua", "tools/checklua.lua", "tools/loadtest.lua", "tools/checklocales.lua", "tools/sim/run.lua")) {
+    Write-Host "  [5.1] $t" -ForegroundColor DarkCyan
+    python tools/lua51.py $t
+    if ($LASTEXITCODE -ne 0) { $problems++ }
+}
+Pop-Location
+
+Write-Host "6. Tests of the tests + scenarios in random order with other random delays (Lua 5.1)" -ForegroundColor Cyan
+Push-Location $root
+lua tools/selftest.lua
+if ($LASTEXITCODE -ne 0) { $problems++ }
+$env:LUA_CMD = "python tools/lua51.py"
+lua tools/selftest.lua
+if ($LASTEXITCODE -ne 0) { $problems++ }
+Remove-Item Env:LUA_CMD
+$env:SIM_SHUFFLE = "7"; $env:SIM_SEED = "4242"
+python tools/lua51.py tools/sim/run.lua
+if ($LASTEXITCODE -ne 0) { $problems++ }
+Remove-Item Env:SIM_SHUFFLE; Remove-Item Env:SIM_SEED
+Pop-Location
+
+Write-Host "7. Coverage of src/ by the scenarios (must not fall below tools/coverage_baseline.txt)" -ForegroundColor Cyan
+Push-Location $root
+python tools/coverage.py
 if ($LASTEXITCODE -ne 0) { $problems++ }
 Pop-Location
 

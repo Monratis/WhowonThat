@@ -76,6 +76,25 @@ jobs:
       - name: Run simulator scenarios
         run: lua tools/sim/run.lua
 
+      - name: Run every Lua check again under real Lua 5.1 (the game's language)
+        run: |
+          pip install lupa
+          for t in syntax51 checklua loadtest checklocales sim/run; do
+            echo "== Lua 5.1: tools/$t.lua"
+            python tools/lua51.py "tools/$t.lua" || exit 1
+          done
+
+      - name: Test the tests (checker fixtures, runner exit codes) on both Lua versions
+        run: |
+          lua tools/selftest.lua
+          LUA_CMD="python tools/lua51.py" lua tools/selftest.lua
+
+      - name: Scenarios in random order with other random delays (Lua 5.1)
+        run: SIM_SHUFFLE=7 SIM_SEED=4242 python tools/lua51.py tools/sim/run.lua
+
+      - name: Coverage of src/ (ratchet against tools/coverage_baseline.txt)
+        run: python tools/coverage.py
+
       - name: Setup Luarocks
         uses: leafo/gh-actions-luarocks@v6
 

@@ -133,8 +133,11 @@ local function CheckFile(path, report)
         report(path, 0, "cannot open the file")
         return
     end
-    local src = fh:read("a")
+    local src = fh:read("*a")
     fh:close()
+    if src:sub(1, 3) == "\239\187\191" then
+        report(path, 1, "UTF-8 byte order mark (Lua 5.1 loadfile rejects it); save the file without a BOM")
+    end
     local toks = Lex(src)
 
     -- Names declared local anywhere in the file shadow a library or global of the same name (a rough, file-wide

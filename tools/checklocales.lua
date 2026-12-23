@@ -23,7 +23,7 @@ local function Problem(locale, id, message)
     print(string.format("  %s.%s: %s", locale, id, message))
 end
 
-local toc = io.open("WhoWonThat.toc"):read("a")
+local toc = io.open("WhoWonThat.toc"):read("*a")
 local found = 0
 for file in toc:gmatch("src/locales/(%a+)%.lua") do
     if file ~= "enUS" then

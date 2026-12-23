@@ -60,7 +60,7 @@ return {
 
     { "the hub offers every choice as a picture, and each picture can be drawn and picked", function(w, t)
         local me = party(w)
-        assert(loadfile("../MonraLibraries/Libs/HubSettings.lua", "t", me.env))()
+        assert(me.loadFileIn("../MonraLibraries/Libs/HubSettings.lua", me.env))()
         local api = me.env.MonraHubNewAPI()
         if not api.CreatePictureChoiceInitializer then return end -- Monra - Libraries before 1.3 has no pictures
         me.ns.RegisterPanel(api)

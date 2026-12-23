@@ -59,15 +59,26 @@ local function Text(id)
     return text
 end
 
--- string.format that also takes a number with a fraction for %d: Lua 5.4 (WoW Forever) raises an error there where
--- the old Lua 5.1 just cut it off. Such numbers are rounded and the text formatted again.
+-- string.format that also takes a number with a fraction for %d. Lua 5.4 (WoW Forever) raises an error there and
+-- Lua 5.1 silently cuts the fraction off; both would show a wrong number, so such arguments are rounded first.
 local unpackArgs = table.unpack or unpack
 local function Format(text, ...)
-    local ok, result = pcall(string.format, text, ...)
+    local n, args = select("#", ...), { ... }
+    local idx = 0
+    for pos, spec in text:gmatch("%%(%d*%$?)[%-%+ #0]*%d*%.?%d*([%a%%])") do
+        if spec ~= "%" then
+            idx = idx + 1
+            local i = pos:find("%$$") and tonumber((pos:gsub("%$", ""))) or idx
+            local v = args[i]
+            if (spec == "d" or spec == "i") and type(v) == "number" and v ~= math.floor(v) then
+                args[i] = math.floor(v + 0.5)
+            end
+        end
+    end
+    local ok, result = pcall(string.format, text, unpackArgs(args, 1, n))
     if ok then
         return result
     end
-    local n, args = select("#", ...), { ... }
     for i = 1, n do
         if type(args[i]) == "number" then
             args[i] = math.floor(args[i] + 0.5)
