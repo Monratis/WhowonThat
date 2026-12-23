@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.29.18
+
+- Loot Book: the upgrade counts come back by themselves after a level-up or a talent change when Quest Buddy does the scoring.
+- Loot Book: the search of "All loot" keeps the keyboard while you type.
+- Loot Book: a remembered "Upgrades" filter no longer hides all loot when nothing scores upgrades; the boss strip wraps to a second row when there are many bosses.
+
 ## 4.29.17
 
 - Loot Book: a boss's page opens with the boss's 3D model (drag it to turn it around) and the Encounter Journal's words on the fight, with your kills and wins beside it.

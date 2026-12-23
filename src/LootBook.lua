@@ -1458,7 +1458,8 @@ do
         if bar then
             bar:Hide()
         end
-        if search then
+        -- hiding the search box takes the keyboard from it: a redraw of the same list while typing keeps it shown
+        if search and view.level ~= "loot" then
             search:Hide()
         end
     end
@@ -1473,10 +1474,12 @@ do
                 return false
             end
         end
-        if not Insight.Filtering() then
+        -- a saved "Upgrades" filter with nobody scoring (its button is hidden) does not filter
+        if not Insight.Filtering() or (Insight.Only() == "upgrades" and not pawn and Insight.Slot() == "all") then
             return true
         end
-        return Insight.Pass(id, link, seen, Insight.Only() == "upgrades" and pawn and BigUpgrade(link) or nil)
+        local upgrade = Insight.Only() == "upgrades" and (not pawn or BigUpgrade(link)) or nil
+        return Insight.Pass(id, link, seen, upgrade)
     end
 
     -- A search box for the dungeon's loot (made once; the typed text is view.lootSearch).
@@ -1551,6 +1554,9 @@ do
         Paint(all, current == nil)
         local x = 92
         for i, boss in ipairs(BossList(e)) do
+            if x + STRIP > INNER_WIDTH then -- more bosses than a row holds
+                x, y = 0, y + STRIP + 4
+            end
             local b = Take("strip", MakeStripButton)
             b:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
             b:SetSize(STRIP, STRIP)
@@ -2099,6 +2105,12 @@ do
     pcall(events.RegisterEvent, events, "PLAYER_LOGIN")
     pcall(events.RegisterEvent, events, "GET_ITEM_INFO_RECEIVED")
     pcall(events.RegisterEvent, events, "PLAYER_EQUIPMENT_CHANGED")
+    -- Quest Buddy scores anew (level, talents, another scorer): ask about every item again (set by Upgrades.lua)
+    ns.UpgradesReset = function()
+        wipe(pawnTried)
+        RedrawSoon()
+        WarmSoon(2, 0)
+    end
     events:SetScript("OnEvent", function(_, event, itemID)
         if event == "PLAYER_LOGIN" then
             WarmSoon(WARM_DELAY, WARM_RETRIES)

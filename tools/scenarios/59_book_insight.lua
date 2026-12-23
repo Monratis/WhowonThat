@@ -225,6 +225,22 @@ return {
         t.has(World.screen(me), "Edwin VanCleef")
     end },
 
+    { "a saved Upgrades filter with nobody scoring hides nothing", function(w, t)
+        local me = bossPage(w)
+        me.ns.BookData.view.only = "upgrades"
+        me.ns.LootBook.Refresh()
+        local page = World.screen(me)
+        t.has(page, "Cape of the Brotherhood")
+        t.lacks(page, "No loot matches these filters.")
+    end },
+
+    { "new upgrade scores make the book ask again", function(w, t)
+        local me = bossPage(w)
+        me.ns.BookData.pawnTried["item:1"] = true
+        me.ns.UpgradesReset()
+        t.eq(me.ns.BookData.pawnTried["item:1"], nil)
+    end },
+
     { "the filters are kept with the character", function(w, t)
         local me = bossPage(w)
         clickText(me, "Weapons")

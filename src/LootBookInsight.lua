@@ -89,13 +89,20 @@ end
 -- ----- the boss page's filters -----
 -- The filters are kept with the character, so the book opens the way it was left.
 local loaded = false
+local function Known(list, value)
+    for _, v in ipairs(list) do
+        if v == value then return value end
+    end
+end
+
 local function Load()
     if not loaded then
         loaded = true
         local saved = ns.db and ns.db.bookFilter
         if type(saved) == "table" then
-            view.slot = view.slot or (type(saved.slot) == "string" and saved.slot or nil)
-            view.only = view.only or (type(saved.only) == "string" and saved.only or nil)
+            -- a value this version does not know would hide everything
+            view.slot = view.slot or Known(SLOTS, saved.slot)
+            view.only = view.only or Known(ONLY, saved.only)
         end
     end
 end

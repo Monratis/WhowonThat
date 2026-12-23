@@ -30,6 +30,7 @@ local function QTPReady()
         qtpListening = true
         pcall(api.OnUpgradesChanged, function()
             wipe(answers)
+            if ns.UpgradesReset then ns.UpgradesReset() end -- the loot book asks about its items again
         end)
     end
     local ok, own, shown = pcall(api.UsesOwnScoring)
