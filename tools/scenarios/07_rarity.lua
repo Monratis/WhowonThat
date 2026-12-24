@@ -215,7 +215,8 @@ return {
         t.ok(rel == env.UIParent)
         ns.ClearToastPos()
         point, _, _, x, y = f:GetPoint(1)
-        t.eq(point .. " " .. x .. " " .. y, "CENTER 0 " .. ns.ToastDefaultY(), "reset goes back above the middle")
+        t.eq(point, "CENTER")
+        t.ok(x == 0 and y == ns.ToastDefaultY(), "reset goes back above the middle")
         t.eq(#me.errors, 0)
     end },
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.19.5
+
+- First published build of 4.29.19.4: a test fixed for the newer Lua on the build server.
+
 ## 4.29.19.4
 
 - In a party, chat now gets the winner of an epic or better item, a green or blue one worth 40g or more, or anything over 50g. Raids are unchanged.
