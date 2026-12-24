@@ -15,7 +15,7 @@ local SummaryCall, SettingChanged = ns.SummaryCall, ns.SettingChanged
 local FRAME_NAME = "WhoWonThatSetup"
 local W = 540
 local PAD = 24
-local HEADER = ns.BOOK_HEADER    -- the loot book's header: emblem, title, the addon's name, a rule
+local HEADER = ns.BOOK_HEADER    -- the loot book's header: emblem, title, a rule
 local COUNT_Y = -(HEADER + 12)  -- the "Step 2 of 6" line, under the header
 local DOTS_Y = -(HEADER + 38)   -- the step bar
 local TOP = HEADER + 64         -- where a step's page starts
@@ -868,7 +868,7 @@ local function Build()
         close = ns.Theme.CloseButton(f)
     end
     if close then
-        close:SetPoint("RIGHT", f, "TOPRIGHT", -(PAD - 2), -(HEADER / 2) - 1)
+        close:SetPoint("RIGHT", f, "TOPRIGHT", -(PAD - 2), -(HEADER / 2))
         close:SetScript("OnClick", function() f:Hide() end)
         close.padSkip = true -- B closes the guide
     end

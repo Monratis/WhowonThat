@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.19.6
+
+- The loot book looks like Monra Addons: the same dark panel and gold lines, a low header with its name beside the emblem, lit tabs, a bigger window, and the controller's hints inside it. Under EllesmereUI, ElvUI or TukUI it keeps their look.
+
 ## 4.29.19.5
 
 - First published build of 4.29.19.4: a test fixed for the newer Lua on the build server.

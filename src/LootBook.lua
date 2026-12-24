@@ -8,11 +8,12 @@ local _, ns = ...
 local FormatDuration, KindIcon = ns.FormatDuration, ns.KindIcon
 local LABEL_COLOR, MakeDetailRow, MUTED_B = ns.LABEL_COLOR, ns.MakeDetailRow, ns.MUTED_B
 local MUTED_G, MUTED_R, SetClassColor, SetClassIcon = ns.MUTED_G, ns.MUTED_R, ns.SetClassColor, ns.SetClassIcon
-local ItemTexture, StyleItemBorder, Accent, Gradient = ns.ItemTexture, ns.StyleItemBorder, ns.SummaryAccent, ns.Gradient
+local ItemTexture, StyleItemBorder, Gradient = ns.ItemTexture, ns.StyleItemBorder, ns.Gradient
 local MakeTile, AddEdges = ns.MakeTile, ns.AddEdges
 local SUMMARY_DOT, SUMMARY_PAD = ns.SUMMARY_DOT, ns.SUMMARY_PAD
 local LootTable, BookArt, Simple = ns.LootTable, ns.BookArt, ns.DungeonBook.Simple
 local BD, BW = ns.BookData, ns.BookWidgets
+local Accent = BW.Accent
 local Insight = ns.BookInsight
 local view, asked, pawnTried, pawnUrgent, Defer = BD.view, BD.asked, BD.pawnTried, BD.pawnUrgent, BD.Defer
 local AskPawnLater, BigUpgrade, BossList, BossQuestItems = BD.AskPawnLater, BD.BigUpgrade, BD.BossList, BD.BossQuestItems
@@ -28,6 +29,7 @@ local MakeHeader, MakeChipGroup, MakeChip = BW.MakeHeader, BW.MakeChipGroup, BW.
 
 local BOOK_FRAME_NAME = "WhoWonThatLootBook"
 local BOOK_WIDTH, BOOK_HEIGHT = 720, 572
+local BOOK_SCALE = 1.2                                     -- reads at the size of Monra Addons
 local INNER_WIDTH = BOOK_WIDTH - 2 * SUMMARY_PAD - 8       -- width of the rows in a list panel
 local CARD_GAP = 10
 local CARD_WIDTH = (INNER_WIDTH - CARD_GAP) / 2
@@ -249,7 +251,7 @@ local function MakeCard()
     b.line:SetPoint("BOTTOMLEFT", 1, 1)
     b.line:SetPoint("BOTTOMRIGHT", -1, 1)
     b.line:SetHeight(2)
-    AddEdges(b, "OVERLAY", 1, 1, 1, 0.08) -- a faint frame keeps dark pictures apart from the dark panel
+    AddEdges(b, "OVERLAY", BW.LINE[1], BW.LINE[2], BW.LINE[3], 0.4) -- a thin gold frame, as in Monra Addons
     b.hover = AddEdges(b, "HIGHLIGHT", 1, 1, 1, 0.9) -- the accent frame under the mouse (colored when drawn)
     local lift = b:CreateTexture(nil, "HIGHLIGHT")
     lift:SetPoint("TOPLEFT", 1, -1)
@@ -2005,13 +2007,14 @@ local function CreateBook()
     fr:RegisterForDrag("LeftButton")
     fr:SetScript("OnDragStart", fr.StartMoving)
     fr:SetScript("OnDragStop", fr.StopMovingOrSizing)
-    fr:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+    fr:SetPoint("CENTER", UIParent, "CENTER", 0, 16)
     fr:Hide()
 
     -- same look as the summary window: the dialog under Blizzard's UI, the UI addon's panel under a flat one
     local themed = ns.Theme ~= nil and ns.Theme.IsFlat()
-    fr.styled = not themed and fr.SetBackdrop ~= nil and chrome.DecorateDialog(fr) ~= nil
-    if not fr.styled then
+    local hub = not themed and BW.DecorateHub(fr)
+    fr.styled = not hub and not themed and fr.SetBackdrop ~= nil and chrome.DecorateDialog(fr) ~= nil
+    if not (hub or fr.styled) then
         chrome.DecorateFlat(fr, themed)
     end
     MakeHeader(fr)
@@ -2071,7 +2074,8 @@ local function CreateBook()
     fr.title:SetPoint("RIGHT", back, "RIGHT", -16, 0)
     fr.title:SetJustifyH("LEFT")
     fr.title:SetWordWrap(false)
-    fr.title:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+    pcall(fr.title.SetFontObject, fr.title, BW.HEADING_FONT)
+    fr.title:SetTextColor(BW.HEADING[1], BW.HEADING[2], BW.HEADING[3])
     fr.info = Text(page)
     fr.info:SetPoint("TOPLEFT", fr.title, "BOTTOMLEFT", 0, -6)
 
@@ -2119,11 +2123,11 @@ local function CreateBook()
     if fr.styled then
         local ok, b = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
         x = ok and b or nil
-    elseif ns.Theme then
-        x = ns.Theme.CloseButton(fr)
+    else
+        x = BW.HubClose(fr) or (ns.Theme and ns.Theme.CloseButton(fr))
     end
     if x then
-        x:SetPoint("RIGHT", fr, "TOPRIGHT", -(SUMMARY_PAD - 2), -(HEADER / 2) - 1)
+        x:SetPoint("RIGHT", fr, "TOPRIGHT", -(SUMMARY_PAD - 2), -(HEADER / 2))
         x:SetScript("OnClick", Close)
         x.padSkip = true -- B closes the book
     end
@@ -2133,14 +2137,21 @@ local function CreateBook()
         table.insert(UISpecialFrames, BOOK_FRAME_NAME) -- Esc closes it
     end
     if type(_G.MonraGamepad) == "table" and type(_G.MonraGamepad.AttachNav) == "function" then
+        local hints = _G.MonraGamepad.CreatePromptBar and _G.MonraGamepad.CreatePromptBar(fr, {
+            { key = "LB/RB", label = "Tabs / filter / boss" },
+            { key = "LT/RT", label = "Scroll" },
+            { key = "A", label = "Select" },
+            { key = "B", label = "Back" },
+        }, { height = 32, below = true })
+        if hints and hub then
+            hints:ClearAllPoints()
+            hints:SetPoint("TOPLEFT", fr, "BOTTOMLEFT", 0, 1)
+            hints:SetPoint("TOPRIGHT", fr, "BOTTOMRIGHT", 0, 1)
+            AddEdges(hints, "BORDER", BW.LINE[1], BW.LINE[2], BW.LINE[3], 0.75)
+        end
         fr.gamepadNav = _G.MonraGamepad.AttachNav(fr, {
             auto = true, -- cards, rows, tabs and filters: D-pad and A
-            promptBar = _G.MonraGamepad.CreatePromptBar and _G.MonraGamepad.CreatePromptBar(fr, {
-                { key = "A", label = "Select" },
-                { key = "LB/RB", label = "Tabs / filter / boss" },
-                { key = "LT/RT", label = "Scroll" },
-                { key = "B", label = "Back" },
-            }, { height = 24, below = true }),
+            promptBar = hints,
             onTab = function(delta) Defer.PadTab(delta) end,
             onPage = function(delta)
                 local sc = (fr.home and fr.home:IsShown() and fr.homeScroll) or fr.scroll
@@ -2152,7 +2163,10 @@ local function CreateBook()
             end,
         })
     end
-    if MonraScale then MonraScale.Register(fr, { fit = true }) end
+    if MonraScale then
+        -- (room for the pad's hints under the window)
+        MonraScale.Register(fr, { fit = true, reserve = 80, own = function() return BOOK_SCALE end })
+    end
     return fr
 end
 

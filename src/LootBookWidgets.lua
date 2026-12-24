@@ -3,10 +3,10 @@
 local _, ns = ...
 
 local MatchFont, MUTED_B, MUTED_G, MUTED_R = ns.MatchFont, ns.MUTED_B, ns.MUTED_G, ns.MUTED_R
-local Accent, Gradient, AddEdges, SUMMARY_PAD = ns.SummaryAccent, ns.Gradient, ns.AddEdges, ns.SUMMARY_PAD
+local Gradient, AddEdges, SUMMARY_PAD = ns.Gradient, ns.AddEdges, ns.SUMMARY_PAD
 local view = ns.BookData.view
 
-local HEADER = 58                                          -- the book's own header: emblem, title, close button
+local HEADER = 48                                          -- the book's own header: emblem, title, close button
 local TOP = HEADER + 10                                    -- below the header and its rule
 local FOOT = 34                                            -- the strip under every list: the settings gear at the
                                                            -- right, a run's star and numbers at the left
@@ -17,7 +17,52 @@ local LATIN = { enUS = true, enGB = true, deDE = true, frFR = true, esES = true,
 local FILTER_HEIGHT = 26                                   -- the search and filter bar of the front page
 local CHIP_HEIGHT = 22                                     -- a filter button inside its group
 local SEARCH_DELAY = 0.25 -- seconds after the last key before the search runs
-local GOLD_R, GOLD_G, GOLD_B = ns.RGB("title")
+
+-- The look of Monra Addons (Monra - Libraries): its flat dark panel, thin gold lines and warm gold titles. A UI
+-- addon's flat look (EllesmereUI, ElvUI, TukUI) still wins over it.
+local LINE = { 0.83, 0.66, 0.33 }
+local HEADING = { 1, 0.87, 0.56 }
+local HEADING_FONT = "QuestFont_Super_Huge" -- the game's own, so every language of the client reads
+
+local function HubStyle()
+    local center = _G.MonraConflictCenter
+    if not center or (ns.Theme and ns.Theme.IsFlat()) then
+        return nil
+    end
+    return center.STYLE
+end
+
+-- The accent color: the class color Monra Addons wears, unless the player picked another for this addon.
+local function Accent()
+    local style = HubStyle()
+    local chosen = ns.db and ns.db.accent
+    if style and (chosen == nil or chosen == "gold") then
+        return style.accent[1], style.accent[2], style.accent[3]
+    end
+    return ns.SummaryAccent()
+end
+
+-- The window itself in that look; false when it is not to be used.
+local function DecorateHub(fr)
+    local style = HubStyle()
+    if not style then
+        return false
+    end
+    local bg = fr:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(style.bg[1], style.bg[2], style.bg[3], style.bg[4])
+    AddEdges(fr, "BORDER", LINE[1], LINE[2], LINE[3], 0.75)
+    return true
+end
+
+-- The square X of Monra Addons.
+local function HubClose(fr)
+    local center = _G.MonraConflictCenter
+    if not (HubStyle() and center.FlatButton) then
+        return nil
+    end
+    return center.FlatButton(fr, "X", 28, 28)
+end
 
 local function Text(parent, template)
     local fs = MatchFont(parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall"))
@@ -40,6 +85,8 @@ local function SetTab(tab, active)
     local r, g, b = Accent()
     tab.line:SetColorTexture(r, g, b, 1)
     tab.line:SetShown(active)
+    Gradient(tab.fill, "VERTICAL", r, g, b, 0.34, r, g, b, 0.04)
+    tab.fill:SetShown(active)
     if active then
         tab.label:SetTextColor(1, 1, 1)
     else
@@ -82,14 +129,16 @@ end
 
 local function MakeTab(fr, text, onClick)
     local tab = CreateFrame("Button", nil, fr)
-    tab:SetHeight(24)
+    tab:SetHeight(26)
     tab.label = Text(tab)
     tab.label:SetPoint("CENTER", 0, 1)
     tab.label:SetText(text)
     tab.line = tab:CreateTexture(nil, "ARTWORK")
     tab.line:SetPoint("BOTTOMLEFT")
     tab.line:SetPoint("BOTTOMRIGHT")
-    tab.line:SetHeight(2)
+    tab.line:SetHeight(3)
+    tab.fill = tab:CreateTexture(nil, "BACKGROUND")
+    tab.fill:SetAllPoints()
     Highlight(tab, 0.08)
     tab:SetScript("OnClick", onClick)
     return tab
@@ -204,28 +253,18 @@ local function MakeBackButton(fr, anchor, onClick)
 end
 
 -- The book's header: its emblem (the Back arrow takes its place on a dungeon's page), the name in the game's
--- journal face, the addon's name under it, and a fine rule in the accent color across the window. title: the name
+-- journal face beside it, and a fine gold rule across the window. title: the name
 -- (default: the book's); the setup guide wears the same header.
 local function MakeHeader(fr, title)
-    local glow = fr:CreateTexture(nil, "BORDER")
-    glow:SetPoint("TOPLEFT", 1, -1)
-    glow:SetPoint("TOPRIGHT", -1, -1)
-    glow:SetHeight(HEADER)
     local rule = fr:CreateTexture(nil, "ARTWORK")
-    rule:SetPoint("TOPLEFT", fr, "TOPLEFT", SUMMARY_PAD, -HEADER)
-    rule:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -SUMMARY_PAD, -HEADER)
+    rule:SetPoint("TOPLEFT", fr, "TOPLEFT", 1, -HEADER)
+    rule:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -1, -HEADER)
     rule:SetHeight(1)
-    local function Paint()
-        local r, g, b = Accent()
-        Gradient(glow, "VERTICAL", r, g, b, 0, r, g, b, 0.08)
-        Gradient(rule, "HORIZONTAL", r, g, b, 0.7, r, g, b, 0.05)
-    end
-    Paint()
-    ns.Theme.OnRestyle(Paint) -- a new accent color in the settings
+    rule:SetColorTexture(LINE[1], LINE[2], LINE[3], 0.85)
 
     fr.emblem = fr:CreateTexture(nil, "ARTWORK")
-    fr.emblem:SetSize(50, 50)
-    fr.emblem:SetPoint("LEFT", fr, "TOPLEFT", SUMMARY_PAD, -(HEADER / 2) - 1)
+    fr.emblem:SetSize(36, 36)
+    fr.emblem:SetPoint("LEFT", fr, "TOPLEFT", SUMMARY_PAD, -(HEADER / 2))
     pcall(fr.emblem.SetTexture, fr.emblem, EMBLEM)
 
     local name = fr:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
@@ -234,15 +273,11 @@ local function MakeHeader(fr, title)
     if GetLocale and LATIN[GetLocale()] and (not chosen or LATIN[chosen]) then
         pcall(name.SetFont, name, TITLE_FONT, 22, "")
     end
-    name:SetPoint("TOP", fr, "TOP", 0, -10) -- the name and the addon's name under it, centered over the book
+    name:SetPoint("LEFT", fr.emblem, "RIGHT", 10, 0) -- one line with the emblem and the close button
     name:SetText(title or ns.L("book_title"))
-    name:SetTextColor(GOLD_R, GOLD_G, GOLD_B)
+    name:SetTextColor(HEADING[1], HEADING[2], HEADING[3])
     name:SetShadowOffset(1, -1)
     name:SetShadowColor(0, 0, 0, 1)
-    local sub = Text(fr)
-    sub:SetPoint("TOP", name, "BOTTOM", 0, -2)
-    sub:SetText("Monra - Who Won That")
-    sub:SetTextColor(MUTED_R, MUTED_G, MUTED_B)
 end
 
 -- The group the filter buttons sit in: a dark well with a faint frame, as wide as its buttons (set by RenderHome).
@@ -275,6 +310,8 @@ end
 -- ===== shared with the other files =====
 ns.BookHeader, ns.BOOK_HEADER = MakeHeader, HEADER -- the setup guide wears the book's header
 ns.BookWidgets = {
+    Accent = Accent, DecorateHub = DecorateHub, HubClose = HubClose, LINE = LINE, HEADING = HEADING,
+    HEADING_FONT = HEADING_FONT,
     HEADER = HEADER, TOP = TOP, FOOT = FOOT, FILTER_HEIGHT = FILTER_HEIGHT,
     Text = Text, Highlight = Highlight, SetTab = SetTab, SetChip = SetChip, Panel = Panel, Scrolling = Scrolling,
     MakeTab = MakeTab, MakeSearchBox = MakeSearchBox, MakeBackButton = MakeBackButton, MakeHeader = MakeHeader,
