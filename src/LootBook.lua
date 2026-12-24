@@ -145,10 +145,17 @@ local function Label(text, x, y, width, justify)
 end
 
 -- ----- navigation -----
+-- With a controller the book keeps its place: B returns to the line the player opened.
+local padHome -- the card the player opened a dungeon from
+local function PadIndex()
+    local nav = book and book.gamepadNav
+    return nav and nav.GetIndex and nav.GetIndex() or nil
+end
+
 -- Opens a page of the chosen dungeon. A tab or another dungeon starts over; a page opened from a page remembers it.
 local function Go(level, key, remember)
     if remember then
-        trail[#trail + 1] = { level = view.level, run = view.run, boss = view.boss }
+        trail[#trail + 1] = { level = view.level, run = view.run, boss = view.boss, focus = PadIndex() }
     else
         trail = {}
     end
@@ -162,6 +169,7 @@ local function Go(level, key, remember)
 end
 
 local function ChooseDungeon(name)
+    padHome = PadIndex()
     view.dungeon = name
     Go("bosses")
 end
@@ -175,6 +183,10 @@ local function Back()
         view.level = UP[view.level] or view.level
     end
     Render()
+    local at = last and last.focus or (view.level == "home" and padHome)
+    if at and book and book.gamepadNav and book.gamepadNav.SetIndex then
+        book.gamepadNav.SetIndex(at)
+    end
 end
 
 -- The star in front of a run: lit for a favorite, faint otherwise; a click turns it on or off.
@@ -1762,6 +1774,7 @@ Render = function(keepScroll)
             book.homeScroll:SetVerticalScroll(0)
         end
         Defer.ShowArt()
+        Defer.PadPage(not keepScroll)
         return
     end
     if view.level == "run" and not (view.run and Known(view.run)) then
@@ -1830,6 +1843,92 @@ Render = function(keepScroll)
     content:SetHeight(math.max(h, 1))
     if not keepScroll then
         book.scroll:SetVerticalScroll(0)
+    end
+    Defer.PadPage(not keepScroll)
+end
+
+-- ----- with a controller -----
+do
+    local TABS = { "bosses", "runs", "stats", "quests" }
+    local TAB_OF = { boss = "bosses", loot = "bosses", run = "runs" }
+
+    local function Step(list, current, delta)
+        for i, value in ipairs(list) do
+            if value == current then return list[(i - 1 + delta) % #list + 1] end
+        end
+        return list[1]
+    end
+
+    -- LB / RB: the filters on the front page, the bosses on a boss's page, else the tabs of the dungeon.
+    function Defer.PadTab(delta)
+        if view.level == "home" then
+            local ids = {}
+            for _, chip in ipairs(book.filters) do
+                if chip:IsShown() then ids[#ids + 1] = chip.filter end
+            end
+            view.filter = Step(ids, view.filter or "all", delta)
+            Render()
+        elseif view.level == "boss" then
+            local e = Find(Dungeons(), view.dungeon)
+            local names = {}
+            for _, boss in ipairs(e and BossList(e) or {}) do names[#names + 1] = boss.name end
+            if #names > 0 then
+                view.boss = Step(names, view.boss, delta)
+                Render()
+            end
+        else
+            Go(Step(TABS, TAB_OF[view.level] or view.level, delta))
+        end
+    end
+
+    local function Inside(widget, list)
+        local p = widget:GetParent()
+        while p do
+            if p == list then return true end
+            p = p:GetParent()
+        end
+        return false
+    end
+
+    local marked = {}
+    local function Mark(widget, key, point, x)
+        _G.MonraGamepad.MarkButton(widget, key, { point = point, x = x, y = 0, size = 22 })
+        marked[#marked + 1] = widget
+    end
+
+    -- The buttons that drive the page, drawn on what they drive; a new page starts on its first line.
+    function Defer.PadPage(fromTop)
+        local pad = _G.MonraGamepad
+        if not (book and pad and pad.MarkButton) then return end
+        for i = #marked, 1, -1 do
+            pad.MarkButton(marked[i], nil)
+            marked[i] = nil
+        end
+        if not (pad.IsGamepadStyle and pad.IsGamepadStyle()) then return end
+        if view.level == "home" then
+            local first, last
+            for _, chip in ipairs(book.filters) do
+                if chip:IsShown() then first, last = first or chip, chip end
+            end
+            if first then
+                Mark(first, "PADLSHOULDER", "LEFT", -12)
+                Mark(last, "PADRSHOULDER", "RIGHT", 12)
+            end
+        else
+            Mark(book.tabBosses, "PADLSHOULDER", "LEFT", -4)
+            Mark(book.tabQuests, "PADRSHOULDER", "RIGHT", 12)
+            Mark(book.back, "PAD2", "BOTTOMRIGHT", -2)
+        end
+        local nav = book.gamepadNav
+        if not (fromTop and nav and nav.SetIndex and pad.Collect and book:IsShown()) then return end
+        local list = view.level == "home" and book.homeScroll or book.scroll
+        for i, widget in ipairs(pad.Collect(book)) do
+            if Inside(widget, list) then
+                nav.SetIndex(i)
+                return
+            end
+        end
+        nav.SetIndex(1)
     end
 end
 
@@ -1932,6 +2031,7 @@ local function CreateBook()
             Render()
         end)
         chip.filter = f.id
+        chip.padSkip = true -- LB / RB
         fr.filters[#fr.filters + 1] = chip -- placed by RenderHome, which leaves out the ones not shown
     end
     local homeScroll = Panel(fr, chrome, function(p)
@@ -2011,6 +2111,10 @@ local function CreateBook()
         fr:Hide()
     end
     fr.back = MakeBackButton(fr, fr.emblem, Back)
+    fr.back.padSkip = true -- B
+    for _, tab in ipairs({ fr.tabBosses, fr.tabRuns, fr.tabStats, fr.tabQuests }) do
+        tab.padSkip = true -- LB / RB
+    end
     local x
     if fr.styled then
         local ok, b = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
@@ -2024,6 +2128,7 @@ local function CreateBook()
         x.padSkip = true -- B closes the book
     end
     fr.gear = MakeSettingsButton(fr)
+    if fr.gear then fr.gear.padSkip = true end -- an empty page must not leave A on it: Monra Addons has the settings
     if type(UISpecialFrames) == "table" then
         table.insert(UISpecialFrames, BOOK_FRAME_NAME) -- Esc closes it
     end
@@ -2032,10 +2137,11 @@ local function CreateBook()
             auto = true, -- cards, rows, tabs and filters: D-pad and A
             promptBar = _G.MonraGamepad.CreatePromptBar and _G.MonraGamepad.CreatePromptBar(fr, {
                 { key = "A", label = "Select" },
-                { key = "X", label = "Right-click" },
+                { key = "LB/RB", label = "Tabs / filter / boss" },
                 { key = "LT/RT", label = "Scroll" },
                 { key = "B", label = "Back" },
             }, { height = 24, below = true }),
+            onTab = function(delta) Defer.PadTab(delta) end,
             onPage = function(delta)
                 local sc = (fr.home and fr.home:IsShown() and fr.homeScroll) or fr.scroll
                 local wheel = sc and sc:GetScript("OnMouseWheel")
@@ -2046,6 +2152,7 @@ local function CreateBook()
             end,
         })
     end
+    if MonraScale then MonraScale.Register(fr, { fit = true }) end
     return fr
 end
 
@@ -2191,6 +2298,7 @@ local function Show()
     end
     Render()
     book:Show()
+    Defer.PadPage(true)
     AvoidQTP()
 end
 

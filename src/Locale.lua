@@ -112,3 +112,4 @@ end
 
 -- ===== shared with the other files =====
 ns.L, ns.Count, ns.LANGUAGES = L, Count, LANGUAGES
+ns.ActiveLocale = Active -- for names that come from outside these files (MonraSounds)

@@ -369,6 +369,7 @@ local function SaveSummaryPos(self)
     end
     local point, _, relPoint, x, y = self:GetPoint(1)
     if ns.db and type(point) == "string" and type(x) == "number" and type(y) == "number" then
+        if MonraScale then x, y = MonraScale.ToSaved(self, x, y) end
         ns.db.summaryPos = { point = point, relPoint = type(relPoint) == "string" and relPoint or point, x = x, y = y }
     end
 end
@@ -378,7 +379,9 @@ local function PlaceSummaryFrame(fr)
     local p = ns.db and ns.db.summaryPos
     if type(p) == "table" and type(p.point) == "string" and type(p.relPoint) == "string"
         and type(p.x) == "number" and type(p.y) == "number" then
-        if pcall(fr.SetPoint, fr, p.point, UIParent, p.relPoint, p.x, p.y) then
+        local x, y = p.x, p.y
+        if MonraScale then x, y = MonraScale.FromSaved(fr, x, y) end
+        if pcall(fr.SetPoint, fr, p.point, UIParent, p.relPoint, x, y) then
             return
         end
         fr:ClearAllPoints()
@@ -672,12 +675,21 @@ local function CreateSummaryFrame()
         })
     end
     PlaceSummaryFrame(fr)
+    if MonraScale then
+        MonraScale.Register(fr, { fit = true, place = function()
+            if not (fr.setupSample or fr.slide) then PlaceSummaryFrame(fr) end
+        end })
+    end
     return fr
 end
 
 -- origin = { left, right, top, bottom } of the button, already in UIParent units.
 local function SlideOutFrom(fr, origin)
-    local uiW, uiH = UIParent:GetWidth(), UIParent:GetHeight()
+    -- everything below in the window's own units (the offsets of its SetPoint are in them)
+    local scale = fr.GetScale and fr:GetScale() or 1
+    origin = { left = origin.left / scale, right = origin.right / scale, top = origin.top / scale,
+        bottom = origin.bottom / scale }
+    local uiW, uiH = UIParent:GetWidth() / scale, UIParent:GetHeight() / scale
     local w, h = fr:GetWidth(), fr:GetHeight()
     local roomBelow, roomAbove = origin.bottom - SLIDE_GAP, uiH - origin.top - SLIDE_GAP
     local down
@@ -703,7 +715,7 @@ local function SlideOutFrom(fr, origin)
     end
     if clip then
         clip:ClearAllPoints()
-        clip:SetPoint(anchor, UIParent, "BOTTOMLEFT", 0, edge)
+        clip:SetPoint(anchor, UIParent, "BOTTOMLEFT", 0, edge * scale)
         clip:SetPoint(down and "BOTTOMRIGHT" or "TOPRIGHT", UIParent)
         clip:Show()
         fr:SetParent(clip)
@@ -823,6 +835,7 @@ end
 
 -- ===== shared with the other files =====
 ns.SummaryPicture = SummaryPicture
+if MonraScale then MonraScale.OnChanged(function() SnapPixelLines() end) end
 ns.AddEdges, ns.OpenSummary, ns.SnapPixelLines = AddEdges, OpenSummary, SnapPixelLines
 -- the loot book window is dressed like this one
 ns.SummaryChrome = { DecorateDialog = DecorateDialog, DecorateFlat = DecorateFlat, MakeButton = MakeButton,

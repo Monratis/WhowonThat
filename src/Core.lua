@@ -52,6 +52,8 @@ local DEFAULTS = {
     rollWindow = true,  -- the roll window: live rolls and, between them, what the group has won
     rollWinFade = 10,   -- seconds a result stays in the roll window before it fades (0 = it never fades on its own)
     chatLine = true,    -- one short line in your own chat per result; clicking its item replays the roll
+    soundWin = "default", -- sound of your win (MonraSounds id; "default" = the addon's own, "off" = none)
+    soundLose = "default", -- sound of a roll you did not win ("off" also silences the coins of an item you passed)
     rollReels = true,    -- the roll window's numbers turn like slot machine reels
     rollButtonsBelow = false, -- the roll buttons under the item and its countdown bar, in two rows
     rollTint = "soft", -- the item's quality colour on the roll button rows: "off" | "soft" | "strong"

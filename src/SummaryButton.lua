@@ -24,6 +24,7 @@ local summaryBtnToken = 0
 
 local function StoreSummaryBtnPos(point, relPoint, x, y)
     if ns.db and type(point) == "string" and type(x) == "number" and type(y) == "number" then
+        if MonraScale and ns.summaryBtn then x, y = MonraScale.ToSaved(ns.summaryBtn, x, y) end
         ns.db.summaryBtnPos = { point = point, relPoint = type(relPoint) == "string" and relPoint or point, x = x, y = y }
     end
 end
@@ -42,7 +43,9 @@ local function PlaceSummaryButton(b)
     local p = ns.db and ns.db.summaryBtnPos
     if type(p) == "table" and type(p.point) == "string" and type(p.relPoint) == "string"
         and type(p.x) == "number" and type(p.y) == "number" then
-        if pcall(b.SetPoint, b, p.point, UIParent, p.relPoint, p.x, p.y) then
+        local x, y = p.x, p.y
+        if MonraScale then x, y = MonraScale.FromSaved(b, x, y) end
+        if pcall(b.SetPoint, b, p.point, UIParent, p.relPoint, x, y) then
             return
         end
         b:ClearAllPoints()
@@ -265,6 +268,7 @@ local function BuildSummaryButton()
     end)
     b:Hide()
     PlaceSummaryButton(b)
+    if MonraScale then MonraScale.Register(b, { place = function() PlaceSummaryButton(b) end }) end
     return b
 end
 

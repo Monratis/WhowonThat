@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.29.19.4
+
+- In a party, chat now gets the winner of an epic or better item, a green or blue one worth 40g or more, or anything over 50g. Raids are unchanged.
+- In Monra Addons: options that need the roll window or its buttons are hidden while those are off; "Skip items worth less than" moved to the roll window.
+- Corrected descriptions: two auto rolls are on by default; item value counts auction, vendor and disenchant.
+- The last loot of the run shows on Who Won That's page in Monra Addons. Needs Monra - Libraries 1.4.1.5.
+
+## 4.29.19.3
+
+- Ctrl + mouse wheel no longer resizes the roll window: use Monra's shared window size.
+- New settings on the "Roll window" page: pick the sound for winning and for not winning, or turn either off. The sound plays when you pick it, and the speaker button beside the list plays it again. Needs Monra - Libraries 1.4.1.4.
+
+## 4.29.19.2
+
+- The roll window, roll buttons, alerts and other windows follow the shared Monra window size (Monra - Libraries 1.4.1.3); large windows never grow past the screen.
+
+## 4.29.19.1
+
+- Controller, loot book: LB / RB change the filter, the tab or the boss; B goes back to the line you opened; the cursor starts on the content. Each button is drawn on what it drives.
+
 ## 4.29.19
 
 - Controller: the roll buttons now work under the Gamepad interface style: Select picks the roll, D-pad the item, A Need, X Greed, B Pass. Each button shows what to press. D-pad or left stick up / down changes the item. No roll by accident: each choice is pressed twice, and one roll gives the buttons back.

@@ -232,7 +232,10 @@ end
 
 -- The card at the top of the screen: `color` a palette name, `sub` the line under the title (or nil).
 local function ShowCard(title, sub, icon, color, help)
-    card = card or BuildCard()
+    if not card then
+        card = BuildCard()
+        if MonraScale then MonraScale.Register(card) end
+    end
     card.help = help
     local r, g, b = ns.RGB(color)
     card.stripe:SetColorTexture(r, g, b, 0.95)

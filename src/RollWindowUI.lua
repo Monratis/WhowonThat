@@ -12,7 +12,6 @@ local WINDOW_NAME = "WhoWonThatRollWindow"
 local PAD = 8
 local DEFAULT_W, MIN_W, MAX_W = 300, 220, 600 -- the width can be dragged at the lower right corner
 local FOOT = 12             -- bottom margin: room for the resize grip under the last row
-local MIN_SCALE, MAX_SCALE = 0.6, 1.8         -- Ctrl + mouse wheel
 local ROLL_HEAD = 74        -- item icon, item name, item details, status line and the timer bar
 local ICON = 40
 local BOARD_HEAD = 46
@@ -498,8 +497,10 @@ local function MakeTile()
 end
 
 -- ===== position =====
+-- (saved offsets are in the units of the window's own scale, without the shared Monra one)
 local function StorePos(point, relPoint, x, y)
     if ns.db and type(point) == "string" and type(x) == "number" and type(y) == "number" then
+        if MonraScale and win then x, y = MonraScale.ToSaved(win, x, y) end
         ns.db.rollWinPos = { point = point, relPoint = type(relPoint) == "string" and relPoint or point, x = x, y = y }
     end
 end
@@ -512,7 +513,9 @@ local function Place(f)
     local p = ns.db and ns.db.rollWinPos
     if type(p) == "table" and type(p.point) == "string" and type(p.relPoint) == "string"
         and type(p.x) == "number" and type(p.y) == "number" then
-        if pcall(f.SetPoint, f, p.point, UIParent, p.relPoint, p.x, p.y) then
+        local x, y = p.x, p.y
+        if MonraScale then x, y = MonraScale.FromSaved(f, x, y) end
+        if pcall(f.SetPoint, f, p.point, UIParent, p.relPoint, x, y) then
             return
         end
         f:ClearAllPoints()
@@ -576,28 +579,6 @@ local function ApplyWidth(w)
     bp.hint:SetWidth(INNER - 8)
 end
 
--- Scales the window around its current place (the saved offsets are in the window's own units).
-local function ApplyScale(s)
-    s = math.max(MIN_SCALE, math.min(MAX_SCALE, math.floor(s * 20 + 0.5) / 20))
-    local old = win:GetScale()
-    local l, b, t = win:GetLeft(), win:GetBottom(), win:GetTop()
-    win:SetScale(s)
-    ns.SnapPixelLines() -- the window's edges stay one screen pixel thick at the new scale
-    if ns.db then
-        ns.db.rollWinScale = s
-    end
-    if l and b and t and old and old > 0 and not win.moverOwned then
-        local k = old / s
-        local screen = UIParent:GetTop()
-        if screen and (b + t) / 2 * old > screen / 2 then
-            StorePos("TOPLEFT", "BOTTOMLEFT", l * k, t * k)
-        else
-            StorePos("BOTTOMLEFT", "BOTTOMLEFT", l * k, b * k)
-        end
-        Place(win)
-    end
-end
-
 -- Not resized yet: as wide as the chat window it sits on.
 local function DefaultWidth()
     local chat = DEFAULT_CHAT_FRAME
@@ -610,10 +591,9 @@ end
 
 local function ClearPos()
     if ns.db then
-        ns.db.rollWinPos, ns.db.rollWinWidth, ns.db.rollWinScale = nil, nil, nil
+        ns.db.rollWinPos, ns.db.rollWinWidth = nil, nil
     end
     if win then
-        win:SetScale(1)
         ApplyWidth(DefaultWidth())
         Place(win)
     end
@@ -886,13 +866,6 @@ local function SaveDraggedPos(self)
     SaveCurrentPos()
 end
 
--- Ctrl + mouse wheel scales the window
-local function OnWheel(self, delta)
-    if IsControlKeyDown and IsControlKeyDown() then
-        ApplyScale(self:GetScale() + (delta > 0 and 0.05 or -0.05))
-    end
-end
-
 local function Restyle()
     if not win then
         return
@@ -969,14 +942,6 @@ local function BuildWindow()
     f.close:SetFrameLevel(f:GetFrameLevel() + 10)
     f.close:SetScript("OnClick", function() RW.OnClose() end)
     f.grip = BuildGrip(f)
-    if f.EnableMouseWheel then
-        f:EnableMouseWheel(true)
-        f:SetScript("OnMouseWheel", OnWheel)
-    end
-    local saved = ns.db and ns.db.rollWinScale
-    if type(saved) == "number" and saved >= MIN_SCALE and saved <= MAX_SCALE then
-        f:SetScale(saved)
-    end
     ApplyWidth(type(ns.db and ns.db.rollWinWidth) == "number" and ns.db.rollWinWidth or DefaultWidth())
 
     f.fadeIn = MakePop(f, 1, 0.25)
@@ -988,6 +953,13 @@ local function BuildWindow()
     rollRows, boardRows, tiles = Pool(MakeRollRow), Pool(MakeBoardRow), Pool(MakeTile)
     f:Hide()
     Place(f)
+    if MonraScale then
+        MonraScale.Register(f, {
+            fit = true,
+            place = function() Place(f) end,
+            after = function() ns.SnapPixelLines() end,
+        })
+    end
     Theme.OnRestyle(Restyle)
     if ns.PadBeside then ns.PadBeside(f, function() RW.OnClose() end) end
     return f
@@ -1618,8 +1590,9 @@ function Rarity.BannerOffset(h, toastFrame)
     end
     center = center or screen / 2 + (ns.ToastDefaultY and ns.ToastDefaultY() or 154)
     local own, reserve = h.extra or 0, h.reserve or 0 -- the list: how tall it is, and how tall it will get
+    local shared = MonraScale and MonraScale.Get() or 1 -- PlaceBanner multiplies the offset by it
     local function Fits(up)
-        return center + up + reserve + half <= screen
+        return center + (up + reserve + half) * shared <= screen
     end
     local other = h.fail and win.hundred.at and win.hundred.up
     if other then
@@ -1654,12 +1627,13 @@ function Rarity.PlaceBanner(h, elapsed)
         h.y = up
     end
     -- an offset is measured in the frame's own scale, which changes while the alert slams in
-    local y = h.y / (h.frame:GetScale() or 1)
+    local scale = h.frame:GetScale() or 1
+    local y = h.y * (MonraScale and MonraScale.Get() or 1) / scale
     h.frame:ClearAllPoints()
     if toastFrame then
         h.frame:SetPoint("CENTER", toastFrame, "CENTER", 0, y)
     else
-        h.frame:SetPoint("CENTER", UIParent, "CENTER", 0, (ns.ToastDefaultY and ns.ToastDefaultY() or 154) + y)
+        h.frame:SetPoint("CENTER", UIParent, "CENTER", 0, (ns.ToastDefaultY and ns.ToastDefaultY() or 154) / scale + y)
     end
 end
 
@@ -2443,27 +2417,18 @@ function Rarity.Effects(d, now)
     return busy
 end
 
--- The game's win sound when you won it, a softer one when you rolled and lost, the coin when you were not in it.
+-- The win sound when you won it, the loss sound when you rolled and lost, the coin when you were not in it.
 function Rarity.ResultSound(d)
     local w = d.winner
     if w.isSelf then
         if ns.LootFrames and ns.LootFrames.GameSounded(d.item) then
             return -- the game's own toast already played its win sound for this item
         end
-        if d.look.tier.power >= 5 then
-            RollFX.SoundAny("UI_LEGENDARY_LOOT_TOAST", "UI_EPICLOOT_TOAST")
-        else
-            Sound("UI_EPICLOOT_TOAST")
-        end
+        RollFX.WinSound(d.look.tier.power)
         return
     end
     local me = Me(d)
-    if me and me.st and me.st.kind ~= "pass" then
-        RollFX.SoundAny("IG_QUEST_LOG_ABANDON_QUEST", "UI_GARRISON_MISSION_COMPLETE_ENCOUNTER_FAIL",
-            "IG_MAINMENU_CLOSE")
-    else
-        Sound("LOOT_WINDOW_COIN_SOUND")
-    end
+    RollFX.LoseSound(me and me.st and me.st.kind ~= "pass")
 end
 
 -- Effects that belong to the drop on screen end with it.

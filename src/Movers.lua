@@ -122,6 +122,14 @@ local function RegisterEditMode(m)
     end
 end
 
+-- EllesmereUI passes and expects offsets in UIParent units; our stores take the frame's own.
+local function FrameScales(m)
+    local f = _G[m.moverName] -- (only a frame that is there: asking must not build one)
+    local scale = f and f.GetScale and f:GetScale() or 1
+    local factor = f and MonraScale and MonraScale.FactorOf(f) or 1
+    return scale, factor
+end
+
 -- EllesmereUI's Unlock Mode.
 local function RegisterEllesmereUI(m)
     local E = _G.EllesmereUI
@@ -139,9 +147,17 @@ local function RegisterEllesmereUI(m)
             getSize = m.size,
             isHidden = function() return false end,
             savePos = function(_, point, relPoint, x, y)
-                m.store(point, relPoint, x, y)
+                local scale = FrameScales(m)
+                m.store(point, relPoint, x and x / scale, y and y / scale)
             end,
-            loadPos = function() return ValidPos(m.saved()) end,
+            loadPos = function()
+                local p = ValidPos(m.saved())
+                if p then
+                    local scale, factor = FrameScales(m)
+                    p.x, p.y = p.x * scale / factor, p.y * scale / factor
+                end
+                return p
+            end,
             clearPos = m.clear,
             applyPos = m.apply,
         }),

@@ -223,8 +223,8 @@ local function AddSlider(Settings, category, key, label, tooltip, min, max, step
     if mixin and mixin.Label and options.SetLabelFormatter then
         options:SetLabelFormatter(mixin.Label.Right, format)
     end
-    Settings.CreateSlider(category, setting, options, tooltip)
-    return setting
+    local row = Settings.CreateSlider(category, setting, options, tooltip)
+    return setting, row
 end
 
 -- A silver amount for a slider label, "off" at zero (also used by src/Setup.lua).
@@ -390,11 +390,13 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
             setting:SetValueChangedCallback(onChange)
         end
         if pictures then
-            layout:AddInitializer(api.CreatePictureChoiceInitializer(setting, choices(), tooltip))
+            local row = api.CreatePictureChoiceInitializer(setting, choices(), tooltip)
+            layout:AddInitializer(row)
+            return row
         elseif kind == Settings.VarType.Boolean then
-            Settings.CreateCheckbox(category, setting, tooltip)
+            return Settings.CreateCheckbox(category, setting, tooltip)
         else
-            Settings.CreateDropdown(category, setting, function()
+            return Settings.CreateDropdown(category, setting, function()
                 local container = Settings.CreateControlTextContainer()
                 for _, c in ipairs(choices()) do
                     container:Add(c.value, c.label, c.note)
@@ -444,21 +446,21 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
     -- One choice "from this quality up" over the five saved switches <prefix>1..5. A set saved earlier with gaps
     -- stays as it is (shown by its lowest quality) until another choice is made.
     local function AddFromQuality(category, prefix)
+        local function From()
+            for slot = 1, 5 do
+                if ns.db[prefix .. slot] then return slot end
+            end
+            return 6
+        end
         local setting = Settings.RegisterProxySetting(category, "WWT_" .. prefix:upper(), Settings.VarType.Number,
-            L("announce_from"), 1,
-            function()
-                for slot = 1, 5 do
-                    if ns.db[prefix .. slot] then return slot end
-                end
-                return 6
-            end,
+            L("announce_from"), 1, From,
             function(from)
                 for slot = 1, 5 do ns.db[prefix .. slot] = slot >= from end
             end)
         local function Options()
             local container = Settings.CreateControlTextContainer()
             for slot = 1, 5 do container:Add(slot, QualityLabel(slot), "") end
-            container:Add(6, L("off"), "")
+            if From() == 6 then container:Add(6, L("off"), "") end -- else "Announce results: Off" does it
             return container:GetData()
         end
         return Settings.CreateDropdown(category, setting, Options, L("announce_quality_tip"))
@@ -470,58 +472,100 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
     for _, lang in ipairs(ns.LANGUAGES) do
         languages[#languages + 1] = { lang[1], lang[2], "" }
     end
-    AddChoice(main, "language", L("language"), L("language_tip"), languages, function()
+    local language = AddChoice(main, "language", L("language"), L("language_tip"), languages, function()
         ns.Print(L("lang_reload"))
     end)
+    if language then language.reload = true end
     AddBool(main, "minimapButton", L("minimap_opt"), L("minimap_opt_tip"), ON_CHANGE.minimapButton)
     Header(main, L("hdr_look"))
     local _, accent = AddChoice(main, "accent", L("accent"), L("accent_tip"), AccentChoices(), ON_CHANGE.accent)
     if not api then accentSetting = accent end
     AddButton(main, L("accent_custom"), L("accent_pick"), PickAccentColor, L("accent_pick_tip"))
-    AddButton(main, L("rw_demo_name"), L("rw_demo"), function() SummaryCall(ns.RollWindow.Demo) end, L("rw_demo_tip"))
     -- (Setup.lua loads after this file; the panel is registered once every file has loaded)
     AddButton(main, L("setup_title"), L("setup_open_btn"), function() ns.ShowSetup() end, L("setup_open_tip"))
 
     -- ===== Roll window =====
+    -- a child setting is hidden (or greyed out) while its parent says it does not apply
+    local function Under(init, parent, applies)
+        if init and init.SetParentInitializer and parent then
+            init:SetParentInitializer(parent, applies)
+        end
+    end
     local window = Page(L("hdr_window"))
-    AddBool(window, "rollWindow", L("window_opt"), L("window_opt_tip"), ON_CHANGE.rollWindow)
+    local windowInit = AddBool(window, "rollWindow", L("window_opt"), L("window_opt_tip"), ON_CHANGE.rollWindow)
+    local function WindowOn() return ns.db.rollWindow and true or false end
+    AddButton(window, L("rw_demo_name"), L("rw_demo"), function() SummaryCall(ns.RollWindow.Demo) end, L("rw_demo_tip"))
     if hasSlider then
         -- how long a result stays before the window fades away (0 = never)
-        AddSlider(Settings, window, "rollWinFade", L("rw_fade"), L("rw_fade_tip"), 0, 60, 5, function(v)
+        local _, fade = AddSlider(Settings, window, "rollWinFade", L("rw_fade"), L("rw_fade_tip"), 0, 60, 5, function(v)
             return v <= 0 and L("rw_fade_never") or L("rw_fade_seconds", v)
         end)
+        Under(fade, windowInit, WindowOn)
     end
-    AddBool(window, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
-    AddPicture(window, "rollReels", L("reels_pick"), L("reels_opt"), L("reels_tip"), EffectChoices("reels", "reels"))
+    -- items below this value (silver) are left out of the window and not announced; 0 turns it off
+    local minTip = L("min_value_tip")
+    if not ns.HasPriceSource() then
+        minTip = minTip .. "\n\n" .. ns.CODES.bad .. L("min_value_missing") .. "|r"
+    end
+    if hasSlider then
+        local minSetting = AddSlider(Settings, window, "minValueSilver", L("min_value"), minTip, 0, MIN_VALUE_MAX, 5, Money)
+        if not api then minValueSetting = minSetting end
+    else
+        -- (the typed value: only where there is no slider)
+        AddButton(window, L("min_value"), L("min_value_btn"), OpenMinValuePopup, L("min_value_tip"))
+    end
+    Under(AddBool(window, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip")), windowInit, WindowOn)
+    Under(AddPicture(window, "rollReels", L("reels_pick"), L("reels_opt"), L("reels_tip"),
+        EffectChoices("reels", "reels")), windowInit, WindowOn)
     AddBool(window, "masterLootAlert", L("ml_opt"), L("ml_opt_tip"))
+    AddButton(window, L("rw_reset_name"), L("rw_reset"), function() SummaryCall(ns.RollWindow.ResetPos) end,
+        L("rw_reset_tip"))
+    -- sounds: the list and the playing are Monra - Libraries'; picking one plays it
+    if MonraSounds then
+        Header(window, L("hdr_sounds"))
+        local function AddSound(kind, key, default)
+            local function Play() MonraSounds.Play(ns.db[key], default) end
+            local row = AddChoice(window, key, L(key), L(key .. "_tip"), MonraSounds.Choices(kind, ns.ActiveLocale()), Play)
+            if row then row.preview = Play end -- the hub draws a play button beside the list
+            Under(row, windowInit, WindowOn)
+        end
+        AddSound("win", "soundWin", "UI_EPICLOOT_TOAST")
+        AddSound("lose", "soundLose", "IG_QUEST_LOG_ABANDON_QUEST")
+    end
 
     -- ===== Roll buttons, and the auto rolls they make (every rule off until turned on; never Need) =====
     local buttons = Page(L("hdr_buttons"))
-    AddBool(buttons, "rollButtons", L("rb_opt"), L("rb_opt_tip"), ON_CHANGE.rollButtons)
-    AddPicture(buttons, "rollButtonsBelow", L("layout_pick"), L("below_opt"), L("below_opt_tip"), LayoutChoices,
-        ON_CHANGE.rollButtonsBelow)
-    AddPicture(buttons, "rollTint", L("tint_pick"), L("tint_pick"), L("tint_tip"), TintChoices, ON_CHANGE.rollTint)
+    local buttonsInit = AddBool(buttons, "rollButtons", L("rb_opt"), L("rb_opt_tip"), ON_CHANGE.rollButtons)
+    Under(buttonsInit, windowInit, WindowOn)
+    local function ButtonsOn() return ns.db.rollWindow and ns.db.rollButtons and true or false end
+    local function UnderButtons(init) Under(init, buttonsInit, ButtonsOn) end
+    UnderButtons(AddPicture(buttons, "rollButtonsBelow", L("layout_pick"), L("below_opt"), L("below_opt_tip"),
+        LayoutChoices, ON_CHANGE.rollButtonsBelow))
+    UnderButtons(AddPicture(buttons, "rollTint", L("tint_pick"), L("tint_pick"), L("tint_tip"), TintChoices,
+        ON_CHANGE.rollTint))
     AddBool(buttons, "letterIcons", L("letters_opt"), L("letters_opt_tip"))
     Header(buttons, L("hdr_auto"))
-    AddChoice(buttons, "autoUnusable", L("auto_unusable"), L("auto_unusable_tip", ns.AutoRoll.Delay()), {
+    UnderButtons(AddChoice(buttons, "autoUnusable", L("auto_unusable"), L("auto_unusable_tip", ns.AutoRoll.Delay()), {
         { "off", L("off"), "" },
         { "greed", L("auto_greed"), "" },
         { "pass", L("auto_pass"), "" },
-    })
-    AddBool(buttons, "autoJunk", L("auto_junk"), L("auto_junk_tip", ns.AutoRoll.Delay()) .. "\n\n" .. L("auto_crate_note"))
+    }))
+    UnderButtons(AddBool(buttons, "autoJunk", L("auto_junk"), L("auto_junk_tip", ns.AutoRoll.Delay()) .. "\n\n" .. L("auto_crate_note")))
     -- items marked as junk in Monra Bag System: only offered with that addon (or once it is on and the addon is gone)
     if ns.AutoRoll.MarkedJunkOffered() then
-        AddChoice(buttons, "autoMarkedJunk", L("auto_marked"), L("auto_marked_tip", ns.AutoRoll.Delay()), {
+        UnderButtons(AddChoice(buttons, "autoMarkedJunk", L("auto_marked"), L("auto_marked_tip", ns.AutoRoll.Delay()), {
             { "off", L("off"), "" },
             { "greed", L("auto_greed"), "" },
             { "pass", L("auto_pass"), "" },
-        })
+        }))
     end
     if hasSlider then
-        AddSlider(Settings, buttons, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip", ns.AutoRoll.Delay()), 0, 500, 5, Money)
-        AddSlider(Settings, buttons, "autoDelay", L("auto_delay"), L("auto_delay_tip"), 3, 60, 1, function(v)
+        local _, cheap = AddSlider(Settings, buttons, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip", ns.AutoRoll.Delay()), 0, 500, 5, Money)
+        UnderButtons(cheap)
+        local _, delay = AddSlider(Settings, buttons, "autoDelay", L("auto_delay"), L("auto_delay_tip"), 3, 60, 1, function(v)
             return L("rw_fade_seconds", v)
         end)
+        UnderButtons(delay)
     end
 
     -- ===== Group chat =====
@@ -535,12 +579,6 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
         { "rolls", L("detail_rolls"), L("detail_rolls_tip") },
         { "winner", L("detail_winner"), L("detail_winner_tip") },
     }, ON_CHANGE.detail)
-    -- a child setting is greyed out while its parent says it does not apply
-    local function Under(init, parent, applies)
-        if init and init.SetParentInitializer and parent then
-            init:SetParentInitializer(parent, applies)
-        end
-    end
     local function PartyOn()
         return ns.db.announce ~= "off"
     end
@@ -567,21 +605,10 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
     -- ===== Dungeon summary =====
     local summary = Page(L("hdr_summary"))
     AddPicture(summary, "summary", L("summary"), L("summary"), L("summary_tip"), SummaryChoices, ON_CHANGE.summary)
+    Header(summary, L("hdr_prices"))
     AddBool(summary, "showValues", L("values_opt"), L("values_opt_tip"), ON_CHANGE.showValues)
     AddBool(summary, "sharePrices", L("share_prices_opt"), L("share_prices_tip"), ON_CHANGE.sharePrices)
-    -- items below this value (silver) are hidden from chat and not announced; 0 turns it off
-    local minTip = L("min_value_tip")
-    if not ns.HasPriceSource() then
-        minTip = minTip .. "\n\n" .. ns.CODES.bad .. L("min_value_missing") .. "|r"
-    end
-    if hasSlider then
-        local minSetting = AddSlider(Settings, summary, "minValueSilver", L("min_value"), minTip, 0, MIN_VALUE_MAX, 5, Money)
-        if not api then minValueSetting = minSetting end
-    end
-    -- (the typed value: only where there is no slider)
-    if not hasSlider then
-        AddButton(summary, L("min_value"), L("min_value_btn"), OpenMinValuePopup, L("min_value_tip"))
-    end
+    Header(summary, L("hdr_popup"))
     AddButton(summary, L("btn_move_name"), L("btn_move"), ns.MoveSummaryButton, L("btn_move_tip"))
     AddButton(summary, L("btn_reset_name"), L("btn_reset"), ns.ResetSummaryButtonPos, L("btn_reset_tip"))
 
@@ -590,6 +617,21 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
 end
 
 if MonraHub then MonraHub:Register("WhoWonThat", RegisterPanel) end
+
+-- the card on the hub's page of this addon: the last wins of this run, newest first
+if MonraHub and MonraHub.SetInfo then
+    MonraHub:SetInfo("WhoWonThat", function()
+        local results = ns.RW and ns.RW.results
+        if not results or #results == 0 then return end
+        local lines = {}
+        for i = #results, math.max(1, #results - 2), -1 do
+            local r = results[i]
+            local how = r.kind == "need" and " won with Need" or r.kind == "greed" and " won with Greed" or " won"
+            lines[#lines + 1] = { r.item, (r.isSelf and "You" or r.short or "?") .. how, r.roll and tostring(r.roll) or "" }
+        end
+        return "Last loot", lines
+    end)
+end
 
 -- ===== shared with the other files =====
 ns.eventFrame = f

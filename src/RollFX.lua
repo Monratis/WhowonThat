@@ -612,6 +612,10 @@ local function StepHundred(h, now, floor)
     local leave = math.max(0, 1 - (HUNDRED_TIME - since) / 0.8) -- it draws back a little as it fades away
     local size = h.multi and math.min(1.27, MULTI + 0.06 * (h.level - 2)) or 1
     local slam = h.fail and -0.18 or math.min(0.45, 0.22 + 0.09 * (h.level - 1))
+    -- the alerts over the game follow the shared Monra size (a picture of one does not)
+    if MonraScale and h.frame.GetParent and h.frame:GetParent() == UIParent then
+        size = size * MonraScale.Get()
+    end
     h.frame:SetScale(size * (1 + slam * punch * punch) * (1 - 0.07 * leave * leave))
     if h.fail then
         StepDigit(h, since)
@@ -757,12 +761,38 @@ local function SoundAny(...)
     end
 end
 
+-- the player's pick for a win or a loss (Monra - Libraries' MonraSounds); an older library: the addon's own
+local function ResultSound(pick, ...)
+    if MonraSounds then
+        MonraSounds.Play(pick, ...)
+    else
+        SoundAny(...)
+    end
+end
+
+local function WinSound(power)
+    ResultSound(ns.db and ns.db.soundWin, (power or 0) >= 5 and "UI_LEGENDARY_LOOT_TOAST" or "UI_EPICLOOT_TOAST",
+        "UI_EPICLOOT_TOAST")
+end
+
+-- `rolled` false: you passed or were not in it (the coins, unless losing sounds are off)
+local function LoseSound(rolled)
+    local pick = ns.db and ns.db.soundLose
+    if rolled then
+        ResultSound(pick, "IG_QUEST_LOG_ABANDON_QUEST", "UI_GARRISON_MISSION_COMPLETE_ENCOUNTER_FAIL",
+            "IG_MAINMENU_CLOSE")
+    elseif not (MonraSounds and pick == "off") then
+        SoundAny("LOOT_WINDOW_COIN_SOUND")
+    end
+end
+
 -- ===== shared with the other files =====
 ns.RollFX = {
     Look = Look, PriceOf = PriceOf, ValueBand = ValueBand, TIERS = TIERS,
     RollDrum = RollDrum, StepDrum = StepDrum, StopDrum = StopDrum,
     NewHundred = NewHundred, StartHundred = StartHundred, StepHundred = StepHundred, StopHundred = StopHundred,
     NewRays = NewRays, StepRays = StepRays, NewEdge = NewEdge, ShowEdge = ShowEdge, SoundAny = SoundAny,
+    WinSound = WinSound, LoseSound = LoseSound,
 }
 ns.Anim = { New = NewAnim, Add = AddAnim, ScaleBetween = ScaleBetween, MakePop = MakePop, MakeFlash = MakeFlash,
     Play = Play }

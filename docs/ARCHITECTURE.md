@@ -115,7 +115,7 @@ Filtered strictly to `ACCOUNT_KEYS` in `src/Main.lua`:
 Initialized from `accountDB.charTemplate` when empty, then backfilled from `ns.DEFAULTS` (`src/Core.lua`) on `ADDON_LOADED`:
 
 - **Group Announcements**: `announce` (`"off"`|`"all"`), `detail` (`"all"`|`"rolls"`|`"winner"`), `announceQ1`..`announceQ5` (`true`), `announceRaid` (`"same"`|`"off"`|`"all"`), `detailRaid` (`"all"`|`"rolls"`|`"winner"`), `raidQ1`..`raidQ5` (`true`), `byBoss` (forced `true` in `Main.lua`).
-- **Roll Window & Chat**: `rollWindow` (`true`), `rollWinFade` (`10`, 0=never), `chatLine` (`true`), `masterLootAlert` (`true`), `flagUnusable` (forced `true` in `Main.lua`), `letterIcons` (`false`), `rollWinPos`, `rollWinWidth`, `rollWinScale`.
+- **Roll Window & Chat**: `rollWindow` (`true`), `rollWinFade` (`10`, 0=never), `chatLine` (`true`), `masterLootAlert` (`true`), `flagUnusable` (forced `true` in `Main.lua`), `letterIcons` (`false`), `rollWinPos`, `rollWinWidth`.
 - **Roll Buttons & Auto-Roll**: `rollButtons` (`true`), `rollBtnPos`, `toastPos` (the "You won" message), `autoUnusable` (`"greed"`|`"pass"`|`"off"`), `autoGreedBelow` (`100` silver = 1g), `autoJunk` (`true`), `autoMarkedJunk` (`"greed"`|`"pass"`|`"off"`), `autoDelay` (`20` sec, clamped 3..60).
 - **Values & Shared Prices**: `showValues` (`true`), `sharePrices` (`true`), `minValueSilver` (`20`, clamped 0..200).
 - **Summary & UI**: `summary` (`"everyone"`|`"mine"`|`"off"`), `summaryPos`, `summaryBtnPos`, `language` (`"auto"`|locale), `accent` (`"gold"`|`ACCENTS`), `accentCustom` (`"ffcc40"`), `minimapButton` (`true`), `minimapAngle` (`215`).

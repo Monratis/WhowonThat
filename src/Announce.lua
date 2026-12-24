@@ -72,14 +72,35 @@ local function AnnounceProfile()
     return { on = db.announce == "all", detail = db.detail, quality = "announceQ" }
 end
 
+local function InRaid()
+    return IsInRaid and IsInRaid() or false
+end
+
+-- Always announced outside raids, with no setting to turn it off: who won an epic or better item, a green or blue
+-- one worth 40 gold or more, or anything worth more than 50 gold.
+function ns.IsNotable(link)
+    local _, _, _, quality = ns.ItemQualityColorRaw(link)
+    if type(quality) == "number" and quality >= 4 then
+        return true
+    end
+    local best = ns.ItemPrice and ns.ItemPrice(link, true)
+    if not best then
+        return false
+    end
+    if quality == 2 or quality == 3 then
+        return best >= 40 * 10000
+    end
+    return best > 50 * 10000
+end
+
 -- Announcing in the group we are in now.
 local function AnnounceActive()
-    return ns.db ~= nil and AnnounceProfile().on
+    return ns.db ~= nil and (AnnounceProfile().on or not InRaid())
 end
 
 -- Announcing in some kind of group: group chat is watched and claims are kept even before a raid is formed.
 local function AnnounceAnywhere()
-    return ns.db ~= nil and (ns.db.announce == "all" or ns.db.announceRaid == "all")
+    return ns.db ~= nil -- the notable items are announced in any party
 end
 
 local function ItemIDOf(link)
@@ -735,6 +756,31 @@ local function QualityAnnounced(link, prefix)
     return ns.db[prefix .. slot] ~= false
 end
 
+
+-- The line nobody asked for stays out of the way: a short sentence, no raid markers, no boss, no other rolls.
+-- ("WWT: " is a prefix every version recognises, so the other addons do not post the same drop again.)
+local ROLL_WORD = { need = "Need", greed = "Greed", de = "Disenchant" }
+local function NotableLine(info)
+    local winner = info.winner
+    local line = "WWT: " .. AnnounceName(winner.playerName) .. " won " .. info.itemHyperlink
+    local st = STATE_INFO[winner.state]
+    local word = st and ROLL_WORD[st.kind]
+    local roll = RollNumber(winner.roll)
+    if word then
+        line = line .. " - " .. word .. (roll and (" " .. roll) or "")
+    end
+    return line
+end
+
+-- ...and it waits until the fight is over.
+local function AfterCombat(fn)
+    if InCombatLockdown and InCombatLockdown() and C_Timer and C_Timer.After then
+        C_Timer.After(3, function() AfterCombat(fn) end)
+    else
+        fn()
+    end
+end
+
 local function Announce(info, encounterID, key)
     local winner = info.winner
     if not AnnounceActive() then
@@ -748,7 +794,10 @@ local function Announce(info, encounterID, key)
         return false
     end
     local profile = AnnounceProfile()
-    if not QualityAnnounced(item, profile.quality) then
+    -- what the player asked for, and the winner line every party gets for a notable item
+    local asked = profile.on and QualityAnnounced(item, profile.quality)
+    local notable = not InRaid() and not info.allPassed and ns.IsNotable(item)
+    if not (asked or notable) then
         return false
     end
     if ChatLocked() then
@@ -766,8 +815,13 @@ local function Announce(info, encounterID, key)
     if key then
         SendComm("A:" .. key .. ":" .. ItemIDOf(item), channel) -- best effort; failure changes nothing else
     end
-    local lines, commit = AnnounceLines(info, encounterID, profile.detail)
-    Enqueue(lines, send, commit)
+    if asked then
+        local lines, commit = AnnounceLines(info, encounterID, profile.detail)
+        Enqueue(lines, send, commit)
+    else
+        local line = NotableLine(info)
+        AfterCombat(function() Enqueue({ line }, send) end)
+    end
     return true
 end
 

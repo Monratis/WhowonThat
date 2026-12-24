@@ -40,7 +40,7 @@ local function ScheduleDrop(info, encounterID, lootListKey)
     -- The roll window skips cheap items itself, but it must still hear the end of one it already shows: the price
     -- can become known only while the roll runs, and an unfinished drop would hold up its queue.
     SummaryCall(ns.RollWindow.OnFinished, info, encounterID, lootListKey)
-    if ns.IsCheapItem(info.itemHyperlink) then
+    if ns.IsCheapItem(info.itemHyperlink) and ((IsInRaid and IsInRaid()) or not ns.IsNotable(info.itemHyperlink)) then
         return -- not announced; the summary window still lists it
     end
     if AnnounceActive() and C_Timer and C_Timer.After then

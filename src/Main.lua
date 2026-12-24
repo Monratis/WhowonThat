@@ -143,6 +143,12 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if ns.db.rollWinPos ~= nil and type(ns.db.rollWinPos) ~= "table" then
             ns.db.rollWinPos = nil
         end
+        -- the roll window had its own size (Ctrl + mouse wheel): gone. Its saved place was in that size's units.
+        if ns.db.rollWinScale ~= nil then
+            local k, p = tonumber(ns.db.rollWinScale), ns.db.rollWinPos
+            if k and p and type(p.x) == "number" and type(p.y) == "number" then p.x, p.y = p.x * k, p.y * k end
+            ns.db.rollWinScale = nil
+        end
         if ns.db.rollBtnPos ~= nil and type(ns.db.rollBtnPos) ~= "table" then
             ns.db.rollBtnPos = nil
         end

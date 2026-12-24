@@ -39,7 +39,7 @@ Alone in a `"party"` / `"raid"` instance (`not ns.InAnyGroup()`) there are no ro
 ## 2. Roll Window UI, Queue Strip, Rarity FX & Master Loot
 
 ### Logic vs UI Split
-- `src/RollWindowUI.lua` builds `WhoWonThatRollWindow` (`DEFAULT_W = 300`, resizable `220..600`, `Ctrl+Wheel` scale `0.6..1.8`, `MAX_ROLL_ROWS = 12`, `MAX_BOARD_ROWS = 12`) and exports `ns.RW`.
+- `src/RollWindowUI.lua` builds `WhoWonThatRollWindow` (`DEFAULT_W = 300`, resizable `220..600`, `MAX_ROLL_ROWS = 12`, `MAX_BOARD_ROWS = 12`) and exports `ns.RW`.
 - `src/RollWindow.lua` owns state, reel reveal scheduling (`ScheduleReveals`, shuffled within rank, solo suspense on final contender; reels play for live rolls, demos and chat replays, while a decided live roll settles at once via `SettleNow`), result board (`run.board`), and public `ns.RollWindow` handlers.
 - Board (`RenderBoard`): header centered (dungeon name, or "Who Won That"), rows sorted by loot value (by item count while nothing is priced), slim rows for players with none, a crown for the sole leader (by count it takes two items), and a gold frame on the newest win (pops once, `bp.seen`).
 - `src/RollQueue.lua` attaches a side strip to `WhoWonThatRollWindow` whenever `#RW.queue >= 2` (flips left/right and top/bottom based on screen center), showing Need/Greed counts (or dice roll count in Master Loot) and your own corner pick + roll number.

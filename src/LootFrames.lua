@@ -763,7 +763,9 @@ local function Place()
     end
     prompt:ClearAllPoints()
     local p = SavedPos()
-    if p and pcall(prompt.SetPoint, prompt, p.point, UIParent, p.relPoint, p.x, p.y) then
+    local px, py = p and p.x, p and p.y
+    if p and MonraScale then px, py = MonraScale.FromSaved(prompt, px, py) end
+    if p and pcall(prompt.SetPoint, prompt, p.point, UIParent, p.relPoint, px, py) then
         return
     end
     prompt:ClearAllPoints()
@@ -1003,6 +1005,7 @@ local function BuildPrompt()
     prompt.more:SetPoint("TOPRIGHT", prompt, "TOPRIGHT", -6, 0)
     prompt.more:SetTextColor(ns.RGB("text"))
     prompt:Hide()
+    if MonraScale then MonraScale.Register(prompt, { place = Place }) end
     return prompt
 end
 
@@ -1015,9 +1018,14 @@ local function StorePos(point, relPoint, x, y)
     end
     local left, bottom, width = prompt and prompt:GetLeft(), prompt and prompt:GetBottom(), prompt and prompt:GetWidth()
     local screen = UIParent and UIParent:GetWidth()
+    local toSaved = MonraScale and prompt and function(a, b) return MonraScale.ToSaved(prompt, a, b) end
+        or function(a, b) return a, b end
+    if PlainNumber(screen) and prompt and prompt.GetScale then screen = screen / (prompt:GetScale() or 1) end
     if PlainNumber(left) and PlainNumber(bottom) and PlainNumber(width) and PlainNumber(screen) then
-        ns.db.rollBtnPos = { point = "BOTTOM", relPoint = "BOTTOM", x = left + width / 2 - screen / 2, y = bottom }
+        local sx, sy = toSaved(left + width / 2 - screen / 2, bottom)
+        ns.db.rollBtnPos = { point = "BOTTOM", relPoint = "BOTTOM", x = sx, y = sy }
     elseif type(point) == "string" and type(x) == "number" and type(y) == "number" then
+        x, y = toSaved(x, y)
         ns.db.rollBtnPos = { point = point, relPoint = type(relPoint) == "string" and relPoint or point, x = x, y = y }
     end
     if prompt then
@@ -1247,6 +1255,8 @@ local function PlaceToastValue(f, below)
     end
 end
 
+local PlaceToast -- defined below
+
 local function BuildToast()
     local f = CreateFrame("Frame", "WhoWonThatLootToast", UIParent, TEMPLATE)
     f:SetSize(TOAST_W, TOAST_H)
@@ -1315,23 +1325,25 @@ local function BuildToast()
     f:SetScript("OnUpdate", ToastTick)
     f:Hide()
     if ns.PadBeside then ns.PadBeside(f, function() f:Hide() end) end
+    if MonraScale then MonraScale.Register(f, { place = function() PlaceToast(f) end }) end
     return f
 end
 
 -- where the player put it in a layout editor, else the default spot above the middle
-local function PlaceToast(f)
+function PlaceToast(f)
     if f.moverOwned then
         return -- a UI addon's mover (ElvUI, TukUI, SpartanUI) keeps the anchor and the saved position
     end
     f:ClearAllPoints()
     local p = ns.db and ns.db.toastPos
     if type(p) == "table" and type(p.point) == "string" and type(p.relPoint) == "string"
-        and type(p.x) == "number" and type(p.y) == "number"
-        and pcall(f.SetPoint, f, p.point, UIParent, p.relPoint, p.x, p.y) then
-        return
+        and type(p.x) == "number" and type(p.y) == "number" then
+        local x, y = p.x, p.y
+        if MonraScale then x, y = MonraScale.FromSaved(f, x, y) end
+        if pcall(f.SetPoint, f, p.point, UIParent, p.relPoint, x, y) then return end
     end
     f:ClearAllPoints()
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, ToastDefaultY())
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, ToastDefaultY() / (f.GetScale and f:GetScale() or 1))
 end
 
 local function PlayToast(t)
@@ -1393,7 +1405,7 @@ local function Toast(item, look, st, roll, sound, looted)
         return
     end
     if sound then
-        RollFX.SoundAny("UI_EPICLOOT_TOAST")
+        RollFX.WinSound()
     end
     toastQueue[#toastQueue + 1] = { item = item, look = look or RollFX.Look(item), st = st, roll = roll,
         looted = looted }
@@ -1721,6 +1733,7 @@ end
 
 local function StoreToastPos(point, relPoint, x, y)
     if ns.db and type(point) == "string" and type(x) == "number" and type(y) == "number" then
+        if MonraScale and toast then x, y = MonraScale.ToSaved(toast, x, y) end
         ns.db.toastPos = { point = point, relPoint = type(relPoint) == "string" and relPoint or point, x = x, y = y }
         if toast then
             PlaceToast(toast)

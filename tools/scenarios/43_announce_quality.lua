@@ -26,6 +26,25 @@ local function sentText(c)
 end
 
 return {
+    { "a new player in a party: the winner of an epic is announced, a cheap blue is not", function(w, t)
+        local me = w:addClient({ name = "Monra", class = "MAGE", notable = true })
+        local a = w:addClient({ name = "Brakk", class = "WARRIOR" })
+        local b = w:addClient({ name = "Seluna", class = "PRIEST" })
+        w:formGroup({ me, a, b }, "party")
+        w:encounter(100, "Hogger")
+        t.eq(me.ns.db.announce, "off", "the optional announcement stays off")
+        drop(w, 32, "Blue Helm", BLUE)
+        drop(w, 33, "Epic Sword", EPIC)
+        w:advance(30)
+        local said = sentText(me)
+        t.has(said, "Epic Sword")
+        t.lacks(said, "Blue Helm")
+        t.has(said, "WWT: Brakk won ")
+        t.has(said, " - Need 74")
+        t.lacks(said, "{rt")
+        t.eq(#me.sent, 1)
+    end },
+
     { "only the checked qualities are announced", function(w, t)
         local me = group(w, "party", { announce = "all", announceQ2 = false, announceQ3 = false })
         drop(w, 31, "Green Boots", GREEN)

@@ -955,6 +955,7 @@ local function Build()
         end
         MarkDone()
     end)
+    if MonraScale then MonraScale.Register(f, { fit = true }) end
     return f
 end
 

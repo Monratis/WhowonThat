@@ -856,6 +856,8 @@ function Wow.new(opts)
         env.WhoWonThatDB = opts.savedVariables
         env.WhoWonThatCharDB = opts.charVariables
         client.fire("ADDON_LOADED", "WhoWonThat")
+        -- The scenarios were written before the notable items were always announced; opts.notable keeps the rule.
+        if not opts.notable then ns.IsNotable = function() return false end end
         return client
     end
 
