@@ -355,8 +355,9 @@ return {
     { "the provider is registered at load, before the center's login check", function(w, t)
         local c = w:addClient({ name = "Monra", class = "MAGE", login = false })
         local providers = center(c).providers
-        t.eq(#providers, 2, "ours and the window's own (EllesmereUI modules against whole addons)")
-        t.eq(providers[2].folder, "~Modules")
+        t.eq(#providers, 3, "ours and the window's own two (addons against each other, detected ones)")
+        t.eq(providers[2].folder, "~Detected")
+        t.eq(providers[3].folder, "~Modules")
         local p = providers[1]
         t.eq(p.folder, "WhoWonThat")
         t.eq(p.title, "Monra - Who Won That")
