@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.19.10
+
+- Fixed a Lua error at login when the settings had not been loaded yet.
+
 ## 4.29.19.9
 
 - Works with Monra UI's bags under their new addon name.

@@ -167,6 +167,8 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         f:UnregisterEvent("ADDON_LOADED") -- only ours is needed; stop hearing about every other addon
     elseif event == "PLAYER_LOGIN" then
         f:UnregisterEvent("PLAYER_LOGIN")
+        -- seen in game: login arrived with no settings loaded, so load them now
+        if not ns.db then f:GetScript("OnEvent")(f, "ADDON_LOADED", ADDON) end
         if AddonCompartmentFrame and AddonCompartmentFrame.RegisterAddon then
             -- entry in the minimap addon menu: the loot book, like the minimap button
             AddonCompartmentFrame:RegisterAddon({
