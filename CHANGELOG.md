@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.19.12
+
+- Fixed possible Lua errors with values the game hides in combat, and with sorting the loot book.
+
 ## 4.29.19.11
 
 - Old saved runs are packed at login, so the saved settings take less space.

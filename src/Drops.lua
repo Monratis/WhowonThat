@@ -158,7 +158,7 @@ local function MarkExistingDrops()
     end
     for _, enc in ipairs(encounters) do
         local id = enc.encounterID
-        if id and not IsSecret(id) then
+        if not IsSecret(id) and id then
             local drops = C_LootHistory.GetSortedDropsForEncounter(id)
             if type(drops) == "table" then
                 for _, d in ipairs(drops) do

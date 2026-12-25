@@ -372,7 +372,7 @@ local function ClaimOwnWin(item)
     local encounters = history.GetAllEncounterInfos()
     for _, enc in ipairs(type(encounters) == "table" and encounters or {}) do
         local encID = enc.encounterID
-        local drops = encID and not IsSecret(encID) and history.GetSortedDropsForEncounter(encID)
+        local drops = not IsSecret(encID) and encID and history.GetSortedDropsForEncounter(encID)
         for _, drop in ipairs(type(drops) == "table" and drops or {}) do
             local link, winner = drop.itemHyperlink, drop.winner
             local key = tostring(encID) .. ":" .. tostring(drop.lootListID or drop.lootListKey)

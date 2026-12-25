@@ -91,7 +91,10 @@ local function Dungeons()
             return a.order < b.order
         end
         local ra, rb = rank[a.key or ""], rank[b.key or ""]
-        if ra and rb and ra ~= rb then
+        if (ra ~= nil) ~= (rb ~= nil) then
+            return ra ~= nil -- (one order for all three kinds, or the sort is not a sort)
+        end
+        if ra and ra ~= rb then
             return ra < rb -- wings of one dungeon in the table's order
         end
         return a.name < b.name

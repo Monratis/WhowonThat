@@ -89,7 +89,7 @@ local function Current()
     elseif GetLootMethod then
         ok, method, partyID, raidID = pcall(GetLootMethod)
     end
-    if not ok or method == nil or IsSecret(method) then
+    if not ok or IsSecret(method) or method == nil then
         return nil
     end
     local master = method == MASTER or method == "master"
