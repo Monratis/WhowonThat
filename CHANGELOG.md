@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.19.11
+
+- Old saved runs are packed at login, so the saved settings take less space.
+
 ## 4.29.19.10
 
 - Fixed a Lua error at login when the settings had not been loaded yet.

@@ -259,7 +259,8 @@ local function Prune(entries)
     for _, e in ipairs(entries) do
         local key = type(e.w) == "string" and e.w or tostring(e.id or e.n)
         count[key] = count[key] or 0
-        if PackedFavorite(e) then
+        -- a run Init could not pack stays in the file and takes no slot from the runs that can be shown
+        if type(e.drops) == "table" or PackedFavorite(e) then
             kept[#kept + 1] = e
         elseif count[key] < RUNS_PER_DUNGEON then
             count[key] = count[key] + 1
@@ -343,10 +344,16 @@ local function Init()
             if type(e.drops) == "table" then
                 -- a run saved unpacked (4.13.0 test builds): packed now
                 local run = Relink(e)
-                local ok, entry = run and pcall(PackRun, run)
-                if ok and entry then
+                local ok, entry = false, nil
+                if run then
+                    ok, entry = pcall(PackRun, run)
+                end
+                -- the old run is given up only for an entry the book can read back
+                if ok and UnpackRun(entry) then
                     entry.e = HasMyEpic(run) or nil
                     runs[#runs + 1] = entry
+                else
+                    runs[#runs + 1] = e
                 end
             else
                 runs[#runs + 1] = e

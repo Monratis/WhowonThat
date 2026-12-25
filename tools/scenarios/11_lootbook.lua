@@ -262,6 +262,42 @@ return {
         clickText(me, "Deadmines")
     end },
 
+    { "runs saved unpacked are packed at login, and one that cannot be packed stays in the file", function(w, t)
+        local function old(extra)
+            local p = { short = "Monra", full = "Monra", class = "MAGE", isSelf = true, order = 1 }
+            local e = { id = 36, name = "Deadmines", instanceType = "party", startTime = 100, startedAt = EPOCH,
+                duration = 600, archived = true, roster = { Monra = p }, kills = { { name = "Glubtok", at = EPOCH + 30 } },
+                drops = { { player = { short = "Monra" }, item = item(12640, "Lionheart Helm", "a335ee"), kind = "need",
+                    roll = 90, boss = "Glubtok", at = EPOCH + 40 } } }
+            for k, v in pairs(extra or {}) do e[k] = v end
+            return e
+        end
+        local broken = old({ id = 37 })
+        broken.duration = nil -- PackRun fails on it
+        local timeless = old({ id = 38, kills = {} })
+        timeless.startedAt, timeless.drops[1].at = nil, nil -- packs, but into an entry that cannot be read
+        local saved = { rollWindow = false, runLog = { runs = { old(), broken, timeless } } }
+        local me = w:addClient({ name = "Monra", class = "MAGE", savedVariables = saved })
+        w:formGroup({ me, w:addClient({ name = "Brakk", class = "WARRIOR" }) })
+        local function check(when)
+            local runs = me.ns.accountDB.runLog.runs
+            t.eq(#runs, 3, when .. ": nothing is lost")
+            t.eq(type(runs[1].x), "string", when .. ": the old run is packed")
+            t.eq(runs[1].drops, nil, when)
+            t.eq(runs[2].drops[1].roll, 90, when .. ": the unpackable run is kept as it was")
+            t.eq(runs[3].drops[1].roll, 90, when .. ": the unreadable result does not replace the run")
+            local list = me.ns.RunLog.List()
+            t.eq(#list, 1, when)
+            t.eq(list[1].drops[1].item, item(12640, "Lionheart Helm", "a335ee"), when)
+            t.ok(me.ns.RunLog.IsFavorite(list[1]), when .. ": your epic makes it a favorite")
+        end
+        check("first login")
+        local packed = me.ns.accountDB.runLog.runs[1].x
+        me = reload(w, me, 60)
+        check("second login")
+        t.eq(me.ns.accountDB.runLog.runs[1].x, packed, "a packed run is left as it is")
+    end },
+
     { "clicking the end-of-dungeon pop-up opens this run's page in the loot book", function(w, t)
         local me = setup(w)
         w:encounter(1, "Glubtok")
