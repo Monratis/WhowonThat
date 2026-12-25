@@ -187,12 +187,9 @@ local function CardUpdate(self)
     end
 end
 
-local function BuildCard()
-    local f = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+local function CardFace(parent)
+    local f = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     f:SetSize(CARD_W, 56)
-    f:SetFrameStrata("HIGH")
-    f:SetClampedToScreen(true)
-    f:EnableMouse(true) -- a click explains Master Loot, a right-click hides the card
     f.themeKind = ns.Theme.Panel(f)
     f.stripe = f:CreateTexture(nil, "BORDER")
     f.stripe:SetPoint("TOPLEFT", 3, -3)
@@ -214,6 +211,26 @@ local function BuildCard()
     f.title:SetWidth(CARD_W - textX - CARD_PAD)
     f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -3)
     f.sub:SetWidth(CARD_W - textX - CARD_PAD)
+    return f
+end
+
+local function FillCard(f, title, sub, icon, color)
+    local r, g, b = ns.RGB(color)
+    f.stripe:SetColorTexture(r, g, b, 0.95)
+    f.title:SetText(title)
+    f.title:SetTextColor(r, g, b)
+    f.icon:SetTexture(icon)
+    f.sub:SetText(sub or "")
+    f.sub:SetShown(sub ~= nil)
+    local h = (f.title:GetStringHeight() or 15) + (sub and ((f.sub:GetStringHeight() or 12) + 3) or 0)
+    f:SetHeight(math.max(CARD_ICON + 2 * CARD_PAD - 4, math.ceil(h) + 2 * CARD_PAD))
+end
+
+local function BuildCard()
+    local f = CardFace(UIParent)
+    f:SetFrameStrata("HIGH")
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true) -- a click explains Master Loot, a right-click hides the card
     f.pop = ns.Anim.MakePop(f, 1.08, 0.25, true)
     f:SetScript("OnUpdate", CardUpdate)
     f:SetScript("OnMouseUp", function(self, button)
@@ -237,20 +254,19 @@ local function ShowCard(title, sub, icon, color, help)
         if MonraScale then MonraScale.Register(card) end
     end
     card.help = help
-    local r, g, b = ns.RGB(color)
-    card.stripe:SetColorTexture(r, g, b, 0.95)
-    card.title:SetText(title)
-    card.title:SetTextColor(r, g, b)
-    card.icon:SetTexture(icon)
-    card.sub:SetText(sub or "")
-    card.sub:SetShown(sub ~= nil)
-    local h = (card.title:GetStringHeight() or 15) + (sub and ((card.sub:GetStringHeight() or 12) + 3) or 0)
-    card:SetHeight(math.max(CARD_ICON + 2 * CARD_PAD - 4, math.ceil(h) + 2 * CARD_PAD))
+    FillCard(card, title, sub, icon, color)
     Place(card)
     card.hideAt = GetTime() + HOLD
     card:SetAlpha(1)
     card:Show()
     ns.Anim.Play(card.pop)
+end
+
+-- A card that only shows what the alert looks like (the settings' picture).
+ns.SampleAlertCard = function(parent)
+    local f = CardFace(parent)
+    FillCard(f, L("lm_changed"), L("lm_by_leader"), ICON_OFF, "caution")
+    return f, CARD_W
 end
 
 local function Announce(title, sub, icon, color, help)
@@ -264,14 +280,14 @@ end
 local function Alert(title, sub, on)
     local color = on and "near" or "good"
     local line = L(on and "ml_chat_on" or "ml_chat_off", Link() .. ns.CODES[color])
-    ns.Print(ns.CODES[color] .. line .. "|r" .. (sub and (" - " .. sub) or ""))
+    ns.Print(ns.CODES[color] .. line .. "|r" .. (sub and (" - " .. sub) or ""), ns.ActiveChat())
     Announce(title, sub, on and ICON_ON or ICON_OFF, color, true)
 end
 
 -- Any other change the leader made: `was` the old value's name, or nil.
 local function Changed(title, was)
     local sub = was and L("lm_was", was) or L("lm_by_leader")
-    ns.Print(ns.CODES.caution .. title .. "|r - " .. sub)
+    ns.Print(ns.CODES.caution .. title .. "|r - " .. sub, ns.ActiveChat())
     Announce(title, sub, ICON_OFF, "caution", false)
 end
 

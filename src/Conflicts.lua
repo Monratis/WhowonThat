@@ -83,6 +83,16 @@ local EXTERNAL = {
         ours = function() return ns.db.rollWindow ~= false and ns.db.rollButtons ~= false end,
     },
     {
+        key = "rollButtons_gw2", feature = "roll.buttons", addon = "GW2_UI", name = "GW2 UI", suite = "lootroll",
+        label = "cf_roll_buttons", account = true, undecided = "them",
+        ours = function() return ns.db.rollWindow ~= false and ns.db.rollButtons ~= false end,
+    },
+    {
+        key = "rollButtons_tukui", feature = "roll.buttons", addon = "Tukui", name = "Tukui", suite = "lootroll",
+        label = "cf_roll_buttons", undecided = "them",
+        ours = function() return ns.db.rollWindow ~= false and ns.db.rollButtons ~= false end,
+    },
+    {
         -- The roll window is what the player installed Who Won That for: never left out unasked.
         key = "rollResults_eui", feature = "roll.window", addon = "EllesmereUIQoL", name = "EllesmereUI",
         label = "cf_roll_window", profile = EuiRolls, account = true, undecided = "both", refresh = EuiApply,
@@ -132,13 +142,20 @@ for _, e in ipairs(EXTERNAL) do
         local ok, on = pcall(e.ours)
         return ok and on
     end
-    RULES[#RULES + 1] = {
+    local rule = {
         id = e.key, feature = e.feature, addon = e.addon, name = e.name, profile = e.profile,
         on = function(p) return e.on(p) == true end,
         save = e.save, off = e.off, restore = e.restore, refresh = e.refresh, reload = e.reload,
         perCharacter = not e.account,
         undecided = e.undecided == "them" and "yield" or "both",
     }
+    -- a whole interface: its switches come from MonraSuites; without them the rule is left out
+    if not e.suite then
+        RULES[#RULES + 1] = rule
+    elseif MonraSuites and MonraSuites.Rule(e.addon, e.suite, rule) then
+        e.profile, e.on = rule.profile, rule.on
+        RULES[#RULES + 1] = rule
+    end
 end
 
 local VIEW = { choices = "conflictChoice", asked = "conflictAsked", told = "conflictTold", marks = "conflictMarks",

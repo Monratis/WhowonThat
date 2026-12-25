@@ -55,7 +55,7 @@ return {
         for _, sub in ipairs(me.settings.subcategories) do
             pages[#pages + 1] = sub.name
         end
-        t.eq(table.concat(pages, ", "), "Roll window, Roll buttons, Group chat, Dungeon summary, Integrations")
+        t.eq(table.concat(pages, ", "), "Roll window, Roll buttons, Chat, Dungeon summary, Integrations")
         local where = {}
         for _, s in ipairs(me.settings.settings) do
             where[s.key] = s.category and s.category.name

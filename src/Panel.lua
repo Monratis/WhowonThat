@@ -318,6 +318,87 @@ local function SummaryChoices()
     }
 end
 
+-- ===== previews: what the settings above them will put on the screen (Monra - Libraries 1.4.1.18) =====
+-- A small chat window: its tab, and the line in it. `read()` -> tab name, text, palette color (or nil).
+local function ChatPreview(read)
+    return function(frame, width)
+        local w = math.min(width, 520)
+        local tab = CreateFrame("Frame", nil, frame)
+        tab:SetPoint("TOPLEFT", math.floor((width - w) / 2), 0)
+        tab:SetHeight(20)
+        local tabBack = tab:CreateTexture(nil, "BACKGROUND")
+        tabBack:SetAllPoints()
+        tabBack:SetColorTexture(0, 0, 0, 0.75)
+        local name = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        name:SetPoint("CENTER")
+        local body = CreateFrame("Frame", nil, frame)
+        body:SetPoint("TOPLEFT", tab, "BOTTOMLEFT", 0, -2)
+        body:SetWidth(w)
+        local back = body:CreateTexture(nil, "BACKGROUND")
+        back:SetAllPoints()
+        back:SetColorTexture(0, 0, 0, 0.6)
+        local line = body:CreateFontString(nil, "OVERLAY", "ChatFontNormal")
+        line:SetPoint("TOPLEFT", 10, -9)
+        line:SetWidth(w - 20)
+        line:SetJustifyH("LEFT")
+        line:SetWordWrap(true)
+        local function Paint()
+            local title, text, color = read()
+            name:SetText(title)
+            tab:SetWidth(math.ceil(name:GetStringWidth() or 40) + 24)
+            line:SetText(text)
+            if color then
+                line:SetTextColor(ns.RGB(color))
+            else
+                line:SetTextColor(1, 1, 1)
+            end
+            local tall = math.max(34, math.ceil(line:GetStringHeight() or 14) + 18)
+            body:SetHeight(tall)
+            return 22 + tall
+        end
+        return Paint(), Paint
+    end
+end
+
+local function TabName()
+    for _, chat in ipairs(ns.ChatWindows()) do
+        if chat[1] == ns.db.chatTab then return chat[2] end
+    end
+    local open = ns.ActiveChat()
+    for _, chat in ipairs(ns.ChatWindows()) do
+        if _G["ChatFrame" .. chat[1]] == open then return chat[2] end
+    end
+    return L("chat_tab_open")
+end
+
+local OwnLinePreview = ChatPreview(function()
+    if ns.db.chatLine == false then
+        return TabName(), "|cff888888" .. L("chat_line_none") .. "|r"
+    end
+    return TabName(), ns.CODES.brand .. "WWT|r " .. L("chat_won", SAMPLE_EPIC, "|cffc69b6dBrakk|r") .. " |cff999999("
+        .. L("chat_need") .. " 87)|r"
+end)
+
+local GroupLinePreview = ChatPreview(function()
+    local title = type(_G.PARTY) == "string" and _G.PARTY or "Party"
+    local line = ns.db.announce == "all" and ns.SampleGroupLine and ns.SampleGroupLine()
+    if not line then
+        return title, "|cff888888" .. L("announce_none") .. "|r"
+    end
+    local ok, me = pcall(UnitName, "player")
+    return title, "[" .. title .. "] " .. (ok and type(me) == "string" and me or L("sample_you")) .. ": " .. line,
+        "party"
+end)
+
+-- the loot method card as it shows at the top of the screen
+local function AlertPreview(frame, width)
+    local card, full = ns.SampleAlertCard(frame)
+    local scale = math.min(1, width / full)
+    card:SetScale(scale)
+    card:SetPoint("TOP", frame, "TOP")
+    return math.ceil(card:GetHeight() * scale)
+end
+
 -- the setup guide offers the same choices with the same pictures
 ns.PictureChoices = { layout = LayoutChoices, tint = TintChoices }
 
@@ -376,6 +457,16 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
         if layout and CreateSettingsButtonInitializer then
             layout:AddInitializer(CreateSettingsButtonInitializer(name, text, onClick, tooltip, true))
         end
+    end
+
+    -- A picture under the settings it shows; only the hub draws it (elsewhere there is simply none)
+    local function Preview(category, build, parent, applies)
+        local layout = Layout(category)
+        local make = api and api.CreatePreviewInitializer
+        if not (layout and make) then return end
+        local row = make(L("preview"), build)
+        if parent and row.SetParentInitializer then row:SetParentInitializer(parent, applies) end
+        layout:AddInitializer(row)
     end
 
     -- A setting picked from pictures. Only the hub draws them, and only from Monra - Libraries 1.3 on: elsewhere the
@@ -477,7 +568,34 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
     end)
     if language then language.reload = true end
     AddBool(main, "minimapButton", L("minimap_opt"), L("minimap_opt_tip"), ON_CHANGE.minimapButton)
+    -- what counts for every window and chat line
+    Header(main, L("hdr_items"))
+    -- items below this value (silver) are left out of the window and chat and not announced; 0 turns it off
+    local minTip = L("min_value_tip")
+    if not ns.HasPriceSource() then
+        minTip = minTip .. "\n\n" .. ns.CODES.bad .. L("min_value_missing") .. "|r"
+    end
+    if hasSlider then
+        local minSetting = AddSlider(Settings, main, "minValueSilver", L("min_value"), minTip, 0, MIN_VALUE_MAX, 5, Money)
+        if not api then minValueSetting = minSetting end
+    else
+        -- (the typed value: only where there is no slider)
+        AddButton(main, L("min_value"), L("min_value_btn"), OpenMinValuePopup, L("min_value_tip"))
+    end
+    AddBool(main, "showValues", L("values_opt"), L("values_opt_tip"), ON_CHANGE.showValues)
+    AddBool(main, "sharePrices", L("share_prices_opt"), L("share_prices_tip"), ON_CHANGE.sharePrices)
+    local alertInit = AddBool(main, "masterLootAlert", L("ml_opt"), L("ml_opt_tip"))
+    Preview(main, AlertPreview, alertInit, function() return ns.db.masterLootAlert ~= false end)
+
     Header(main, L("hdr_look"))
+    if MonraTheme then
+        local themes = { { "own", L("win_theme_own") }, { "monra_follow", L("win_theme_follow") } }
+        for _, id in ipairs(MonraTheme.ORDER) do themes[#themes + 1] = { id, MonraTheme.THEMES[id].name } end
+        local theme = AddChoice(main, "theme", L("win_theme"), L("win_theme_tip"), themes, function()
+            ns.Print(L("win_theme_tip"))
+        end)
+        if theme then theme.reload = true end
+    end
     local _, accent = AddChoice(main, "accent", L("accent"), L("accent_tip"), AccentChoices(), ON_CHANGE.accent)
     if not api then accentSetting = accent end
     AddButton(main, L("accent_custom"), L("accent_pick"), PickAccentColor, L("accent_pick_tip"))
@@ -502,22 +620,8 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
         end)
         Under(fade, windowInit, WindowOn)
     end
-    -- items below this value (silver) are left out of the window and not announced; 0 turns it off
-    local minTip = L("min_value_tip")
-    if not ns.HasPriceSource() then
-        minTip = minTip .. "\n\n" .. ns.CODES.bad .. L("min_value_missing") .. "|r"
-    end
-    if hasSlider then
-        local minSetting = AddSlider(Settings, window, "minValueSilver", L("min_value"), minTip, 0, MIN_VALUE_MAX, 5, Money)
-        if not api then minValueSetting = minSetting end
-    else
-        -- (the typed value: only where there is no slider)
-        AddButton(window, L("min_value"), L("min_value_btn"), OpenMinValuePopup, L("min_value_tip"))
-    end
-    Under(AddBool(window, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip")), windowInit, WindowOn)
     Under(AddPicture(window, "rollReels", L("reels_pick"), L("reels_opt"), L("reels_tip"),
         EffectChoices("reels", "reels")), windowInit, WindowOn)
-    AddBool(window, "masterLootAlert", L("ml_opt"), L("ml_opt_tip"))
     AddButton(window, L("rw_reset_name"), L("rw_reset"), function() SummaryCall(ns.RollWindow.ResetPos) end,
         L("rw_reset_tip"))
     -- sounds: the list and the playing are Monra - Libraries'; picking one plays it
@@ -568,22 +672,38 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
         UnderButtons(delay)
     end
 
-    -- ===== Group chat =====
-    local group = Page(L("hdr_group"))
+    -- ===== Chat: your own line first, then what the group reads =====
+    local group = Page(L("hdr_chat"))
+    Header(group, L("hdr_own_chat"))
+    local lineInit = AddBool(group, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
+    do
+        local setting = Settings.RegisterAddOnSetting(group, "WWT_CHATTAB", "chatTab", ns.db,
+            Settings.VarType.Number, L("chat_tab"), DEFAULTS.chatTab)
+        Under(Settings.CreateDropdown(group, setting, function()
+            local container = Settings.CreateControlTextContainer()
+            container:Add(0, L("chat_tab_open"), "")
+            for _, w in ipairs(ns.ChatWindows()) do container:Add(w[1], w[2], "") end
+            return container:GetData()
+        end, L("chat_tab_tip")), lineInit, function() return ns.db.chatLine ~= false end)
+    end
+
+    Preview(group, OwnLinePreview)
+
+    Header(group, L("hdr_group"))
     local announceInit = AddChoice(group, "announce", L("announce"), L("announce_tip"), {
         { "off", L("off"), L("announce_off_tip") },
         { "all", L("announce_all"), L("announce_all_tip") },
     }, ON_CHANGE.announce)
-    local detailInit = AddChoice(group, "detail", L("detail"), L("detail_tip"), {
-        { "all", L("detail_all"), L("detail_all_tip") },
-        { "rolls", L("detail_rolls"), L("detail_rolls_tip") },
-        { "winner", L("detail_winner"), L("detail_winner_tip") },
-    }, ON_CHANGE.detail)
     local function PartyOn()
         return ns.db.announce ~= "off"
     end
-    Under(detailInit, announceInit, PartyOn)
+    Under(AddChoice(group, "detail", L("detail"), L("detail_tip"), {
+        { "all", L("detail_all"), L("detail_all_tip") },
+        { "rolls", L("detail_rolls"), L("detail_rolls_tip") },
+        { "winner", L("detail_winner"), L("detail_winner_tip") },
+    }, ON_CHANGE.detail), announceInit, PartyOn)
     Under(AddFromQuality(group, "announceQ"), announceInit, PartyOn)
+    Preview(group, GroupLinePreview)
 
     -- the raid: the party settings above, nothing, or its own detail and qualities
     Header(group, L("hdr_raid"))
@@ -605,9 +725,6 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
     -- ===== Dungeon summary =====
     local summary = Page(L("hdr_summary"))
     AddPicture(summary, "summary", L("summary"), L("summary"), L("summary_tip"), SummaryChoices, ON_CHANGE.summary)
-    Header(summary, L("hdr_prices"))
-    AddBool(summary, "showValues", L("values_opt"), L("values_opt_tip"), ON_CHANGE.showValues)
-    AddBool(summary, "sharePrices", L("share_prices_opt"), L("share_prices_tip"), ON_CHANGE.sharePrices)
     Header(summary, L("hdr_popup"))
     AddButton(summary, L("btn_move_name"), L("btn_move"), ns.MoveSummaryButton, L("btn_move_tip"))
     AddButton(summary, L("btn_reset_name"), L("btn_reset"), ns.ResetSummaryButtonPos, L("btn_reset_tip"))

@@ -52,7 +52,7 @@ local GROUPS = {
     { header = "int_hdr_companions", icon = "Interface\\GossipFrame\\AvailableQuestIcon", entries = {
         { name = "Monra - Quest Buddy", folder = "QuestTrackerPro", feature = "int_feat_quests", active = Global("QuestTrackerProAPI"),
             url = CURSE .. "qtp" },
-        { name = "Monra - EasyBags", folder = "MonraBagSystem", feature = "int_feat_mbs", active = Global("MonraBagSystemAPI"),
+        { name = "Monra UI", folder = "MonraUIBags", feature = "int_feat_mbs", active = Global("MonraBagSystemAPI"),
             icon = "Interface\\Icons\\INV_Misc_Bag_08", url = CURSE .. "monra-bag-system" },
     } },
 }

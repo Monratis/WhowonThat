@@ -118,7 +118,7 @@ return {
         t.eq(#a, 1, "one entry: the bank count")
         local e = a[1]
         t.eq(e.feature, "tooltip.bankCount")
-        t.eq(e.owner, "MonraBagSystem")
+        t.eq(e.owner, "MonraUIBags")
         t.eq(e.off, "WhoWonThat")
         t.eq(e.auto, true)
         t.ok(type(e.note) == "string" and e.note ~= "", "a note")
@@ -170,12 +170,12 @@ return {
         local mbs = FakeMBS(true)
         local a = me(w, { MonraBagSystemAPI = mbs.api })
         a.advance(8)
-        local line = "Bank count in item tooltips is off in Monra - Who Won That: Monra - EasyBags does it already."
+        local line = "Bank count in item tooltips is off in Monra - Who Won That: Monra UI Bags does it already."
         t.eq(count(chat(a), line), 1, "told once")
         t.has(chat(a), "Who does what:")
         t.has(chat(a), "Type /wwt conflicts to see who does what.")
         t.eq(shown(a), false, "an automatic one opens no window")
-        t.eq(a.ns.db.conflictTold["tooltip.bankCount>MonraBagSystem"], true, "what was told is saved")
+        t.eq(a.ns.db.conflictTold["tooltip.bankCount>MonraUIBags"], true, "what was told is saved")
         a.advance(30)
         t.eq(count(chat(a), line), 1, "not repeated in the session")
         local saved, char = a.reload()
@@ -380,8 +380,8 @@ return {
         t.eq(rowOf(c, "rollResults_eui"), nil, "their roll results are off: no conflict, no row")
         local s = rowOf(c, "tooltip.bankCount>WhoWonThat")
         t.eq(s.auto, true)
-        t.eq(s.owner, "Monra - EasyBags")
-        t.eq(s.note, "Monra - EasyBags does it, so Monra - Who Won That leaves its own copy out.")
+        t.eq(s.owner, "Monra UI Bags")
+        t.eq(s.note, "Monra UI Bags does it, so Monra - Who Won That leaves its own copy out.")
         c.ns.Conflicts.MarkAsked("rollButtons_eui")
         c.ns.Conflicts.MarkAsked("tooltip.bankCount") -- not a question: ignored
         t.eq(rowOf(c, "rollButtons_eui").asked, true)
@@ -415,13 +415,13 @@ return {
         c.ns.db.conflictTold = nil
         local notes = c.ns.Conflicts.NewNotes()
         t.eq(#notes, 1)
-        t.eq(notes[1], "Bank count in item tooltips is off in Monra - Who Won That: Monra - EasyBags does it already.")
+        t.eq(notes[1], "Bank count in item tooltips is off in Monra - Who Won That: Monra UI Bags does it already.")
         t.eq(#c.ns.Conflicts.NewNotes(), 0, "told once")
         c.env.QuestTrackerProAPI = {}
         notes = c.ns.Conflicts.NewNotes()
         t.eq(#notes, 1, "only the new one")
         t.has(notes[1], "Monra - Quest Buddy")
-        t.ok(c.ns.db.conflictTold["tooltip.bankCount>MonraBagSystem"] and c.ns.db.conflictTold["tooltip.partyQuestProgress>QuestTrackerPro"], "both saved")
+        t.ok(c.ns.db.conflictTold["tooltip.bankCount>MonraUIBags"] and c.ns.db.conflictTold["tooltip.partyQuestProgress>QuestTrackerPro"], "both saved")
         t.eq(#c.ns.Conflicts.NewNotes(), 0)
     end },
     { "the shared window: one window for every addon's rows, in sections, one chat line", function(w, t)
@@ -431,9 +431,9 @@ return {
         -- a companion addon's provider, as Monra Bag System registers it
         local mbsChoice
         center(c):Register({
-            folder = "MonraBagSystem", title = "Monra - EasyBags", command = "/mbs conflicts",
+            folder = "MonraUIBags", title = "Monra UI Bags", command = "/mbs conflicts",
             Rows = function()
-                return { { id = "bags", label = "Bags", us = "Monra - EasyBags", them = "Bagnon", choice = mbsChoice,
+                return { { id = "bags", label = "Bags", us = "Monra UI Bags", them = "Bagnon", choice = mbsChoice,
                     asked = true } }
             end,
             Choose = function(_, choice) mbsChoice = choice end,
@@ -446,14 +446,14 @@ return {
         t.has(chat(c), "Bank count in item tooltips is off in Monra - Who Won That")
         local screen = World.screen(c)
         t.has(screen, "Who does what")
-        t.has(screen, "Monra - EasyBags")
+        t.has(screen, "Monra UI Bags")
         t.has(screen, "Monra - Who Won That")
         t.has(screen, "Settled automatically")
         t.has(screen, "Bags")
         t.has(screen, "Roll buttons (Need / Greed / Pass)")
         t.has(screen, "Bank count in item tooltips")
         local bags = windowRow(c, "Bags")
-        t.eq(bags.us.label:GetText(), "Monra - EasyBags")
+        t.eq(bags.us.label:GetText(), "Monra UI Bags")
         t.eq(windowRow(c, "Roll buttons (Need / Greed / Pass)").us.label:GetText(), "Monra - Who Won That")
         local bank = windowRow(c, "Bank count in item tooltips")
         t.ok(bank.us == nil or not bank.us:IsShown(), "an automatic row has no buttons")

@@ -24,6 +24,21 @@ local LINE = { 0.83, 0.66, 0.33 }
 local HEADING = { 1, 0.87, 0.56 }
 local HEADING_FONT = "QuestFont_Super_Huge" -- the game's own, so every language of the client reads
 
+-- Under a shared theme the frames and headings are the theme's (Monra keeps the gold). The choice is in the saved
+-- settings and the windows are built later; changing it in the settings reloads, so this is enough.
+local function ThemeTrim()
+    local choice = ns.db and ns.db.theme
+    if not (MonraTheme and choice and (choice == "monra_follow" or MonraTheme.THEMES[choice])) then return end
+    local c = MonraTheme.Colors(choice ~= "monra_follow" and choice or nil)
+    for i = 1, 3 do LINE[i], HEADING[i] = c.trim[i], c.heading[i] end
+end
+if MonraTheme then
+    local login = CreateFrame("Frame")
+    login:RegisterEvent("PLAYER_LOGIN")
+    login:SetScript("OnEvent", ThemeTrim)
+    MonraTheme.OnChanged(ThemeTrim)
+end
+
 local function HubStyle()
     local center = _G.MonraConflictCenter
     if not center or (ns.Theme and ns.Theme.IsFlat()) then

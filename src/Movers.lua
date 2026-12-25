@@ -36,7 +36,7 @@ end
 -- What every editor needs to know about one movable frame.
 local MOVABLES = {
     {
-        key = "WWT_SummaryButton", owner = "WhoWonThat", moverName = "WhoWonThatSummaryButton", label = "Monra - Who Won That loot pop-up",
+        key = "WWT_SummaryButton", raw = "summaryBtnPos", owner = "WhoWonThat", moverName = "WhoWonThatSummaryButton", label = "Monra - Who Won That loot pop-up",
         euiLabel = function() return ns.L("popup_label") end, order = 900,
         ensure = EnsureSummaryButton, preview = ShowPlacementPreview, unpreview = HideButtonPreview,
         size = function() return SUMMARY_BTN_W, SUMMARY_BTN_H end,
@@ -50,7 +50,7 @@ local MOVABLES = {
         default = { point = "TOP", x = 0, y = -12 }, -- the same spot PlaceSummaryButton falls back to
     },
     {
-        key = "WWT_RollWindow", owner = "WhoWonThatRollWindow", moverName = "WhoWonThatRollWindow", label = "Monra - Who Won That roll window",
+        key = "WWT_RollWindow", raw = "rollWinPos", owner = "WhoWonThatRollWindow", moverName = "WhoWonThatRollWindow", label = "Monra - Who Won That roll window",
         euiLabel = function() return ns.L("rw_mover_label") end, order = 901,
         ensure = EnsureRollWindow,
         preview = function() return RollWindowPreview(true) end,
@@ -73,7 +73,7 @@ local MOVABLES = {
         default = { point = "CENTER", x = 380, y = 160 },
     },
     {
-        key = "WWT_RollButtons", owner = "WhoWonThatRollButtons", moverName = "WhoWonThatRollButtons",
+        key = "WWT_RollButtons", raw = "rollBtnPos", owner = "WhoWonThatRollButtons", moverName = "WhoWonThatRollButtons",
         label = "Monra - Who Won That roll buttons (Need / Greed)",
         euiLabel = function() return ns.L("rb_mover_label") end, order = 902,
         ensure = EnsureRollButtons,
@@ -86,7 +86,7 @@ local MOVABLES = {
         default = { point = "BOTTOM", x = 0, y = 230 }, -- about where the game's own roll popups sit
     },
     {
-        key = "WWT_LootToast", owner = "WhoWonThatLootToast", moverName = "WhoWonThatLootToast",
+        key = "WWT_LootToast", raw = "toastPos", owner = "WhoWonThatLootToast", moverName = "WhoWonThatLootToast",
         label = "Monra - Who Won That \"You won\" message",
         euiLabel = function() return ns.L("toast_mover_label") end, order = 903,
         ensure = function()
@@ -120,6 +120,40 @@ local function RegisterEditMode(m)
         lib:RegisterCallback("enter", m.preview)
         lib:RegisterCallback("exit", m.unpreview)
     end
+end
+
+-- The Monra edit mode (MonraLibraries 1.4.1.11): it also shows the frame while the game's Edit Mode is open, so
+-- LibEditMode is left out then.
+local function RegisterMonra(m)
+    local M = _G.MonraEditMode
+    local f = M and M.RegisterPoint and m.ensure()
+    if not f then
+        return false
+    end
+    local previewed
+    M.RegisterPoint({
+        key = "WhoWonThat:" .. m.key, group = "Who Won That", label = m.euiLabel(), frame = f,
+        anchor = m.default.point,
+        get = function() return m.saved() end,
+        put = function(saved) ns.db[m.raw] = saved end, -- as it was, nothing else touched
+        set = function(point, x, y)
+            f:ClearAllPoints() -- (a store may read where the frame stands, as after a drag)
+            f:SetPoint(point, UIParent, point, x, y)
+            m.store(point, point, x, y)
+        end,
+        place = m.apply,
+        preview = function(on)
+            -- what is on screen for real is left alone: the preview would take it away
+            if on and not f:IsShown() then
+                previewed = true
+                m.preview()
+            elseif not on and previewed then
+                previewed = false
+                m.unpreview()
+            end
+        end,
+    })
+    return true
 end
 
 -- EllesmereUI passes and expects offsets in UIParent units; our stores take the frame's own.
@@ -230,7 +264,7 @@ local function RegisterMovers()
     for _, m in ipairs(MOVABLES) do
         local owned = RegisterElvUI(m) or RegisterTukUI(m) or RegisterSpartanUI(m)
         RegisterEllesmereUI(m)
-        if not owned then
+        if not owned and not RegisterMonra(m) then
             RegisterEditMode(m)
         end
     end

@@ -84,8 +84,33 @@ local function TukEngine()
     return T, type(registry[2]) == "table" and registry[2] or nil
 end
 
--- "eui", "elvui", "tukui" or "blizzard"
+-- The player's theme for this addon: nil is its own look, "monra" the one Monra Addons has, else one of the shared
+-- themes (MonraLibraries). Returns its colours.
+local function Palette()
+    local choice = ns.db and ns.db.theme
+    if not (MonraTheme and choice and (choice == "monra_follow" or MonraTheme.THEMES[choice])) then return nil end
+    return MonraTheme.Colors(choice ~= "monra_follow" and choice or nil)
+end
+
+-- our flat panels, painted again when the theme changes
+local panels = setmetatable({}, { __mode = "k" })
+local function Colour(frame)
+    local look, parts = Palette(), panels[frame]
+    local bg = look and look.bg or FLAT_BG
+    local edge = look and look.border or FLAT_EDGE
+    parts[1]:SetColorTexture(bg[1], bg[2], bg[3], FLAT_BG[4])
+    for _, t in ipairs(parts[2]) do t:SetColorTexture(edge[1], edge[2], edge[3], 1) end
+end
+if MonraTheme then
+    MonraTheme.OnChanged(function()
+        for frame in pairs(panels) do Colour(frame) end
+        RunRestyleHooks()
+    end)
+end
+
+-- "monra" (a shared theme), "eui", "elvui", "tukui" or "blizzard"
 local function Kind()
+    if Palette() then return "monra" end
     if euiSkin and (type(euiSkin.IsEnabled) ~= "function" or euiSkin.IsEnabled()) then
         return "eui"
     end
@@ -157,6 +182,8 @@ end
 -- color, or the UI's accent; the addon's gold whenever the choice cannot be met (no such UI, a broken color).
 local function Accent()
     local choice = ns.db and ns.db.accent
+    local look = choice == "gold" and Palette()
+    if look then return look.accent[1], look.accent[2], look.accent[3] end
     if choice == "ui" then
         local r, g, b = UIAccent()
         if r then
@@ -409,8 +436,8 @@ end
 local function FlatPanel(frame)
     local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
     bg:SetAllPoints()
-    bg:SetColorTexture(FLAT_BG[1], FLAT_BG[2], FLAT_BG[3], FLAT_BG[4])
-    AddEdges(frame, "BORDER", FLAT_EDGE[1], FLAT_EDGE[2], FLAT_EDGE[3], FLAT_EDGE[4])
+    panels[frame] = { bg, AddEdges(frame, "BORDER", FLAT_EDGE[1], FLAT_EDGE[2], FLAT_EDGE[3], FLAT_EDGE[4]) }
+    Colour(frame)
 end
 
 -- Blizzard look: the slim tooltip border on a dark background (smaller and calmer than the dialog border).
@@ -453,6 +480,9 @@ end
 local function Panel(frame)
     local kind = Kind()
     if kind == "eui" and type(euiSkin.Panel) == "function" and EuiPanel(frame) then
+        return kind
+    elseif kind == "monra" then
+        FlatPanel(frame)
         return kind
     elseif kind == "elvui" or kind == "tukui" then
         if frame.SetTemplate and pcall(frame.SetTemplate, frame, "Transparent") then

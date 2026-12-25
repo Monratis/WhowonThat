@@ -199,6 +199,15 @@ return {
         t.has(World.screen(me), "You got it")
         t.has(World.chatText(me, 1), "You got")
     end },
+    { "the loot method line goes to the tab the player has open, whatever tab the results use", function(w, t)
+        local me = w:addClient({ name = "Monra", class = "MAGE", selectedChat = 3, savedVariables = { chatTab = 1 } })
+        local b = w:addClient({ name = "Brakk", class = "WARRIOR" })
+        w:formGroup({ b, me })
+        w:setLootMethod(MASTER, "Brakk")
+        t.has(table.concat(World.chat(me, 3), " "), "is ON", "in the open tab")
+        t.lacks(table.concat(World.chat(me, 1), " "), "is ON", "not in the general tab")
+        t.eq(#me.errors, 0)
+    end },
     { "the Master Loot word in chat and the card explain it", function(w, t)
         local me = w:addClient({ name = "Monra", class = "MAGE" })
         local b = w:addClient({ name = "Brakk", class = "WARRIOR" })

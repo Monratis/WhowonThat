@@ -71,4 +71,38 @@ return {
         t.lacks(World.chatText(me, 1), "You won", "not in the general tab")
         t.eq(#me.errors, 0)
     end },
+
+    { "a chosen chat window gets the line, a closed one falls back to the open tab", function(w, t)
+        local me = group(w, { chatTab = 3 })
+        w:encounter(100, "Hogger")
+        w:drop(100, item(25, "Worn Shortsword")):roll("Monra", "need", 74):finish("Monra")
+        w:advance(15)
+        t.has(World.chatText(me, 3), "You won", "in the chosen window")
+        t.lacks(World.chatText(me, 1), "You won", "not in the open tab")
+        me.ns.db.chatTab = 7 -- no such window
+        w:drop(100, item(26, "Linen Cloth")):roll("Monra", "need", 74):finish("Monra")
+        w:advance(15)
+        t.has(World.chatText(me, 1), "Linen Cloth", "back to the open tab")
+        t.eq(#me.errors, 0)
+    end },
+
+    { "with the roll window off the result line is still written, once", function(w, t)
+        local me = group(w, { rollWindow = false })
+        w:encounter(100, "Hogger")
+        w:drop(100, item(25, "Worn Shortsword")):roll("Brakk", "need", 20):roll("Monra", "need", 74):finish("Monra")
+        w:advance(15)
+        local _, n = World.chatText(me, 1):gsub("You won", "")
+        t.eq(n, 1)
+        t.has(World.chatText(me, 1), "74")
+        t.eq(#me.errors, 0)
+    end },
+
+    { "with the window and the line off nothing is written", function(w, t)
+        local me = group(w, { rollWindow = false, chatLine = false })
+        w:encounter(100, "Hogger")
+        w:drop(100, item(25, "Worn Shortsword")):roll("Monra", "need", 74):finish("Monra")
+        w:advance(15)
+        t.lacks(World.chatText(me, 1), "You won")
+        t.eq(#me.errors, 0)
+    end },
 }

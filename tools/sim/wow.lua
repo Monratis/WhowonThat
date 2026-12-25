@@ -489,7 +489,7 @@ function Wow.new(opts)
     }
     -- an addon counts as loaded when a scenario has defined its global
     local ADDON_GLOBALS = { EllesmereUIQoL = "EllesmereUI", ElvUI = "ElvUI", Auctionator = "Auctionator",
-        TradeSkillMaster = "TSM_API", ["Auc-Advanced"] = "AucAdvanced", MonraBagSystem = "MonraBagSystemAPI",
+        TradeSkillMaster = "TSM_API", ["Auc-Advanced"] = "AucAdvanced", MonraUIBags = "MonraBagSystemAPI",
         QuestTrackerPro = "QuestTrackerProAPI" }
     env.C_AddOns = { GetAddOnMetadata = function(_, field) return client.toc and client.toc[field] end,
         IsAddOnLoaded = function(name) return env[ADDON_GLOBALS[name] or ""] ~= nil end }

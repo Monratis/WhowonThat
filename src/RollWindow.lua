@@ -1026,7 +1026,10 @@ end
 
 -- Every change of a drop comes through here (loot history updates while rolling, and the final result).
 local function Update(key, info, finished, demo)
-    if not (demo or Enabled()) or type(info) ~= "table" then
+    -- with the window switched off the result line still works on its own
+    local chatOnly = not demo and finished and ns.db ~= nil and ns.db.rollWindow == false
+        and ns.db.chatLine ~= false and not ns.Conflicts.Yields("roll.window")
+    if not (demo or chatOnly or Enabled()) or type(info) ~= "table" then
         return
     end
     local item = info.itemHyperlink
@@ -1035,6 +1038,15 @@ local function Update(key, info, finished, demo)
     end
     local d = known[key]
     if d == false or (d and d.done) then
+        return
+    end
+    if chatOnly then
+        Remember(key, false)
+        if not Skipped(item) then
+            d = { key = key, item = item, itemID = ns.ItemIDOf(item), players = {}, list = {}, seenAt = GetTime() }
+            Merge(d, info, true)
+            ChatLine(d)
+        end
         return
     end
     if not d and not demo then

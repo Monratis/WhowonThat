@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.29.19.9
+
+- Works with Monra UI's bags under their new addon name.
+- With GW2 UI or Tukui, "Who does what" asks who handles loot rolls.
+
+## 4.29.19.8
+
+- Pick the chat tab for your result lines (Chat page > Chat tab). By default it is still the tab you have open.
+- The result line now works with the roll window switched off too, for a chat-only setup without the game's loot messages.
+- The loot method warning's chat line now goes to the chat tab you have open, not always the first one. Its setting shows the card itself.
+- Settings tidied up: "Group chat" is now "Chat" (your own line first, then the group), with a preview of the lines you and your group will read (needs Monra - Libraries 1.4.1.18). Item value, prices and the loot method warning moved to the General page.
+
+## 4.29.19.7
+
+- With Monra - Libraries 1.4.1.11, the loot pop-up, roll window, roll buttons and win message are moved in the Monra edit mode (also while the game's Edit Mode is open).
+- New "Window theme" option: the windows can wear one of the Monra themes (Monra - Libraries 1.4.1.10). Off by default.
+
 ## 4.29.19.6
 
 - The loot book looks like Monra Addons: the same dark panel and gold lines, a low header with its name beside the emblem, lit tabs, a bigger window, and the controller's hints inside it. Under EllesmereUI, ElvUI or TukUI it keeps their look.

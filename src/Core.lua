@@ -52,6 +52,7 @@ local DEFAULTS = {
     rollWindow = true,  -- the roll window: live rolls and, between them, what the group has won
     rollWinFade = 10,   -- seconds a result stays in the roll window before it fades (0 = it never fades on its own)
     chatLine = true,    -- one short line in your own chat per result; clicking its item replays the roll
+    chatTab = 0,        -- the chat window for that line: 0 = the tab open at that moment
     soundWin = "default", -- sound of your win (MonraSounds id; "default" = the addon's own, "off" = none)
     soundLose = "default", -- sound of a roll you did not win ("off" also silences the coins of an item you passed)
     rollReels = true,    -- the roll window's numbers turn like slot machine reels
@@ -59,6 +60,7 @@ local DEFAULTS = {
     rollTint = "soft", -- the item's quality colour on the roll button rows: "off" | "soft" | "strong"
     rollButtons = true, -- Need / Greed / Pass at the roll window instead of the game's roll frames
     accent = "gold",    -- highlight color of the windows: a preset from ns.ACCENTS, "ui" (the UI's accent) or "custom"
+    theme = "own",       -- the windows' colours: "own", "monra_follow" (as Monra Addons) or a shared theme's id
     accentCustom = "ffcc40", -- the player's own accent color ("rrggbb"), used while accent is "custom"
     letterIcons = false, -- Need / Greed shown as the letters N / G instead of the dice and coin icons
     minimapButton = true, -- the button at the minimap (opens the loot book)
@@ -66,7 +68,7 @@ local DEFAULTS = {
     autoUnusable = "greed", -- auto roll on items your class would not use (ninja loot): "off", "greed" or "pass"
     autoGreedBelow = 100, -- auto Greed on items worth less than this many silver (0 = off); never auto Need
     autoJunk = true,    -- auto Greed on materials, gems, consumables and gear below the item level you wear
-    autoMarkedJunk = "greed", -- with Monra - EasyBags: auto roll on items marked as junk there: "off", "greed" or "pass"
+    autoMarkedJunk = "greed", -- with Monra UI: auto roll on items marked as junk there: "off", "greed" or "pass"
     autoDelay = 20,     -- seconds the countdown on a button runs before an auto roll is made
     masterLootAlert = true, -- warn when the group turns Master Loot on or off (and on joining a group that uses it)
 }
@@ -93,8 +95,8 @@ local function Emit(frame, text, chatType)
     end
 end
 
-local function Print(msg)
-    Emit(DEFAULT_CHAT_FRAME, ns.CODES.brand .. "Monra - Who Won That:|r " .. msg, "SYSTEM")
+local function Print(msg, frame)
+    Emit(frame or DEFAULT_CHAT_FRAME, ns.CODES.brand .. "Monra - Who Won That:|r " .. msg, "SYSTEM")
 end
 
 -- Turns a Blizzard format string (e.g. "%s won: %s") into a language-independent Lua pattern
@@ -265,13 +267,48 @@ local function Parse(msg)
     return lastParsed
 end
 
--- The chat tab the player has open (the combat log is no place for it): where our own result lines go.
-local function OpenChat()
+-- The name of chat window i while the player has it (shown, or a tab in the dock), else nil.
+local function ChatWindowName(i)
+    local frame = _G["ChatFrame" .. i]
+    local info = FCF_GetChatWindowInfo or GetChatWindowInfo
+    if not (info and frame and frame.AddMessage) or frame == COMBATLOG then
+        return nil
+    end
+    local ok, name, _, _, _, _, _, shown, _, docked = pcall(info, i)
+    if ok and PlainString(name) and name ~= "" and (shown and shown ~= 0 or docked) then
+        return name
+    end
+end
+
+-- The chat windows a result line can go to, for the setting's list: { { index, name }, ... }
+local function ChatWindows()
+    local list = {}
+    for i = 1, NUM_CHAT_WINDOWS or 10 do
+        local name = ChatWindowName(i)
+        if name then
+            list[#list + 1] = { i, name }
+        end
+    end
+    return list
+end
+
+-- The tab the player has open right now (never the combat log).
+local function ActiveChat()
     local chat = SELECTED_CHAT_FRAME
     if type(chat) == "table" and chat.AddMessage and chat ~= COMBATLOG then
         return chat
     end
     return DEFAULT_CHAT_FRAME
+end
+
+-- Where our own result lines go: the window picked in the settings, else (none picked, or that one is closed) the
+-- tab the player has open. The combat log is no place for them.
+local function OpenChat()
+    local pick = ns.db and ns.db.chatTab or 0
+    if pick > 0 and ChatWindowName(pick) then
+        return _G["ChatFrame" .. pick]
+    end
+    return ActiveChat()
 end
 
 -- The line the game adds when an item reaches your bags ("You receive loot: [item].", stacked or pushed forms).
@@ -411,6 +448,7 @@ end
 ns.ClassColor, ns.DEFAULTS, ns.Emit, ns.OpenChat = ClassColor, DEFAULTS, Emit, OpenChat
 ns.Filter, ns.HAS_HISTORY, ns.Parse, ns.Print = Filter, HAS_HISTORY, Parse, Print
 ns.RollNumber, ns.STALE_SECONDS, ns.items = RollNumber, STALE_SECONDS, items
+ns.ActiveChat, ns.ChatWindows = ActiveChat, ChatWindows
 ns.CompileFormat = Compile -- a game format string as a Lua pattern (src/MasterLoot.lua)
 ns.LootedItem = LootedItem -- (src/Drops.lua: loot picked up alone in a dungeon)
 ns.IsSecret, ns.PlainString, ns.PlainNumber = IsSecret, PlainString, PlainNumber

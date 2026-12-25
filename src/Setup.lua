@@ -568,7 +568,8 @@ local function RaidIcons(text)
 end
 
 -- A roll of five, made up: the line the group would read about it follows the Announcement detail setting.
-local function SampleAnnouncement()
+-- (`detail`: another level than the chosen one, for the settings' pictures)
+local function SampleAnnouncement(detail)
     local S = ns.ROLL_STATE
     if not (S and ns.AnnounceLines) then
         return nil
@@ -581,8 +582,14 @@ local function SampleAnnouncement()
         winner, R("Seluna", "PRIEST", S.NeedMainSpec, 52), R("Thorgrim", "PALADIN", S.NeedMainSpec, 31),
         R("Rax", "ROGUE", S.Greed), R("Morv", "MAGE", S.Pass),
     } }
-    local ok, lines = pcall(ns.AnnounceLines, info, nil, ns.db.detail)
+    local ok, lines = pcall(ns.AnnounceLines, info, nil, detail or ns.db.detail)
     return ok and type(lines) == "table" and lines or nil
+end
+
+-- the same line as a picture in the settings (src/Panel.lua)
+ns.SampleGroupLine = function(detail)
+    local lines = SampleAnnouncement(detail)
+    return lines and RaidIcons(table.concat(lines, " "))
 end
 
 local function PlayerName()

@@ -122,7 +122,7 @@ return {
         wait(w, 4)
         t.eq(rolledOn(me, 1), 2, "Greed")
         t.eq(rolledOn(me, 2), nil, "an item that is not junk is left to the player")
-        t.has(World.chatText(me, 1), "marked as junk in Monra - EasyBags")
+        t.has(World.chatText(me, 1), "marked as junk in Monra UI")
         t.eq(#me.errors, 0)
     end },
 
@@ -306,7 +306,7 @@ return {
     -- ----- feature 10: the Integrations page -----
     { "Integrations lists MBS (active / missing / broken) and the link buttons name their site", function(w, t)
         local me = group(w, nil, FakeMBS())
-        local e = entry(me, "Monra - EasyBags")
+        local e = entry(me, "Monra UI")
         t.ok(e ~= nil, "MBS row")
         t.eq(me.ns.Integrations.Status(e), "active")
         t.eq(e.url, "https://www.curseforge.com/wow/addons/monra-bag-system")
@@ -316,10 +316,10 @@ return {
         t.eq(I.LinkLabel(e.url), "CurseForge")
         t.eq(I.LinkLabel(entry(me, "ElvUI").url), "tukui.org")
         local none = w:addClient({ name = "Seluna", class = "PRIEST" })
-        t.eq(none.ns.Integrations.Status(entry(none, "Monra - EasyBags")), "missing")
+        t.eq(none.ns.Integrations.Status(entry(none, "Monra UI")), "missing")
         local broken = w:addClient({ name = "Brakk", class = "WARRIOR",
             globals = { MonraBagSystemAPI = FakeMBS("error").api } })
-        t.eq(broken.ns.Integrations.Status(entry(broken, "Monra - EasyBags")), "active", "the API table is there")
+        t.eq(broken.ns.Integrations.Status(entry(broken, "Monra UI")), "active", "the API table is there")
         t.eq(#me.errors + #none.errors + #broken.errors, 0)
     end },
 }
