@@ -65,6 +65,16 @@ return {
         t.eq(#me.errors, 0)
     end },
 
+    { "the bind prompt stays when another of the game's popups is up", function(w, t)
+        local me = group(w)
+        me.env.StaticPopup_ForEachShownDialog = function(fn) fn() fn() end
+        me.startRoll(1, link(BOP_GEM, "Bound Gem"), 60, { bop = true })
+        wait(w, 15)
+        t.eq(#me.confirmed, 1, "still confirmed")
+        t.eq(me.hiddenPopup, nil, "nothing of the game's popups is touched")
+        t.eq(#me.errors, 0)
+    end },
+
     { "a bind on pickup gem gets Greed and the bind prompt is confirmed for you", function(w, t)
         local me = group(w)
         me.startRoll(1, link(BOP_GEM, "Bound Gem"), 60, { bop = true })

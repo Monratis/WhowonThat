@@ -1108,8 +1108,17 @@ local function EntryOf(id)
     return nil
 end
 
+-- Closing one of the game's popups from addon code shifts its list of shown popups; with another popup still up,
+-- that taints what the game reads on Esc. Alone, the game starts the list afresh. So it is closed only when alone.
+local function OtherPopupUp()
+    if not StaticPopup_ForEachShownDialog then return false end
+    local shown = 0
+    StaticPopup_ForEachShownDialog(function() shown = shown + 1 end)
+    return shown > 1
+end
+
 local function HideBindPrompt(rollID)
-    if StaticPopup_Hide then
+    if StaticPopup_Hide and not OtherPopupUp() then
         pcall(StaticPopup_Hide, "CONFIRM_LOOT_ROLL", rollID)
     end
 end

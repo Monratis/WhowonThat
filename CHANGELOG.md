@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.19.14
+
+- Fewer blocked actions: the game's bind on pickup prompt is closed for you only when no other popup is up.
+
 ## 4.29.19.13
 
 - Fewer blocked actions: our questions are in windows of our own (needs the newest Monra - Libraries).
