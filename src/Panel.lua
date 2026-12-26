@@ -1,5 +1,9 @@
 -- Who Won That: settings panel in Esc > Options > AddOns.
 local _, ns = ...
+-- our own question boxes (Monra - Libraries), never the game's StaticPopup: it taints the game's dialogs
+local Popup = MonraPopup or { Dialogs = {}, Show = function()
+    if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("Monra: please update Monra - Libraries.") end
+end }
 
 local L = ns.L
 local AnnounceAnywhere, DEFAULTS = ns.AnnounceAnywhere, ns.DEFAULTS
@@ -180,13 +184,10 @@ local function SetMinValue(text)
 end
 
 local function OpenMinValuePopup()
-    if not (StaticPopupDialogs and StaticPopup_Show) then
-        return
-    end
     local function EditBoxOf(dialog)
         return dialog.editBox or (dialog.GetEditBox and dialog:GetEditBox())
     end
-    StaticPopupDialogs["WWT_MIN_VALUE"] = {
+    Popup.Dialogs["WWT_MIN_VALUE"] = {
         text = L("min_value_prompt", MIN_VALUE_MAX),
         button1 = ACCEPT, button2 = CANCEL,
         hasEditBox = 1, maxLetters = 4, timeout = 0, whileDead = 1, hideOnEscape = 1,
@@ -211,7 +212,7 @@ local function OpenMinValuePopup()
             box:GetParent():Hide()
         end,
     }
-    StaticPopup_Show("WWT_MIN_VALUE")
+    Popup.Show("WWT_MIN_VALUE")
 end
 
 -- Slider whose value label is made by `format` (money, seconds, ...).

@@ -116,7 +116,6 @@ return {
     { "the Integrations link pop-up shows the address, keeps it fixed and closes on Enter / Escape", function(w, t)
         local me = w:addClient({ name = "Monra", class = "MAGE" })
         local dialog
-        me.env.StaticPopupDialogs = {}
         local box = me.env.CreateFrame("EditBox")
         dialog = me.env.CreateFrame("Frame")
         dialog.editBox = box
@@ -127,7 +126,7 @@ return {
         t.eq(shown.which, "WWT_LINK")
         t.eq(shown.name, "Pawn")
         t.eq(box:GetText(), "https://www.curseforge.com/wow/addons/pawn")
-        local def = me.env.StaticPopupDialogs.WWT_LINK
+        local def = me.env.MonraPopup.Dialogs.WWT_LINK
         t.ok(def.hasEditBox, "has an edit box")
         dialog.data = "https://x.example"
         def.OnShow(dialog)

@@ -1122,6 +1122,10 @@ local function ConfirmAuto(rollID, rollType)
     if not auto or auto.type ~= rollType or type(ConfirmLootRoll) ~= "function" then
         return
     end
+    -- with the pad the game's prompt is left to the player: closing it from addon code taints the pad's bindings
+    if GamepadStyle() then
+        return
+    end
     local ok = pcall(ConfirmLootRoll, rollID, rollType) -- the ConfirmLootRoll hook marks the row (auto tag)
     e.confirming = nil
     if not ok then

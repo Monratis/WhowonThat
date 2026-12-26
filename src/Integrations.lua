@@ -2,6 +2,10 @@
 -- the optional addons Who Won That works with, what each one adds, whether it is active right now, and a link to
 -- its download page. The game cannot open a browser, so a link opens a box with the address ready to copy.
 local _, ns = ...
+-- our own question boxes (Monra - Libraries), never the game's StaticPopup: it taints the game's dialogs
+local Popup = MonraPopup or { Dialogs = {}, Show = function()
+    if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("Monra: please update Monra - Libraries.") end
+end }
 
 local L = ns.L
 
@@ -103,13 +107,10 @@ end
 
 -- A box with the link selected, so Ctrl+C copies it. Typing cannot change the address.
 local function ShowLink(name, url)
-    if not (StaticPopupDialogs and StaticPopup_Show) then
-        return
-    end
     local function EditBoxOf(dialog)
         return dialog.editBox or (dialog.GetEditBox and dialog:GetEditBox())
     end
-    StaticPopupDialogs["WWT_LINK"] = StaticPopupDialogs["WWT_LINK"] or {
+    Popup.Dialogs["WWT_LINK"] = Popup.Dialogs["WWT_LINK"] or {
         text = "%s\n\n" .. L("int_copy"),
         button1 = _G.CLOSE or _G.OKAY or "Close",
         hasEditBox = 1, editBoxWidth = 340, timeout = 0, whileDead = 1, hideOnEscape = 1,
@@ -136,7 +137,7 @@ local function ShowLink(name, url)
         end,
     }
     -- some game versions hand the data over only after OnShow ran, so the address is filled in here as well
-    local dialog = StaticPopup_Show("WWT_LINK", name, nil, url)
+    local dialog = Popup.Show("WWT_LINK", name, nil, url)
     local box = dialog and EditBoxOf(dialog)
     if box then
         dialog.data = url

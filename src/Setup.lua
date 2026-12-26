@@ -850,7 +850,7 @@ local function Build()
     end
     f = f or CreateFrame("Frame", FRAME_NAME, UIParent)
     f:SetSize(W, 400)
-    f:SetFrameStrata("HIGH") -- the game's pop-ups (the link boxes of the Addons step) show over it
+    f:SetFrameStrata("HIGH") -- the game's pop-ups show over it; raised over the game's settings when shown
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -969,11 +969,6 @@ end
 local function Show()
     if not ns.db then
         return
-    end
-    -- opened from the game's settings: they close, or they would cover the guide
-    local panel = _G.SettingsPanel
-    if panel and panel:IsShown() and HideUIPanel then
-        pcall(HideUIPanel, panel)
     end
     langAtStart = langAtStart or (ns.db.language or "auto")
     if not win then

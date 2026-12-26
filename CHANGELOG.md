@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.29.19.13
+
+- Fewer blocked actions: our questions are in windows of our own (needs the newest Monra - Libraries).
+- With a gamepad, the confirmation for Greed on a bind on pickup item is left for you to answer.
+
 ## 4.29.19.12
 
 - Fixed possible Lua errors with values the game hides in combat, and with sorting the loot book.

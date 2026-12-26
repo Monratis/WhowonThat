@@ -235,6 +235,10 @@ function Sync()
             list = {}
         end
     end
+    if MonraPopup and MonraPopup.Asking and MonraPopup.Asking() then -- our own questions too
+        Drop()
+        list = {}
+    end
     Bind(#list > 0 and (focused and "focus" or "offer") or nil)
     Show(list[index])
 end

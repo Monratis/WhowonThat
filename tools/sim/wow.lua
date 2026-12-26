@@ -555,6 +555,8 @@ function Wow.new(opts)
         end
     end
     env.ConfirmLootRoll = function(id, kind) client.confirmed[#client.confirmed + 1] = { id = id, kind = kind } end
+    -- Monra - Libraries' question boxes: here they go to the StaticPopup stand-in of the scenario
+    env.MonraPopup = { Dialogs = {}, Show = function(...) return env.StaticPopup_Show and env.StaticPopup_Show(...) end }
     env.StaticPopup_Hide = function(which, data) client.hiddenPopup = { which = which, data = data } end
     function client.startRoll(id, link, seconds, o)
         local r = o or {}
