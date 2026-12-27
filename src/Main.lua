@@ -11,7 +11,7 @@ local addFilter = ns.addFilter
 -- Settings are per character (WhoWonThatCharDB, ns.db); WhoWonThatDB (ns.accountDB) keeps what the whole account
 -- shares: the run history, the wishlists (by character), boss looks, the newest version heard of, and the template a
 -- new character's settings start from (the last settings used on any character).
-local ACCOUNT_KEYS = { runLog = true, wishlist = true, bossLooks = true, newestVersion = true, charTemplate = true,
+local ACCOUNT_KEYS = { runLog = true, wishlist = true, bossLooks = true, bossLevels = true, newestVersion = true, charTemplate = true,
     conflictMarks = true }
 -- Kept by each character alone, never handed to a new character through the template: the answers about features
 -- another addon does too, and which of those this character was told about (see Conflicts.lua).

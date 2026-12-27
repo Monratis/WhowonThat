@@ -382,7 +382,7 @@ local function RenderHome(list)
                     qstr = SUMMARY_DOT .. ns.CODES.dim .. ns.L("book_quests_done") .. "|r"
                 end
             end
-            card.info:SetText(ns.L("book_card", #BossList(e), MyWins(e.runs)) .. upgrades .. qstr)
+            card.info:SetText(ns.L(#BossList(e) == 1 and "book_card_one" or "book_card", #BossList(e), MyWins(e.runs)) .. upgrades .. qstr)
             card.info:SetTextColor(SOFT_R, SOFT_G, SOFT_B)
         end
         card.line:SetColorTexture(r, g, b, 1)
@@ -420,6 +420,9 @@ local function MakeBossRow()
     b.face = b:CreateTexture(nil, "ARTWORK")
     b.face:SetSize(FACE, FACE)
     b.face:SetPoint("CENTER", b.ring, "CENTER")
+    b.rare = BookArt.MakeRareFrame(b, b.face, FACE)
+    b.level = BookArt.MakeLevelBadge(b)
+    b.level:SetPoint("CENTER", b.ring, "BOTTOMRIGHT", -4, 6)
     b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     b.name:SetPoint("TOPLEFT", FACE + 18, -9)
     b.name:SetJustifyH("LEFT")
@@ -480,6 +483,11 @@ local function RenderBosses(e)
         row:SetSize(INNER_WIDTH, BOSS_ROW)
         row:EnableMouse(true)
         row.face:SetShown(BookArt.SetBossFace(row.face, e.name, e.key, boss.name, boss.npc, boss.look))
+        BookArt.SetLevelBadge(row.level, boss.npc, boss.level, boss.rare)
+        row.rare:SetShown(boss.rare == true)
+        if boss.rare and not BookArt.BossLevel(boss.npc, boss.level) then
+            row.level:Hide() -- the frame says it; no "?" on it
+        end
         local stats = BossStats(e.runs, boss.name, boss.items, bosses)
         local all = {}
         for _, id in ipairs(boss.items) do all[#all + 1] = id end
@@ -702,15 +710,15 @@ end
 local Extra = {} -- the boss page's header and filter bar, the Stats tab (a block of their own below)
 
 local function RenderBoss(e)
-    local items, npc, look = {}, nil, nil
+    local items, npc, look, level, rare = {}, nil, nil, nil, nil
     for _, boss in ipairs(BossList(e)) do
         if SameBoss(boss.name, view.boss) then
-            items, npc, look = boss.items, boss.npc, boss.look
+            items, npc, look, level, rare = boss.items, boss.npc, boss.look, boss.level, boss.rare
         end
     end
     local stats = BossStats(e.runs, view.boss, items, BossList(e))
     local r, g, b = Accent()
-    local y = Extra.BossHeader(e, view.boss, npc, look, stats)
+    local y = Extra.BossHeader(e, view.boss, npc, look, stats, level, rare)
     y = Extra.Strip(e, y, view.boss)
     -- first what your quests need from this boss
     local questItems = BossQuestItems({ name = view.boss, npc = npc })
@@ -1331,7 +1339,7 @@ do
 
     -- The page's heading: the boss's model (or picture), its name, how it went for you and the journal's words on the
     -- fight. Returns the y under it.
-    function Extra.BossHeader(e, name, npc, look, stats)
+    function Extra.BossHeader(e, name, npc, look, stats, level, rare)
         head = head or MakeBossHead()
         local r, g, b = Accent()
         head.shade:Show()
@@ -1367,6 +1375,12 @@ do
         head.name:SetWidth(w)
         head.name:SetText(name)
         head.name:Show()
+        head.level = head.level or BookArt.MakeLevelBadge(content)
+        head.level:SetSize(28, 28)
+        head.level:SetFrameLevel((head.model and head.model:GetFrameLevel() or content:GetFrameLevel()) + 3)
+        head.level:ClearAllPoints()
+        head.level:SetPoint("BOTTOMLEFT", content, "TOPLEFT", 8, -(BOSS_HEAD - 6))
+        BookArt.SetLevelBadge(head.level, npc, level, rare)
         local mine = 0
         for _, s in pairs(stats.items) do
             mine = mine + s.mine
@@ -1465,6 +1479,9 @@ do
             head.face:Hide()
             head.hit:Hide()
             head.map:Hide()
+            if head.level then
+                head.level:Hide()
+            end
             if head.model then
                 head.model:Hide()
             end
@@ -1804,7 +1821,7 @@ Render = function(keepScroll)
     if levels and OutOfRange(e) then
         levels = OUT_COLOR .. levels .. "|r"
     end
-    book.info:SetText((levels and (levels .. SUMMARY_DOT) or "") .. ns.L("book_info", #BossList(e), #e.runs,
+    book.info:SetText((levels and (levels .. SUMMARY_DOT) or "") .. ns.L(#BossList(e) == 1 and "book_info_one" or "book_info", #BossList(e), #e.runs,
         MyWins(e.runs)))
     book.tabRuns.label:SetText(ns.L("book_tab_runs", #e.runs))
     -- the Quests tab is always there: without Quest Tracker Pro it says what that addon would add here
@@ -2331,22 +2348,48 @@ local function OpenDungeon(instanceName)
     if type(instanceName) == "string" and instanceName ~= "" then
         local key = LootTable.KeyOf(instanceName)
         local target = Simple(instanceName)
+        local found
         for _, e in ipairs(Dungeons()) do
             if (key and e.key == key) or (target and (Simple(e.name) == target or (e.key and Simple(e.key) == target))) then
-                view.level, view.dungeon = "bosses", e.name
-                trail = {}
-                Show()
-                return
+                found = e
+                break
             end
+        end
+        -- The name of a dungeon listed by its wings: the wing the player stands in, else the first one.
+        local family = not found and LootTable.FamilyOf(instanceName)
+        if family then
+            local here = ns.RunLog.WingHere()
+            for _, e in ipairs(Dungeons()) do
+                if e.key and LootTable.Family(e.key) == family and (not found or e.key == here) then
+                    found = e
+                end
+            end
+        end
+        if found then
+            view.level, view.dungeon = "bosses", found.name
+            trail = {}
         end
     end
     Show()
 end
 
+-- The key of the dungeon or wing whose table lists the NPC, for clients that name the boss in their own language.
+local function KeyOfNPC(npcID)
+    for _, d in ipairs(npcID and LootTable.List() or {}) do
+        for _, boss in ipairs(LootTable.Dungeon(d.key)) do
+            if boss.npc == npcID then
+                return d.key
+            end
+        end
+    end
+end
+
 -- Opens the book on one boss's page (a quest item it drops, from Quest Tracker Pro); Back leads to its dungeon.
 -- Without that boss in the book: the dungeon's Bosses page.
 local function OpenBoss(instanceName, bossName, npcID)
-    OpenDungeon(instanceName)
+    -- the game names a dungeon of wings as a whole: the boss tells which one
+    local wing = KeyOfNPC(npcID) or type(bossName) == "string" and LootTable.KeyOfBoss(nil, bossName)
+    OpenDungeon(LootTable.IsWing(wing) and wing or instanceName)
     local e = view.level == "bosses" and Find(Dungeons(), view.dungeon)
     if not e then
         return

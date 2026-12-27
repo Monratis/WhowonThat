@@ -82,6 +82,10 @@ for i, entry in ipairs(LAST_BOSSES) do
     end
 end
 
+-- The book lists the two halves of Blackrock Spire apart, and their names do not start with the dungeon's own.
+ORDER["lower blackrock spire"] = ORDER["blackrock spire"]
+ORDER["upper blackrock spire"] = ORDER["blackrock spire"]
+
 for _, set in ipairs(BOSS_SETS) do
     KNOWN_INSTANCES[set[1]] = true
     ORDER[set[1]] = set.order

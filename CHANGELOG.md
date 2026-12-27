@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.29.19.17
+
+- Loot book: every boss has a round badge with its level, coloured by how hard it is for you. Rare bosses get the game's silver dragon frame.
+- Loot book: Scarlet Monastery is split into Graveyard, Library, Armory and Cathedral, and Blackrock Spire into Lower and Upper, each with its own bosses and runs.
+
 ## 4.29.19.16
 
 - Auto Greed on Scourgestones, Dark Runes and Demonic Runes is now on by default (turn it off on the Roll buttons page).

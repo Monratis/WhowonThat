@@ -138,7 +138,7 @@ local function TableBosses(key)
     if not list then
         list = {}
         for _, boss in ipairs(LootTable.Dungeon(key) or {}) do
-            local b = { name = boss[1], npc = boss.npc, look = boss.look, items = {}, simple = Simple(boss[1]) or "" }
+            local b = { name = boss[1], npc = boss.npc, look = boss.look, level = boss.level, rare = boss.rare, items = {}, simple = Simple(boss[1]) or "" }
             for i = 2, #boss do
                 b.items[#b.items + 1] = boss[i]
             end

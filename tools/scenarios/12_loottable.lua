@@ -247,7 +247,13 @@ return {
         local lt = client(w).ns.LootTable
         t.ok(lt.Dungeon("The Deadmines") ~= nil, "The Deadmines")
         t.ok(lt.Dungeon("Deadmines") == lt.Dungeon("The Deadmines"), "same table without 'The'")
-        t.ok(lt.Dungeon("Scarlet Monastery: Library") ~= nil, "a wing gives its dungeon")
+        t.ok(#lt.Dungeon("Scarlet Monastery: Library") == 2, "a wing gives its own bosses")
+        t.ok(#lt.Dungeon("Scarlet Monastery") == 9, "the whole name gives the bosses of every wing")
+        t.ok(lt.DungeonInfo("Scarlet Monastery").maxLevel == 45, "and the whole level range")
+        t.ok(lt.KeyOfRun({ name = "Scarlet Monastery", kills = { { id = 448, name = "Herod" } }, drops = {} })
+            == "scarlet monastery armory", "a run's bosses tell its wing")
+        t.ok(lt.KeyOfRun({ name = "Blackrock Spire", kills = { { name = "General Drakkisath" } }, drops = {} })
+            == "upper blackrock spire", "upper spire by its boss")
         t.ok(lt.Dungeon("Molten Core") == nil, "an unknown dungeon gives nil")
         t.ok(lt.Dungeon(nil) == nil, "no name gives nil")
     end },

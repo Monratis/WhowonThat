@@ -496,6 +496,109 @@ starter:SetScript("OnEvent", function(self)
     end)
 end)
 
+-- ----- boss levels -----
+-- A boss's level comes from the loot table; for a boss it has none for (the Forever dungeons) it is noted when you
+-- target the boss or fight it, and kept in the saved variables.
+local function Levels()
+    if type(WhoWonThatDB) ~= "table" then
+        return {}
+    end
+    if type(WhoWonThatDB.bossLevels) ~= "table" then
+        WhoWonThatDB.bossLevels = {}
+    end
+    return WhoWonThatDB.bossLevels
+end
+
+local function NoteLevel(unit)
+    local guid = UnitGUID and UnitGUID(unit)
+    if not ns.PlainString(guid) then
+        return
+    end
+    local kind, npc = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+    npc = (kind == "Creature" or kind == "Vehicle") and tonumber(npc)
+    local level = npc and ns.LootTable.IsBossNPC(npc) and UnitLevel(unit)
+    if level and ns.PlainNumber(level) and level > 0 then -- (-1: the game hides it behind a skull)
+        Levels()[npc] = level
+    end
+end
+
+local function BossLevel(npc, level)
+    return level or (npc and Levels()[npc]) or nil
+end
+
+local watcher = CreateFrame("Frame")
+for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "ENCOUNTER_START", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }) do
+    pcall(watcher.RegisterEvent, watcher, event)
+end
+watcher:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_TARGET_CHANGED" then
+        NoteLevel("target")
+        return
+    end
+    NoteLevel("target")
+    for i = 1, 5 do
+        NoteLevel("boss" .. i)
+    end
+end)
+
+-- The round badge with a boss's level, coloured by how hard it is for you ("?" while not known).
+local function MakeLevelBadge(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(20, 20)
+    local ring = f:CreateTexture(nil, "BACKGROUND")
+    ring:SetAllPoints()
+    ring:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    ring:SetVertexColor(0.8, 0.65, 0.2, 1)
+    local disc = f:CreateTexture(nil, "BORDER")
+    disc:SetPoint("TOPLEFT", 1.5, -1.5)
+    disc:SetPoint("BOTTOMRIGHT", -1.5, 1.5)
+    disc:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    disc:SetVertexColor(0.04, 0.04, 0.04, 1)
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.text:SetPoint("CENTER", 0, 0)
+    f.ring, f.disc = ring, disc
+    f.dragon = f:CreateTexture(nil, "OVERLAY") -- a rare nobody has seen the level of: the game's silver star
+    f.dragon:SetPoint("TOPLEFT", -2, 2)
+    f.dragon:SetPoint("BOTTOMRIGHT", 2, -2)
+    f.dragon:Hide()
+    return f
+end
+
+-- The silver dragon the game puts around a rare's portrait, sized for a portrait `face` wide.
+local RARE_FRAME = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Silver"
+local function MakeRareFrame(parent, portrait, face)
+    local tex = parent:CreateTexture(nil, "OVERLAY", nil, 1)
+    local scale = face / 58 -- the game's target frame: a portrait of 58 with a dragon of 80 x 79, a little to the right
+    tex:SetSize(80 * scale, 79 * scale)
+    tex:SetPoint("CENTER", portrait, "CENTER", 4 * scale, 0)
+    pcall(tex.SetAtlas, tex, RARE_FRAME)
+    tex:Hide()
+    return tex
+end
+
+local function SetLevelBadge(badge, npc, level, rare)
+    level = BossLevel(npc, level)
+    local dragon = rare and not level and pcall(badge.dragon.SetAtlas, badge.dragon, "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Star")
+    badge.dragon:SetShown(dragon or false)
+    badge.ring:SetShown(not dragon)
+    badge.disc:SetShown(not dragon)
+    badge.text:SetShown(not dragon)
+    if rare then
+        badge.ring:SetVertexColor(0.75, 0.78, 0.82, 1)
+    else
+        badge.ring:SetVertexColor(0.8, 0.65, 0.2, 1)
+    end
+    badge.text:SetText(level and tostring(level) or "?")
+    local color = level and GetQuestDifficultyColor and GetQuestDifficultyColor(level)
+    if color then
+        badge.text:SetTextColor(color.r, color.g, color.b)
+    else
+        badge.text:SetTextColor(0.8, 0.8, 0.8)
+    end
+    badge:Show()
+end
+
 -- ===== shared with the other files =====
 ns.BookArt = { SetDungeonArt = SetDungeonArt, SetBossFace = SetBossFace, BossInfo = BossInfo,
-    OnFaceLearned = OnFaceLearned, Exists = Exists }
+    OnFaceLearned = OnFaceLearned, Exists = Exists,
+    BossLevel = BossLevel, MakeLevelBadge = MakeLevelBadge, SetLevelBadge = SetLevelBadge, MakeRareFrame = MakeRareFrame }
