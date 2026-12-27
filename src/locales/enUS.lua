@@ -499,4 +499,5 @@ ns.locales.enUS = {
     win_theme_tip = "Colours of the addon's windows, from the themes the Monra addons share. Own look: as before. Takes a reload.",
     win_theme_own = "Own look",
     win_theme_follow = "Same as Monra Addons",
+    win_theme_flat = "Flat",
 }

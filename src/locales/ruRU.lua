@@ -494,4 +494,5 @@ ns.locales.ruRU = {
     win_theme_tip = "Цвета окон аддона из общих тем аддонов Monra. Свой вид: как раньше. Требует перезагрузки интерфейса.",
     win_theme_own = "Свой вид",
     win_theme_follow = "Как в Monra Addons",
+    win_theme_flat = "Плоская",
 }

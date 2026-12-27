@@ -108,8 +108,9 @@ if MonraTheme then
     end)
 end
 
--- "monra" (a shared theme), "eui", "elvui", "tukui" or "blizzard"
+-- "flat" (the player's choice), "monra" (a shared theme), "eui", "elvui", "tukui" or "blizzard"
 local function Kind()
+    if ns.db and ns.db.theme == "flat" then return "flat" end
     if Palette() then return "monra" end
     if euiSkin and (type(euiSkin.IsEnabled) ~= "function" or euiSkin.IsEnabled()) then
         return "eui"
@@ -481,7 +482,7 @@ local function Panel(frame)
     local kind = Kind()
     if kind == "eui" and type(euiSkin.Panel) == "function" and EuiPanel(frame) then
         return kind
-    elseif kind == "monra" then
+    elseif kind == "monra" or kind == "flat" then
         FlatPanel(frame)
         return kind
     elseif kind == "elvui" or kind == "tukui" then
@@ -515,18 +516,29 @@ function ns.PadBeside(frame, onCancel)
     })
 end
 
+-- a button that is only a grey cross, white under the mouse
+local function PlainCross(parent)
+    local b = CreateFrame("Button", nil, parent)
+    local x = b:CreateFontString(nil, "OVERLAY")
+    SetFont(x, 18, true)
+    x:SetPoint("CENTER")
+    x:SetText("\195\151") -- the multiplication sign
+    x:SetTextColor(0.8, 0.8, 0.8)
+    b:SetScript("OnEnter", function() x:SetTextColor(1, 1, 1) end)
+    b:SetScript("OnLeave", function() x:SetTextColor(0.8, 0.8, 0.8) end)
+    return b
+end
+
 local function CloseButton(parent)
-    local ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelCloseButton")
+    local kind = Kind()
+    local ok, b = false, nil
+    if kind ~= "flat" and not ns.Brush.On() then
+        ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelCloseButton")
+    end
     if not ok or not b then
-        b = CreateFrame("Button", nil, parent)
-        local x = b:CreateFontString(nil, "OVERLAY")
-        SetFont(x, 14, true)
-        x:SetPoint("CENTER")
-        x:SetText("x")
-        x:SetTextColor(0.8, 0.8, 0.8)
+        b = PlainCross(parent)
     end
     b:SetSize(20, 20)
-    local kind = Kind()
     if kind == "eui" and type(euiSkin.CloseButton) == "function" then
         pcall(euiSkin.CloseButton, b)
     elseif kind == "elvui" then

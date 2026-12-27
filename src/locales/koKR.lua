@@ -494,4 +494,5 @@ ns.locales.koKR = {
     win_theme_tip = "Monra 애드온이 함께 쓰는 테마의 창 색상입니다. 고유 모양: 이전과 같음. 다시 불러오기가 필요합니다.",
     win_theme_own = "고유 모양",
     win_theme_follow = "Monra Addons와 같게",
+    win_theme_flat = "평면",
 }

@@ -494,4 +494,5 @@ ns.locales.ptBR = {
     win_theme_tip = "Cores das janelas do addon, dos temas compartilhados pelos addons Monra. Visual próprio: como antes. Requer recarregar.",
     win_theme_own = "Visual próprio",
     win_theme_follow = "Como Monra Addons",
+    win_theme_flat = "Plano",
 }

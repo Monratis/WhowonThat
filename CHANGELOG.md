@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.29.19.18
+
+- Window theme: new "Flat" choice, a dark panel with a thin edge and a plain cross, without needing another UI addon.
+- Canvas theme: the roll window is painted, with a torn canvas, rows on ink and brush strokes for the bars, the item name and the winner banner; the loot board is painted the same way and the game shows through under its title.
+- Loot board: players with no loot yet show their whole name.
+- Restart the game after this update: it adds new files.
+
 ## 4.29.19.17
 
 - Loot book: every boss has a round badge with its level, coloured by how hard it is for you. Rare bosses get the game's silver dragon frame.

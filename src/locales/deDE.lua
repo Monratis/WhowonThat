@@ -494,4 +494,5 @@ ns.locales.deDE = {
     win_theme_tip = "Farben der Addon-Fenster aus den gemeinsamen Designs der Monra-Addons. Eigenes Aussehen: wie bisher. Erfordert Neuladen.",
     win_theme_own = "Eigenes Aussehen",
     win_theme_follow = "Wie Monra Addons",
+    win_theme_flat = "Flach",
 }

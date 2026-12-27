@@ -10,6 +10,7 @@ local UsableName, Gradient, RollFX = ns.UsableName, ns.Gradient, ns.RollFX
 
 local WINDOW_NAME = "WhoWonThatRollWindow"
 local PAD = 8
+local EDGE = 1 -- painted roll window: its rows and wash use the whole window
 local DEFAULT_W, MIN_W, MAX_W = 300, 220, 600 -- the width can be dragged at the lower right corner
 local FOOT = 12             -- bottom margin: room for the resize grip under the last row
 local ROLL_HEAD = 74        -- item icon, item name, item details, status line and the timer bar
@@ -406,6 +407,11 @@ local function MakeRollRow(parent)
     row.from:SetPoint("RIGHT", row.num, "LEFT", -3, 0)
     row.tie = Text(row, ns.SIZE.tiny, true)   -- the TIE badge after the name
     row.tie:SetTextColor(ns.RGB("near"))
+    row.painted = ns.Brush.On()
+    row.wide = row.painted and not parent -- a settings picture keeps its own width
+    if row.painted then
+        ns.Brush.Row(row, METER_H + 6)
+    end
     return row
 end
 
@@ -446,6 +452,10 @@ local function MakeBoardRow()
     row.value:SetPoint("RIGHT", -6, 0)
     row.value:SetJustifyH("RIGHT")
     row.valueBg:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+    row.painted = ns.Brush.On()
+    if row.painted then
+        ns.Brush.BoardRow(row, 5)
+    end
     return row
 end
 
@@ -571,7 +581,7 @@ local function ApplyWidth(w)
     rp.details:SetWidth(INNER - ICON - 8 - 50)
     rp.status:SetWidth(INNER - 12)
     rp.win:SetWidth(INNER - 12)
-    rp.qglow:SetWidth(W - 4)
+    rp.qglow:SetWidth(W - (rp.nameStroke and 2 * EDGE or 4))
     rp.timerBg:SetWidth(INNER)
     rp.strip:SetWidth(INNER)
     rp.selfSep:SetWidth(INNER)
@@ -641,6 +651,9 @@ local function HideWindow(fade)
 end
 
 local function SetMode(m)
+    if win and ns.Brush then
+        ns.Brush.SeeThrough(win, m == "board")
+    end
     if mode == m then
         return
     end
@@ -651,6 +664,15 @@ local function SetMode(m)
         RW.HideQueue()
     end
     Play(m == "roll" and win.rollPane.fadeIn or win.boardPane.fadeIn)
+end
+
+-- the header's wash of the item's quality: flat, or under the painted look fading to the right
+local function PaintWash(rp, look, alpha)
+    if rp.nameStroke then
+        Gradient(rp.qglow, "HORIZONTAL", look.r, look.g, look.b, math.min(1, alpha * 2), look.r, look.g, look.b, 0)
+    else
+        rp.qglow:SetColorTexture(look.r, look.g, look.b, alpha)
+    end
 end
 
 local function BuildRollPane(rp)
@@ -776,6 +798,14 @@ local function BuildRollPane(rp)
     rp.topR:SetPoint("TOPLEFT", rp, "TOP", 0, -3)
     rp.topR:SetPoint("TOPRIGHT", -3, -3)
     rp.topR:SetHeight(2)
+    if ns.Brush.On() then -- a stroke under the item's name and one under the state, in place of the plates
+        rp.qglow:SetPoint("TOPLEFT", EDGE, -EDGE)
+        rp.nameStroke = ns.Brush.Stroke(rp, "BACKGROUND", 4)
+        rp.statusStroke = ns.Brush.Stroke(rp, "BACKGROUND", 4)
+        rp.strip:SetColorTexture(0, 0, 0, 0)
+        rp.topL:SetAlpha(0) -- a straight line has no place on a torn edge
+        rp.topR:SetAlpha(0)
+    end
     rp.fadeIn = NewAnim(rp)
     if rp.fadeIn then
         local a = AddAnim(rp.fadeIn, "Alpha", 0.18)
@@ -856,8 +886,11 @@ local function BuildBoardPane(bp)
     bp.line:SetPoint("TOPLEFT", PAD, -(BOARD_HEAD - 4))
     bp.line:SetSize(INNER, 1)
     bp.hint = Text(bp, ns.SIZE.small)
-    bp.hint:SetJustifyH("LEFT")
+    bp.hint:SetJustifyH("CENTER")
     bp.hint:SetWidth(INNER - 8)
+    if ns.Brush.On() then
+        bp.titleStroke = ns.Brush.Stroke(bp, "BACKGROUND", 4, nil, nil, nil, 0.5)
+    end
     bp.fadeIn = MakePop(bp, 1, 0.2)
 end
 
@@ -925,6 +958,12 @@ local function BuildWindow()
         end
     end)
     f.themeKind = Theme.Panel(f)
+    if ns.Brush.On() then
+        for _, region in ipairs({ f:GetRegions() }) do
+            region:SetAlpha(0) -- the flat panel under the canvas
+        end
+        ns.Brush.Window(f)
+    end
 
     f.rollPane = CreateFrame("Frame", nil, f)
     f.rollPane:SetAllPoints()
@@ -1003,9 +1042,13 @@ end
 
 -- ===== roll mode rendering =====
 -- `top`: the highest number of the roll's range (100, or e.g. 10 for a "/roll 10" under Master Loot)
-local function FillWidth(roll, top)
+local function Span(row)
+    return row.wide and W - 2 * EDGE or INNER
+end
+
+local function FillWidth(row, roll, top)
     top = (top and top > 0) and top or 100
-    return math.max(1, INNER * math.min(roll, top) / top)
+    return math.max(1, Span(row) * math.min(roll, top) / top)
 end
 
 -- A bar in a deep shade of the player's class color: the name on top is drawn in the full class color, so it
@@ -1022,12 +1065,12 @@ end
 local function PaintFill(row, p, width, winner)
     local r, g, b = BarColor(p)
     local s = winner and 1 or 0.78
-    local w = math.max(1, math.min(INNER, width))
-    row.fill:SetColorTexture(r * s, g * s, b * s, 1)
+    local w = math.max(1, math.min(Span(row), width))
+    ns.Brush.Plate(row.fill, r * s, g * s, b * s, 1, row.painted) -- a painted bar is a stroke, with no edge
     row.fill:SetWidth(w)
     row.fill:Show()
     row.cap:SetColorTexture(r, g, b, winner and 1 or 0.8)
-    row.cap:Show()
+    row.cap:SetShown(not row.painted)
 end
 
 local function HideFill(row)
@@ -1037,7 +1080,7 @@ end
 
 local function PlaceRow(row)
     row:ClearAllPoints()
-    row:SetPoint("TOPLEFT", win.rollPane, "TOPLEFT", PAD + (row.dx or 0), -row.y)
+    row:SetPoint("TOPLEFT", win.rollPane, "TOPLEFT", (row.wide and EDGE or PAD) + (row.dx or 0), -row.y)
 end
 
 -- ===== class effects: each of WoW Forever's classes lands its bar in its own way =====
@@ -1118,7 +1161,7 @@ end
 -- One frame of a landed bar's effect; false once it is over (the bar is then left as PaintRollRow drew it).
 local function ClassFX(row, p, now, winner)
     local t = (now - row.fxStart) / FX_TIME
-    local targetW = FillWidth(p.roll, p.rollTop)
+    local targetW = FillWidth(row, p.roll, p.rollTop)
     if t >= 1 then
         row.fxStart = nil
         row.fillFrom = nil
@@ -1296,7 +1339,7 @@ function Rarity.Fate(row, fate)
             RollFX.ShowEdge(row.goldEdge, true, 0.6, 0.12, 0.1, 0.85)
         else
             RollFX.ShowEdge(row.goldEdge, false)
-            row.numBg:SetColorTexture(0, 0, 0, 0.35)
+            ns.Brush.Plate(row.numBg, 0, 0, 0, row.painted and 0.6 or 0.35, row.painted)
         end
     end
     for _, icon in ipairs({ row.cls, row.choice }) do
@@ -1305,10 +1348,10 @@ function Rarity.Fate(row, fate)
         end
     end
     if fate == "gold" then
-        row.numBg:SetColorTexture(0.78, 0.4, 0, 0.95)
+        ns.Brush.Plate(row.numBg, 0.78, 0.4, 0, 0.95, row.painted)
         row.num:SetTextColor(1, 0.97, 0.75)
     elseif fate == "ash" then
-        row.numBg:SetColorTexture(0.22, 0.03, 0.03, 0.95)
+        ns.Brush.Plate(row.numBg, 0.22, 0.03, 0.03, 0.95, row.painted)
         row.num:SetTextColor(1, 0.45, 0.4)
     end
 end
@@ -1360,11 +1403,12 @@ local function PaintRollRow(row, p, d, leader, index)
         if p.isSelf then
             row.bg:SetColorTexture(ar, ag, ab, 0.07)
         else
-            row.bg:SetColorTexture(1, 1, 1, index % 2 == 0 and 0.035 or 0.012)
+            -- a painted row stands on its ink, with no grey wash over it
+            row.bg:SetColorTexture(1, 1, 1, row.painted and 0 or (index % 2 == 0 and 0.035 or 0.012))
         end
     end
-    row:SetWidth(INNER)
-    local nameW = INNER - 132
+    row:SetWidth(Span(row))
+    local nameW = Span(row) - 132
     SetName(row, p.full, p.class, nameW)
     if isWinner then
         row.cls:Hide()
@@ -1431,10 +1475,13 @@ local function PaintRollRow(row, p, d, leader, index)
     HideFill(row)
     local hasNumber = not passed and (p.shown and RW.Rolls(p) or p.revealAt ~= nil or RW.IdleSpin(p, d))
     row.numBg:SetShown(hasNumber)
+    if row.numLine then
+        row.numLine:SetShown(hasNumber)
+    end
     row.track:SetShown(hasNumber)
     for i, tick in ipairs(row.ticks) do
         tick:ClearAllPoints()
-        tick:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", math.floor(INNER * i / 4), 0)
+        tick:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", math.floor(Span(row) * i / 4), 0)
         tick:SetShown(hasNumber)
     end
     if not row.fxStart then
@@ -1463,7 +1510,7 @@ local function PaintRollRow(row, p, d, leader, index)
             end
         end
         if not row.fxStart then
-            PaintFill(row, p, FillWidth(p.roll, p.rollTop), isWinner)
+            PaintFill(row, p, FillWidth(row, p.roll, p.rollTop), isWinner)
         end
         -- The result never waits for the drum: the number just drops into its place. A decided roll drops its
         -- rows one right after another, the winner (on top) first.
@@ -1497,8 +1544,16 @@ local function PaintRollRow(row, p, d, leader, index)
     end
     row.edge:SetShown(isWinner or (leader == p and not d.celebrated))
     row.edge:SetColorTexture(mr, mg, mb, 0.9)
+    if row.painted then
+        row.winLine:SetShown(isWinner and true or false)
+        row.winLine:SetVertexColor(mr, mg, mb, 0.95)
+    end
     if isWinner then
-        row.glow:SetColorTexture(mr, mg, mb, 0.14)
+        if row.painted then -- lit from the left
+            Gradient(row.glow, "HORIZONTAL", mr, mg, mb, 0.5, mr, mg, mb, 0)
+        else
+            row.glow:SetColorTexture(mr, mg, mb, 0.14)
+        end
         row.glow:Show()
     else
         row.glow:Hide()
@@ -1516,7 +1571,7 @@ local function PaintRollRow(row, p, d, leader, index)
     if fate then
         row.glow:Hide() -- the quality color over the gold or the ash would turn it muddy
     end
-    local outline = not fate and isWinner and d.look and d.look.tier.outline
+    local outline = not fate and not row.painted and isWinner and d.look and d.look.tier.outline
     if outline then
         RollFX.ShowEdge(row.outline, true, d.look.fr, d.look.fg, d.look.fb, outline)
     else
@@ -1789,7 +1844,7 @@ function RenderRoll()
     else
         rp.status:SetText(state)
     end
-    rp.qglow:SetColorTexture(look.r, look.g, look.b, tier.wash * 0.55)
+    PaintWash(rp, look, tier.wash * 0.55)
     rp.iconGlow:SetShown(rp.iconGlow.ok and tier.iconGlow == true)
     if not d.celebratedAt then
         rp.iconGlow:SetVertexColor(look.r, look.g, look.b, 0.45)
@@ -1898,8 +1953,16 @@ function RenderRoll()
     end
     local cut = math.max(0, #order - shownCount)
     rp.more:SetText(cut > 0 and (MUTED .. "+" .. cut .. "|r") or "")
-    win:SetHeight(ROLL_HEAD + math.max(shownCount, 1) * ROW_H + (pinnedSelf and SELF_GAP or 0) + FOOT
+    -- painted, the last row sits at the window's bottom edge
+    win:SetHeight(ROLL_HEAD + math.max(shownCount, 1) * ROW_H + (pinnedSelf and SELF_GAP or 0)
+        + (rp.nameStroke and EDGE + 1 or FOOT)
         + (cut > 0 and 10 or 0))
+    if rp.nameStroke then
+        local look = d.look
+        rp.nameStroke:SetVertexColor(look.r, look.g, look.b, 0.6)
+        ns.Brush.Under(rp.nameStroke, rp.name, 24, 36)
+        ns.Brush.Under(rp.statusStroke, won and rp.win or rp.status, STRIP_H + 8, 70)
+    end
     Rarity.CheckBanners(d)
     StartAnimating()
 end
@@ -2039,6 +2102,10 @@ function RenderBoard()
     local fresh = #RW.results > (bp.seen or 0)
     bp.seen = #RW.results
     local y = BOARD_HEAD
+    local half = false -- painted: players with nothing yet stand two to a line
+    if bp.titleStroke then
+        ns.Brush.Under(bp.titleStroke, bp.title, 26, 60)
+    end
     for i, e in ipairs(players) do
         local n = #e.items
         local h = n > 0 and BOARD_ROW_H or BOARD_SLIM_H
@@ -2050,7 +2117,7 @@ function RenderBoard()
             row.edge:SetColorTexture(ar, ag, ab, 0.85)
             row.edge:Show()
         else
-            row.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.045 or 0.02)
+            row.bg:SetColorTexture(1, 1, 1, row.painted and 0 or (i % 2 == 0 and 0.045 or 0.02))
             row.edge:Hide()
         end
         SetClassIcon(row.cls, e.class)
@@ -2060,13 +2127,41 @@ function RenderBoard()
         row.crown:SetShown(e == leader)
         row.nameInline = n == 0 -- a thin line has no room for a surname underneath
         row.nameDy = n == 0 and 0 or 5
-        SetName(row, e.full, e.class, nameCol - 34)
+        -- no loot, no icons beside the name: the whole line is free for the name and surname
+        local room = n == 0 and INNER - 36 or nameCol - 34
+        local pair = false
+        if row.painted and n == 0 then
+            local whole = math.floor((INNER - 6) / 2)
+            SetName(row, e.full, e.class, whole - 34)
+            -- the second of a pair goes beside the first; a name too long for half a line keeps a whole one
+            pair = (row.name:GetStringWidth() or 0) + 4 < whole - 30
+            if pair then
+                room = whole - 34
+                row:SetWidth(whole)
+                if half then
+                    y = y - h
+                    row:ClearAllPoints()
+                    row:SetPoint("TOPLEFT", bp, "TOPLEFT", PAD + whole + 6, -y)
+                end
+            end
+        end
+        SetName(row, e.full, e.class, room)
+        if row.painted and n == 0 then
+            row.surname:SetShown(not pair and row.surname:IsShown())
+        end
+        half = pair and not half
+        if row.painted then
+            row.lead:SetShown(e == leader)
+            row.lead:SetSize(nameCol, h - 10)
+            row.selfLine:SetShown(e.isSelf and n > 0 or false)
+        end
         row:SetAlpha(n == 0 and not e.isSelf and 0.6 or 1) -- players with no loot step back
         row.track:SetShown(n > 0)
         row.share:SetShown(Weight(e) > 0)
         if n > 0 then
             local color = ns.ClassColor(e.class)
-            row.share:SetColorTexture(color and color.r or 0.6, color and color.g or 0.6, color and color.b or 0.6, 0.9)
+            ns.Brush.Plate(row.share, color and color.r or 0.6, color and color.g or 0.6, color and color.b or 0.6, 0.9,
+                row.painted)
             row.share:SetWidth(math.max(1, INNER * Weight(e) / most))
         end
         -- what the loot is worth, when prices are on (the icons already say how many)
@@ -2079,7 +2174,7 @@ function RenderBoard()
         else
             row.value:SetText("")
         end
-        row.valueBg:SetShown(value and true or false)
+        row.valueBg:SetShown(value and not row.painted and true or false)
         local fit = math.max(1, math.floor((INNER - nameCol - 6 - valueW + TILE_GAP) / (tile + TILE_GAP)))
         local show = n > fit and math.max(1, fit - 1) or n
         for k = 1, show do
@@ -2149,9 +2244,9 @@ local function Tick(self, elapsed)
             -- animation: on this client an animated gradient texture loses its colors and flashes white.
             busy = true
             local a = look.tier.wash * (0.6 + 0.2 * (math.sin(now * 1.75) + 1))
-            rp.qglow:SetColorTexture(look.r, look.g, look.b, a * 0.55)
+            PaintWash(rp, look, a * 0.55)
         elseif look and look.tier.breathe and not rp.qglowSettled then
-            rp.qglow:SetColorTexture(look.r, look.g, look.b, look.tier.wash * 0.55)
+            PaintWash(rp, look, look.tier.wash * 0.55)
             rp.qglowSettled = true
         end
         if not d.done then

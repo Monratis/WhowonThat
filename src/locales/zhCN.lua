@@ -494,4 +494,5 @@ ns.locales.zhCN = {
     win_theme_tip = "插件窗口的颜色，来自 Monra 插件共用的主题。自身外观：与以前相同。需要重载界面。",
     win_theme_own = "自身外观",
     win_theme_follow = "与 Monra Addons 相同",
+    win_theme_flat = "扁平",
 }

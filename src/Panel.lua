@@ -595,7 +595,8 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
 
     Header(main, L("hdr_look"))
     if MonraTheme then
-        local themes = { { "own", L("win_theme_own") }, { "monra_follow", L("win_theme_follow") } }
+        local themes = { { "own", L("win_theme_own") }, { "monra_follow", L("win_theme_follow") },
+            { "flat", L("win_theme_flat") } }
         for _, id in ipairs(MonraTheme.ORDER) do themes[#themes + 1] = { id, MonraTheme.THEMES[id].name } end
         local theme = AddChoice(main, "theme", L("win_theme"), L("win_theme_tip"), themes, function()
             ns.Print(L("win_theme_tip"))

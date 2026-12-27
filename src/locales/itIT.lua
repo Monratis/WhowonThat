@@ -494,4 +494,5 @@ ns.locales.itIT = {
     win_theme_tip = "Colori delle finestre dell'addon, dai temi condivisi degli addon Monra. Aspetto proprio: come prima. Richiede il ricaricamento.",
     win_theme_own = "Aspetto proprio",
     win_theme_follow = "Come Monra Addons",
+    win_theme_flat = "Piatto",
 }
