@@ -134,6 +134,14 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
             ns.db.autoJunk = true
             ns.db.autoDefaultsOn = true
         end
+        -- 4.29.19.16: the roll on scourgestones and runes is on by default; players still on the old default (off,
+        -- 4.29.19.15) get it once, a later choice sticks.
+        if ns.db.autoRunesDefault ~= true then
+            if ns.db.autoRunes == "off" then
+                ns.db.autoRunes = DEFAULTS.autoRunes
+            end
+            ns.db.autoRunesDefault = true
+        end
         if type(ns.db.autoDelay) ~= "number" or ns.db.autoDelay < 3 or ns.db.autoDelay > 60 then
             ns.db.autoDelay = DEFAULTS.autoDelay
         end

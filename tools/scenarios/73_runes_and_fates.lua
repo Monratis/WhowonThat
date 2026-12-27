@@ -35,11 +35,11 @@ end
 local IDS = { CORRUPTOR, DARK_RUNE, DEMONIC, OTHER }
 
 return {
-    { "runes rule: off by default", function(w, t)
+    { "runes rule: Greed by default", function(w, t)
         local me = group(w)
-        t.eq(me.ns.db.autoRunes, "off")
+        t.eq(me.ns.db.autoRunes, "greed")
         local got = rolled(w, me, { CORRUPTOR })
-        t.eq(got[1], nil)
+        t.eq(got[1], 2)
         t.eq(#me.errors, 0)
     end },
     { "runes rule: Greed on them whatever their value, nothing else", function(w, t)
@@ -50,6 +50,15 @@ return {
         t.eq(got[3], 2, "Demonic Rune")
         t.eq(got[4], nil, "another item")
         t.eq(#me.errors, 0)
+    end },
+    { "runes rule: the old default (off) is switched on once, a later off stays", function(w, t)
+        local me = group(w, { autoRunes = "off" })
+        t.eq(me.ns.db.autoRunes, "greed")
+        local kept = w:addClient({ name = "Kept", class = "MAGE",
+            savedVariables = { autoRunes = "off", autoRunesDefault = true } })
+        w:advance(1)
+        t.eq(kept.ns.db.autoRunes, "off")
+        t.eq(#me.errors + #kept.errors, 0)
     end },
     { "runes rule: Pass when chosen", function(w, t)
         local me = group(w, { autoRunes = "pass" })

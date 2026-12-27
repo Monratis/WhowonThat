@@ -70,7 +70,7 @@ local DEFAULTS = {
     autoGreedBelow = 100, -- auto Greed on items worth less than this many silver (0 = off); never auto Need
     autoJunk = true,    -- auto Greed on materials, gems, consumables and gear below the item level you wear
     autoMarkedJunk = "greed", -- with Monra UI: auto roll on items marked as junk there: "off", "greed" or "pass"
-    autoRunes = "off",  -- auto roll on scourgestones and dark / demonic runes: "off", "greed" or "pass"
+    autoRunes = "greed", -- auto roll on scourgestones and dark / demonic runes: "off", "greed" or "pass"
     autoDelay = 20,     -- seconds the countdown on a button runs before an auto roll is made
     masterLootAlert = true, -- warn when the group turns Master Loot on or off (and on joining a group that uses it)
 }

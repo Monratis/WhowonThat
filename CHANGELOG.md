@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.19.16
+
+- Auto Greed on Scourgestones, Dark Runes and Demonic Runes is now on by default (turn it off on the Roll buttons page).
+
 ## 4.29.19.15
 
 - New auto roll rule: Greed or Pass on Scourgestones, Dark Runes and Demonic Runes, whatever they are worth. Off by default.
