@@ -1933,6 +1933,7 @@ ns.RollWindow = {
     OnChatLoot = Tie.OnChatLoot, Skipped = Skipped,
     SoloLooted = SoloLooted, MasterLooted = MasterLooted, MasterAnnounce = MasterAnnounce, MasterRoll = MasterRoll,
     SetEnabled = SetEnabled, Open = Open, Toggle = Toggle, ResetPos = ResetPos, Demo = OneDemo, Show = Show,
+    StopBanners = RW.StopBanners,
 }
 -- used by Movers.lua
 ns.EnsureRollWindow, ns.RollWindowPreview, ns.PlaceRollWindow = EnsureWindow, Preview, RW.Place

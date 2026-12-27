@@ -470,6 +470,7 @@ function Pages.window(p)
         { 5, L("rw_fade_seconds", 5) }, { 10, L("rw_fade_seconds", 10) }, { 20, L("rw_fade_seconds", 20) },
         { 30, L("rw_fade_seconds", 30) }, { 0, L("rw_fade_never") },
     }, WindowOn)
+    Check(p, "rollFates", L("fates_opt"), L("fates_opt_tip"))
     Check(p, "chatLine", L("chat_line_opt"), L("chat_line_opt_tip"))
     AccentSwatches(p)
     p.y = p.y - 6
@@ -490,6 +491,9 @@ function Pages.buttons(p)
         { "off", L("off") }, { "greed", L("auto_greed") }, { "pass", L("auto_pass") },
     })
     Check(p, "autoJunk", L("auto_junk"), L("auto_junk_tip", ns.AutoRoll.Delay()) .. "\n\n" .. L("auto_crate_note"))
+    Choice(p, "autoRunes", L("auto_runes"), L("auto_runes_tip", ns.AutoRoll.Delay()), {
+        { "off", L("off") }, { "greed", L("auto_greed") }, { "pass", L("auto_pass") },
+    })
     Choice(p, "autoGreedBelow", L("auto_cheap"), L("auto_cheap_tip", ns.AutoRoll.Delay()), {
         { 0, ns.SilverOrOff(0) }, { 20, ns.SilverOrOff(20) }, { 50, ns.SilverOrOff(50) }, { 100, ns.SilverOrOff(100) },
     })

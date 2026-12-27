@@ -49,6 +49,11 @@ end
 -- never behave differently.
 local ON_CHANGE = {
     minimapButton = function() SummaryCall(ns.MinimapButton.Apply) end,
+    rollFates = function()
+        if ns.db.rollFates == false then
+            SummaryCall(ns.RollWindow.StopBanners) -- an alert already up goes too
+        end
+    end,
     rollWindow = function()
         SummaryCall(ns.RollWindow.SetEnabled, ns.db.rollWindow)
         SummaryCall(ns.LootFrames.Apply) -- the roll buttons and the toast need the roll window
@@ -623,6 +628,8 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
     end
     Under(AddPicture(window, "rollReels", L("reels_pick"), L("reels_opt"), L("reels_tip"),
         EffectChoices("reels", "reels")), windowInit, WindowOn)
+    Under(AddPicture(window, "rollFates", L("fates_opt"), L("fates_opt"), L("fates_opt_tip"),
+        EffectChoices("fates", "fates"), ON_CHANGE.rollFates), windowInit, WindowOn)
     AddButton(window, L("rw_reset_name"), L("rw_reset"), function() SummaryCall(ns.RollWindow.ResetPos) end,
         L("rw_reset_tip"))
     -- sounds: the list and the playing are Monra - Libraries'; picking one plays it
@@ -656,6 +663,11 @@ local function RegisterPanel(api) -- api: fill the Monra Addons hub instead of t
         { "pass", L("auto_pass"), "" },
     }))
     UnderButtons(AddBool(buttons, "autoJunk", L("auto_junk"), L("auto_junk_tip", ns.AutoRoll.Delay()) .. "\n\n" .. L("auto_crate_note")))
+    UnderButtons(AddChoice(buttons, "autoRunes", L("auto_runes"), L("auto_runes_tip", ns.AutoRoll.Delay()), {
+        { "off", L("off"), "" },
+        { "greed", L("auto_greed"), "" },
+        { "pass", L("auto_pass"), "" },
+    }))
     -- items marked as junk in Monra Bag System: only offered with that addon (or once it is on and the addon is gone)
     if ns.AutoRoll.MarkedJunkOffered() then
         UnderButtons(AddChoice(buttons, "autoMarkedJunk", L("auto_marked"), L("auto_marked_tip", ns.AutoRoll.Delay()), {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.29.19.15
+
+- New auto roll rule: Greed or Pass on Scourgestones, Dark Runes and Demonic Runes, whatever they are worth. Off by default.
+- New option to switch off the highlight and alert for a roll of 100 or of 1.
+
 ## 4.29.19.14
 
 - Fewer blocked actions: the game's bind on pickup prompt is closed for you only when no other popup is up.

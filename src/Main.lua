@@ -103,6 +103,9 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if ns.db.autoMarkedJunk ~= "off" and ns.db.autoMarkedJunk ~= "greed" and ns.db.autoMarkedJunk ~= "pass" then
             ns.db.autoMarkedJunk = DEFAULTS.autoMarkedJunk
         end
+        if ns.db.autoRunes ~= "off" and ns.db.autoRunes ~= "greed" and ns.db.autoRunes ~= "pass" then
+            ns.db.autoRunes = DEFAULTS.autoRunes
+        end
         if type(ns.db.autoGreedBelow) ~= "number" or ns.db.autoGreedBelow < 0 then
             ns.db.autoGreedBelow = 0
         end

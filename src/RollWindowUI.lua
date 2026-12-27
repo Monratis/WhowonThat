@@ -1507,7 +1507,11 @@ local function PaintRollRow(row, p, d, leader, index)
         row.landed = nil
         RollFX.StopDrum(row)
     end
-    local fate = (Rarity.Rolled(p, 100) and "gold") or (Rarity.Rolled(p, 1) and "ash") or nil
+    local fates = d.fates -- a settings picture shows its own choice
+    if fates == nil then
+        fates = ns.db.rollFates ~= false
+    end
+    local fate = fates and ((Rarity.Rolled(p, 100) and "gold") or (Rarity.Rolled(p, 1) and "ash")) or nil
     Rarity.Fate(row, fate)
     if fate then
         row.glow:Hide() -- the quality color over the gold or the ash would turn it muddy
@@ -1742,9 +1746,9 @@ function Rarity.CheckBanner(d, number, key, h, found)
     Rarity.Announce({ banner = h, drop = d, steps = steps })
 end
 
--- Always on: a roll of 100 and a roll of 1 are not something to switch off. Silent: the picture is enough.
+-- On unless the player turned it off. Silent: the picture is enough.
 function Rarity.CheckBanners(d)
-    if d.dismissed then -- the player closed the window on this roll: nothing may pop up for it
+    if d.dismissed or ns.db.rollFates == false then -- the player closed the window on this roll: nothing may pop up for it
         return
     end
     Rarity.CheckBanner(d, 100, "hundred", win.hundred, Rarity.Found(d, 100))
@@ -2454,16 +2458,65 @@ end
 local SAMPLE_ITEM = "|cffa335ee|Hitem:12640::::::::::::::|h[Lionheart Helm]|h|r"
 local SAMPLE_ROLLS = { { "Brakk", "WARRIOR", 87 }, { "Seluna", "PRIEST", 54 }, { "Rax", "ROGUE", 28 } }
 
--- The numbers keep turning (or, off, just change). Returns the frame and its height, scaled to `width`.
-local function SamplePicture(parent, width, _, on)
+local FATE_ROLLS = { { "Brakk", "WARRIOR", 100 }, { "Seluna", "PRIEST", 54 }, { "Rax", "ROGUE", 1 } }
+
+-- The two alerts of a 100 and of a 1, drawn and animated by the same code as over the game, side by side and played
+-- over and over. Returns their strip and its height.
+local function SampleAlerts(parent, width)
+    local W_, H_, ROOM = 302, 119, 150 -- the alert, and the room its ring takes
+    local strip = CreateFrame("Frame", nil, parent)
+    local scale = math.min(1, width / (2 * W_))
+    local height = math.ceil(ROOM * scale)
+    strip:SetSize(width, height)
+    if strip.SetClipsChildren then
+        strip:SetClipsChildren(true) -- the coins stay inside the picture
+    end
+    local alerts = {}
+    for i, spec in ipairs({ { false, "hundred", "Brakk", "100" }, { true, "one", "Rax", "1" } }) do
+        local slot = CreateFrame("Frame", nil, strip)
+        slot:SetScale(scale)
+        slot:SetSize(W_, ROOM)
+        slot:SetPoint("TOPLEFT", strip, "TOPLEFT", (i - 1) * W_, 0)
+        local frame = CreateFrame("Frame", nil, slot)
+        local h = RollFX.NewHundred(frame, function(size)
+            local fs = frame:CreateFontString(nil, "OVERLAY")
+            Theme.SetFont(fs, size, true)
+            fs:SetWordWrap(false)
+            return fs
+        end, spec[1])
+        frame:SetSize(W_, H_)
+        frame:SetPoint("CENTER", slot, "CENTER")
+        RollFX.StartHundred(h, L("rw_" .. spec[2]), L("rw_" .. spec[2] .. "_by", spec[3]), 1, true, nil, spec[4])
+        alerts[i] = h
+    end
+    strip:SetScript("OnUpdate", function()
+        local now = GetTime()
+        for _, h in ipairs(alerts) do
+            if not h.at or now - h.at >= 3.5 then
+                h.at = now -- again, before it starts to fade away
+            end
+            RollFX.StepHundred(h, now, H_)
+        end
+    end)
+    return strip, height
+end
+
+-- "reels": the numbers keep turning (or, off, just change). "fates": a 100, an ordinary roll and a 1, with or
+-- without their gold and ash. Returns the frame and its height, scaled to `width`.
+local function SamplePicture(parent, width, kind, on)
     local holder = CreateFrame("Frame", nil, parent)
     local full = DEFAULT_W - 2 * PAD
-    local height = #SAMPLE_ROLLS * ROW_H
+    local fates = kind == "fates"
+    local rolls = fates and FATE_ROLLS or SAMPLE_ROLLS
+    local height = #rolls * ROW_H
     local scale = math.min(1, width / full)
     holder:SetScale(scale)
     holder:SetSize(full, height)
     local d = { item = SAMPLE_ITEM, list = {}, done = true }
-    for i, s in ipairs(SAMPLE_ROLLS) do
+    if fates then
+        d.fates = on
+    end
+    for i, s in ipairs(rolls) do
         d.list[i] = { full = s[1], short = s[1], class = s[2], order = i, shown = true, revealAt = 0,
             st = ns.STATE_INFO[ns.ROLL_STATE.NeedMainSpec], roll = s[3] }
     end
@@ -2479,6 +2532,26 @@ local function SamplePicture(parent, width, _, on)
         rows[i] = row
     end
     W, INNER = keepW, keepInner
+    if fates then -- still: the numbers are the point, and only the gold breathes
+        holder:SetScript("OnUpdate", function()
+            for _, row in ipairs(rows) do
+                if row.goldOn then
+                    Rarity.PaintGold(row, 0.5 + 0.5 * math.sin(GetTime() * 3))
+                end
+            end
+        end)
+        local rowsHeight = math.ceil(height * scale)
+        if not on then
+            return holder, rowsHeight
+        end
+        local box = CreateFrame("Frame", nil, parent)
+        holder:SetParent(box)
+        holder:SetPoint("TOP", box, "TOP")
+        local strip, stripHeight = SampleAlerts(box, width)
+        strip:SetPoint("TOP", box, "TOP", 0, -(rowsHeight + 6))
+        box:SetSize(width, rowsHeight + 6 + stripHeight)
+        return box, rowsHeight + 6 + stripHeight
+    end
     local wait = 0
     holder:SetScript("OnUpdate", function(_, elapsed)
         wait = wait - elapsed

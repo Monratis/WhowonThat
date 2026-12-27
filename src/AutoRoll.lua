@@ -5,6 +5,7 @@
 --    and miscellaneous odds and ends, Forever's supply crates (Waylaid Supplies), and gear at least JUNK_ILVL_GAP item
 --    levels below what you wear in every slot it fits: Greed.
 --  * Items marked as junk in Monra Bag System (only with that addon): Greed or Pass.
+--  * Scourgestones and Dark / Demonic Runes (RUNES below): Greed or Pass, whatever they are worth.
 -- The addon never rolls Need for you. An auto roll waits Delay() seconds (a setting) with a countdown on its button,
 -- so the player can still pick by hand; the countdown is drawn and fired by LootFrames. Items on the wishlist are always
 -- left to the player, and so are recipes for a profession you have and do not know yet, and Pawn upgrades, unless you would never wear the item (wrong class or spec). A Greed on a bind on pickup item (the game asks to bind) is only made for
@@ -44,6 +45,18 @@ local function IsCrate(link)
         end
     end
     return false
+end
+
+-- What the "runes" rule names, by item ID: Minion's, Invader's and Corruptor's Scourgestone, Demonic Rune, Dark Rune.
+local RUNES = { [12840] = true, [12841] = true, [12843] = true, [12662] = true, [20520] = true }
+
+-- The roll the rule makes ("greed" or "pass") for this item, or nil.
+local function RuneRule(link)
+    local choice = ns.db and ns.db.autoRunes
+    if (choice == "greed" or choice == "pass") and RUNES[tonumber(link:match("|Hitem:(%d+)")) or 0] then
+        return choice
+    end
+    return nil
 end
 
 -- How many item levels below your gear an item has to be to count as junk: a few levels mean little next to its
@@ -274,8 +287,20 @@ local function Pick(link, info)
     if not (db and UsableName(link) and type(info) == "table") then
         return nil
     end
-    if ns.Wishlist.Has(link) or ns.QuestItemProtects(link) then
+    if ns.Wishlist.Has(link) then
         return nil
+    end
+    -- The player named these items: the value limit does not hold the Greed back. A quest that needs one only stops
+    -- a Pass, as a Greed still goes after it.
+    local rune = RuneRule(link)
+    if rune == "greed" and info[7] == true then
+        return GREED, L("auto_why_runes"), true
+    end
+    if ns.QuestItemProtects(link) then
+        return nil
+    end
+    if rune == "pass" then
+        return PASS, L("auto_why_runes")
     end
     local classID, equipLoc, subClassID = ItemKind(link)
     if WantedRecipe(link, classID, subClassID) then
@@ -449,6 +474,7 @@ local function Active()
     local db = ns.db
     return db ~= nil and ((tonumber(db.autoGreedBelow) or 0) > 0 or db.autoJunk == true
         or db.autoUnusable == "greed" or db.autoUnusable == "pass"
+        or db.autoRunes == "greed" or db.autoRunes == "pass"
         or (MarkedJunkRule() ~= nil and type(_G.MonraBagSystemAPI) == "table"))
 end
 
