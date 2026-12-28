@@ -355,6 +355,12 @@ function Wow.new(opts)
     env.SOUNDKIT = setmetatable({}, { __index = function() return 0 end })
     env.PlaySound = function(id) client.sounds = (client.sounds or 0) + 1 end
     env.HideUIPanel = function(f) if f and f.Hide then f:Hide() end end
+    local refs = {}
+    env.SecureHandlerSetFrameRef = function(_, label, f) refs[label] = f end
+    env.SecureHandlerExecute = function(_, body)
+        local label = body:match('GetFrameRef%("(.-)"%):Hide%(%)')
+        if label and refs[label] then refs[label]:Hide() end
+    end
     env.BackdropTemplateMixin = {}
     env.CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a or 1,
         GetRGB = function(self) return self.r, self.g, self.b end } end

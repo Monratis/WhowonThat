@@ -521,6 +521,16 @@ local function ShowPlacementPreview()
     return b
 end
 
+-- HideUIPanel called from an addon leaves taint behind in the game's panel bookkeeping, and the game menu's Exit Game
+-- is then blocked and blamed on us. The game's own restricted code hides the window instead. The handler only holds a
+-- reference to it: made a child of the window it would turn that window protected. Out of a fight only.
+local hider
+local function hideSecurely(frame)
+    hider = hider or CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+    SecureHandlerSetFrameRef(hider, "theirs", frame)
+    SecureHandlerExecute(hider, [[self:GetFrameRef("theirs"):Hide()]])
+end
+
 -- Settings panel "Move pop-up button".
 local function MoveSummaryButton()
     if ns.summaryBtn and ns.summaryBtn.moverOwned then
@@ -531,8 +541,9 @@ local function MoveSummaryButton()
         return
     end
     local panel = _G.SettingsPanel
-    if panel and panel:IsShown() and HideUIPanel then
-        pcall(HideUIPanel, panel) -- the panel would cover the screen the button is placed on
+    -- (with the gamepad UI only the game's own close gives the D-pad back: the player closes the panel)
+    if panel and panel:IsShown() and not ns.GamepadStyle() and not (InCombatLockdown and InCombatLockdown()) then
+        hideSecurely(panel) -- the panel would cover the screen the button is placed on
     end
 end
 

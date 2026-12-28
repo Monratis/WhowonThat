@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.19.19
+
+- Fixed a cause of Exit Game being blocked until a reload after using "Move pop-up button" in the settings.
+
 ## 4.29.19.18
 
 - Window theme: new "Flat" choice, a dark panel with a thin edge and a plain cross, without needing another UI addon.

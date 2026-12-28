@@ -180,6 +180,7 @@ local function GamepadStyle()
     local ok, current = pcall(style.GetCurrentStyle)
     return ok and current ~= nil and current == types.Gamepad
 end
+ns.GamepadStyle = GamepadStyle
 
 -- ===== the roll buttons =====
 local prompt               -- the container of the rows, in the game's own roll popup spot

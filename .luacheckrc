@@ -41,6 +41,8 @@ globals = {
     "CreateFontFamily",
     "C_PartyInfo",
     "CreateFrame",
+    "SecureHandlerExecute",
+    "SecureHandlerSetFrameRef",
     "CreateSettingsButtonInitializer",
     "DEFAULT_CHAT_FRAME",
     "SELECTED_CHAT_FRAME",
