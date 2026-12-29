@@ -410,7 +410,7 @@ local function MakeRollRow(parent)
     row.painted = ns.Brush.On()
     row.wide = row.painted and not parent -- a settings picture keeps its own width
     if row.painted then
-        ns.Brush.Row(row, METER_H + 6)
+        ns.Brush.Row(row, METER_H + 4)
     end
     return row
 end
@@ -669,7 +669,7 @@ end
 -- the header's wash of the item's quality: flat, or under the painted look fading to the right
 local function PaintWash(rp, look, alpha)
     if rp.nameStroke then
-        Gradient(rp.qglow, "HORIZONTAL", look.r, look.g, look.b, math.min(1, alpha * 2), look.r, look.g, look.b, 0)
+        ns.Brush.Wash(rp.qglow, look.r, look.g, look.b, math.min(1, alpha * 1.7))
     else
         rp.qglow:SetColorTexture(look.r, look.g, look.b, alpha)
     end
@@ -889,7 +889,13 @@ local function BuildBoardPane(bp)
     bp.hint:SetJustifyH("CENTER")
     bp.hint:SetWidth(INNER - 8)
     if ns.Brush.On() then
-        bp.titleStroke = ns.Brush.Stroke(bp, "BACKGROUND", 4, nil, nil, nil, 0.5)
+        bp.titleStroke = ns.Brush.Stroke(bp, "BACKGROUND", 4)
+        bp.line:SetAlpha(0) -- the rule under the head is a stroke too
+        local rule = ns.Brush.Stroke(bp, "ARTWORK", 0, 0.82, 0.62, 0.28, 0.75)
+        rule:SetPoint("TOPLEFT", PAD, -(BOARD_HEAD - 6))
+        rule:SetSize(INNER, 4)
+        rule:Show()
+        bp.rule = rule
     end
     bp.fadeIn = MakePop(bp, 1, 0.2)
 end
@@ -1339,9 +1345,6 @@ function Rarity.Fate(row, fate)
             RollFX.ShowEdge(row.goldEdge, true, 0.6, 0.12, 0.1, 0.85)
         else
             RollFX.ShowEdge(row.goldEdge, false)
-            if not ns.Looks.Number(row.numBg) then
-                ns.Brush.Plate(row.numBg, 0, 0, 0, row.painted and 0.6 or 0.35, row.painted)
-            end
         end
     end
     for _, icon in ipairs({ row.cls, row.choice }) do
@@ -1355,6 +1358,8 @@ function Rarity.Fate(row, fate)
     elseif fate == "ash" then
         ns.Brush.Plate(row.numBg, 0.22, 0.03, 0.03, 0.95, row.painted)
         row.num:SetTextColor(1, 0.45, 0.4)
+    elseif not ns.Looks.Number(row.numBg) then -- every time: a new row has no fate to change from
+        ns.Brush.Plate(row.numBg, 0, 0, 0, row.painted and 0.6 or 0.35, row.painted)
     end
 end
 
@@ -1549,10 +1554,15 @@ local function PaintRollRow(row, p, d, leader, index)
     if row.painted then
         row.winLine:SetShown(isWinner and true or false)
         row.winLine:SetVertexColor(mr, mg, mb, 0.95)
+        if isWinner then -- the winning number is framed in gilt
+            row.numLine:SetVertexColor(1, 0.8, 0.36, 1)
+        else
+            row.numLine:SetVertexColor(0.43, 0.38, 0.27, 0.9)
+        end
     end
     if isWinner then
         if row.painted then -- lit from the left
-            Gradient(row.glow, "HORIZONTAL", mr, mg, mb, 0.5, mr, mg, mb, 0)
+            ns.Brush.Wash(row.glow, mr, mg, mb, 0.4)
         else
             row.glow:SetColorTexture(mr, mg, mb, 0.14)
         end
@@ -1964,7 +1974,7 @@ function RenderRoll()
         + (cut > 0 and 10 or 0))
     if rp.nameStroke then
         local look = d.look
-        rp.nameStroke:SetVertexColor(look.r, look.g, look.b, 0.6)
+        rp.nameStroke:SetVertexColor(0.04, 0.02, 0.07, 0.85) -- ink, so the name in its quality colour reads on the wash
         ns.Brush.Under(rp.nameStroke, rp.name, 24, 36)
         ns.Brush.Under(rp.statusStroke, won and rp.win or rp.status, STRIP_H + 8, 70)
     end
@@ -2110,6 +2120,7 @@ function RenderBoard()
     local half = false -- painted: players with nothing yet stand two to a line
     if bp.titleStroke then
         ns.Brush.Under(bp.titleStroke, bp.title, 26, 60)
+        bp.rule:SetWidth(INNER)
     end
     for i, e in ipairs(players) do
         local n = #e.items

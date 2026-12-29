@@ -7,6 +7,7 @@ ns.Brush = Brush
 
 local MEDIA = "Interface\\AddOns\\WhoWonThat\\media\\"
 local GOLD = { 0.93, 0.73, 0.35 }
+local BRONZE = { 0.5, 0.34, 0.12 } -- a stroke under words: dark enough that light lettering stands on it
 
 -- The player chose Canvas, or follows Monra Addons while those wear it. Changing the theme takes a reload.
 function Brush.On()
@@ -23,7 +24,7 @@ end
 
 -- The window's canvas reaches a little past the frame, so nothing written lies on its torn rim. It is three slices
 -- of one picture: the head, a short way down, and the body, so the head can stay solid over a see-through body.
-local PAST, HEAD, FADE = 2, 46, 30
+local PAST, HEAD, FADE = 4, 48, 30
 local SOLID, THROUGH = 0.95, 0.62
 
 local function Lay(f)
@@ -64,7 +65,7 @@ end
 -- a stroke of its own, hidden until it is laid somewhere
 function Brush.Stroke(parent, layer, sub, r, g, b, alpha)
     local t = Art(parent, "brush", layer, sub)
-    t:SetVertexColor(r or GOLD[1], g or GOLD[2], b or GOLD[3], alpha or 0.85)
+    t:SetVertexColor(r or BRONZE[1], g or BRONZE[2], b or BRONZE[3], alpha or 0.75)
     t:Hide()
     return t
 end
@@ -84,6 +85,59 @@ function Brush.Under(stroke, text, height, extra)
     stroke:SetSize(width + extra, height)
 end
 
+-- the colour run behind the item's name, painted rather than a smooth gradient
+function Brush.Wash(texture, r, g, b, alpha)
+    texture:SetTexture(MEDIA .. "wash.tga") -- every time: a pooled line may have worn ink or a stroke since
+    texture:SetVertexColor(r, g, b, alpha)
+end
+
+-- The summary window and the loot book: their flat panel gives way to the canvas. Call before anything of the
+-- window's own is drawn on it.
+function Brush.Dress(f)
+    if not Brush.On() then return end
+    for _, region in ipairs({ f:GetRegions() }) do
+        region:SetAlpha(0)
+    end
+    Brush.Window(f)
+    local calm = f:CreateTexture(nil, "BACKGROUND", nil, -6) -- long lists: the strokes step back behind the lines
+    calm:SetPoint("TOPLEFT", 7, -7)
+    calm:SetPoint("BOTTOMRIGHT", -7, 7)
+    calm:SetColorTexture(0.055, 0.062, 0.085, 0.72)
+end
+
+-- a fill that is a brush stroke under the painted look and a flat colour otherwise
+function Brush.Fill(texture, r, g, b, a)
+    if Brush.On() then
+        texture:SetTexture(MEDIA .. "brush.tga")
+        texture:SetVertexColor(r, g, b, a or 1)
+    else
+        texture:SetColorTexture(r, g, b, a or 1)
+    end
+end
+
+-- a measure's fill: a painted bar, level and full to its end, so it reads as a bar and not as a dab of paint
+function Brush.Bar(texture, r, g, b, a)
+    if Brush.On() then
+        texture:SetTexture(MEDIA .. "bar.tga")
+        texture:SetVertexColor(r, g, b, a or 1)
+    else
+        texture:SetColorTexture(r, g, b, a or 1)
+    end
+end
+
+-- the ground of a list row: a swipe of ink, torn at its ends; false when not painted
+function Brush.Ink(texture, alpha)
+    if not Brush.On() then return false end
+    texture:SetTexture(MEDIA .. "ink.tga")
+    texture:SetVertexColor(1, 1, 1, alpha)
+    return true
+end
+
+-- a heading's stroke in bronze, as under the roll window's words
+function Brush.Head(texture, alpha)
+    Brush.Fill(texture, BRONZE[1], BRONZE[2], BRONZE[3], alpha)
+end
+
 -- a box with round corners: a fill and its line
 local function Sliced(parent, file, layer, sub)
     local t = Art(parent, file, layer, sub)
@@ -94,14 +148,15 @@ end
 function Brush.Row(row, barHeight)
     row.ink = Art(row, "ink", "BACKGROUND", -6)
     row.ink:SetAllPoints()
-    row.ink:SetAlpha(0.9)
+    row.ink:SetAlpha(0.6)
     row.lit:Hide()
     row.track:SetColorTexture(1, 1, 1, 0)
-    row.fill:SetTexture(MEDIA .. "brush.tga")
+    row.glow:SetDrawLayer("BACKGROUND", -5) -- the winner's colour is painted on the ink, under the name and bar
+    row.fill:SetTexture(MEDIA .. "bar.tga")
     row.fill:SetHeight(barHeight)
-    for _, tick in ipairs(row.ticks) do
-        tick:SetColorTexture(1, 1, 1, 0.25)
-        tick:SetHeight(barHeight)
+    for _, tick in ipairs(row.ticks) do -- short marks under the stroke, not bars of their own
+        tick:SetColorTexture(1, 1, 1, 0.12)
+        tick:SetHeight(math.floor(barHeight / 2 + 0.5))
     end
     -- the number's own box
     row.numBg:SetTexture(MEDIA .. "round.tga")
@@ -120,12 +175,13 @@ end
 function Brush.BoardRow(row, barHeight)
     row.ink = Art(row, "ink", "BACKGROUND", -6)
     row.ink:SetAllPoints()
+    row.ink:SetAlpha(0.7)
     row.lit:Hide()
     row.track:SetColorTexture(1, 1, 1, 0)
-    row.share:SetTexture(MEDIA .. "brush.tga")
+    row.share:SetTexture(MEDIA .. "bar.tga")
     row.share:SetHeight(barHeight)
     row.valueBg:SetAlpha(0)
-    row.lead = Brush.Stroke(row, "BACKGROUND", 2, GOLD[1], GOLD[2], GOLD[3], 0.55)
+    row.lead = Brush.Stroke(row, "BACKGROUND", 2, BRONZE[1], BRONZE[2], BRONZE[3], 0.45)
     row.lead:SetPoint("LEFT", 18, 3)
     row.selfLine = Sliced(row, "roundline", "ARTWORK", 1)
     row.selfLine:SetAllPoints()

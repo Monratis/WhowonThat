@@ -428,7 +428,18 @@ local function PlaceBand(y, h, kind)
     band.edge:Hide()
     band.line:Hide()
     local ar, ag, ab = SummaryAccent()
-    if kind == "self" then
+    if ns.Brush.On() then
+        if kind == "head" then
+            ns.Brush.Head(band.bg, 0.6)
+        else
+            ns.Brush.Ink(band.bg, kind == "zebra" and 0.3 or 0.55)
+        end
+        if kind == "self" or kind == "bad" then
+            if kind == "bad" then ar, ag, ab = WARN_R, WARN_G, WARN_B end
+            ns.Brush.Wash(band.glow, ar, ag, ab, 0.55)
+            band.glow:Show()
+        end
+    elseif kind == "self" then
         band.bg:SetColorTexture(ar, ag, ab, 0.035)
         Gradient(band.glow, "HORIZONTAL", ar, ag, ab, 0.20, ar, ag, ab, 0)
         band.glow:Show()
@@ -525,7 +536,11 @@ end
 -- the dark plate that keeps a row's count readable
 local function MakePlate()
     local t = ns.summaryContent:CreateTexture(nil, "ARTWORK", nil, -1)
-    t:SetColorTexture(0, 0, 0, 0.35)
+    if ns.Brush.On() then
+        ns.Brush.Ink(t, 1)
+    else
+        t:SetColorTexture(0, 0, 0, 0.35)
+    end
     return t
 end
 

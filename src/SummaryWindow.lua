@@ -160,7 +160,11 @@ local function RenderBoard(run, mineOnly, width)
         meter:SetPoint("BOTTOMLEFT", ns.summaryContent, "TOPLEFT", 0, -(y + rowH))
         meter:SetWidth(width)
         local color = ns.ClassColor(e.p.class)
-        meter.fill:SetColorTexture(color and color.r or 0.6, color and color.g or 0.6, color and color.b or 0.6, 0.9)
+        ns.Brush.Bar(meter.fill, color and color.r or 0.6, color and color.g or 0.6, color and color.b or 0.6, 0.9)
+        if ns.Brush.On() then
+            meter:SetHeight(5)
+            meter.track:SetAlpha(0)
+        end
         meter.fill:SetWidth(math.max(1, width * #e.drops / most))
         meter.fill:SetShown(#e.drops > 0)
         if #e.drops == 0 then
@@ -340,7 +344,14 @@ local function MakeButton(parent, text, width, styled)
     fs:SetPoint("CENTER")
     b:SetFontString(fs)
     b:SetText(text)
-    if not (ns.Theme and ns.Theme.SkinButton(b)) then
+    if ns.Brush.On() then
+        local bg = b:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        ns.Brush.Head(bg, 0.75)
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        ns.Brush.Fill(hl, 1, 0.85, 0.5, 0.3)
+    elseif not (ns.Theme and ns.Theme.SkinButton(b)) then
         local bg = b:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints()
         local edges = AddEdges(b, "BORDER", 1, 1, 1, 0.55)
@@ -445,6 +456,12 @@ local function MakeListPanel(fr)
     local panel = CreateFrame("Frame", nil, fr)
     panel:SetPoint("TOPLEFT", SUMMARY_PAD, -SUMMARY_TOP)
     panel:SetPoint("BOTTOMRIGHT", -SUMMARY_PAD, SUMMARY_FOOT)
+    if ns.Brush.On() then -- the rows lie on the canvas itself, in no sunken box
+        local scroll = CreateFrame("ScrollFrame", nil, panel)
+        scroll:SetPoint("TOPLEFT", 4, -4)
+        scroll:SetPoint("BOTTOMRIGHT", -4, 4)
+        return scroll
+    end
     local fill = panel:CreateTexture(nil, "BACKGROUND")
     fill:SetAllPoints()
     fill:SetColorTexture(0, 0, 0, fr.styled and 0.42 or 0.22)
@@ -532,6 +549,7 @@ local function DressWindow(fr)
     else
         DecorateFlat(fr)
     end
+    ns.Brush.Dress(fr)
     local wash = fr:CreateTexture(nil, "BACKGROUND", nil, 2)
     wash:SetPoint("TOPLEFT", 3, -3)
     wash:SetPoint("TOPRIGHT", -3, -3)
@@ -542,6 +560,12 @@ local function DressWindow(fr)
     rule:SetHeight(1)
     local function Paint()
         local r, g, b = Accent()
+        if ns.Brush.On() then
+            ns.Brush.Wash(wash, 0.66, 0.44, 0.13, 0.2)
+            ns.Brush.Head(rule, 0.9)
+            rule:SetHeight(4)
+            return
+        end
         Gradient(wash, "VERTICAL", r, g, b, 0.04, r, g, b, 0.22)
         Gradient(rule, "HORIZONTAL", r, g, b, 0.8, r, g, b, 0.1)
     end
@@ -562,6 +586,12 @@ local function DressWindow(fr)
         fs:SetJustifyH("LEFT")
         fs:SetWordWrap(false)
         return fs
+    end
+    if ns.Brush.On() then -- the dungeon's name stands on a stroke, as on the loot board
+        local stroke = fr:CreateTexture(nil, "ARTWORK", nil, -2)
+        stroke:SetPoint("TOPLEFT", 40, -5)
+        stroke:SetSize(230, 28)
+        ns.Brush.Head(stroke, 0.7)
     end
     fr.title = Line("GameFontNormalLarge", -11, -34)
     fr.title:SetTextColor(GOLD_R, GOLD_G, GOLD_B)

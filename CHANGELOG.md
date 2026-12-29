@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 4.29.19.21
 
 - Window themes other than Canvas and Flat now look different from one another: each has its own frame, its own colours on the rows, the numbers and the status strip, and a cross in its colour.
 - The close button is the addon's own cross everywhere, not the game's default one.
-- Restart the game after this update: it adds a new file.
+- Canvas, repainted: a canvas with visible brush strokes and a worn gilt rim, roll bars that reach exactly their roll, strokes torn at both ends, a painted run of the item's colour and a gilt box round the winning number. The loot summary and the loot book are painted too.
+- Restart the game after this update: it adds new files.
 
 ## 4.29.19.20
 

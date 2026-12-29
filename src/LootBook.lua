@@ -125,7 +125,15 @@ local function Band(y, h, r, g, b, a)
     t:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
     t:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -y)
     t:SetHeight(h)
-    t:SetColorTexture(r, g, b, a)
+    if not ns.Brush.On() then
+        t:SetColorTexture(r, g, b, a)
+    elseif r + g + b == 0 then -- a section's heading
+        ns.Brush.Head(t, 0.28)
+    elseif a < 0.05 then -- every other line
+        ns.Brush.Ink(t, 0.5)
+    else -- a line in someone's colour
+        ns.Brush.Wash(t, r, g, b, math.min(1, a * 3.5))
+    end
 end
 
 local function Zebra(y, h, i)
@@ -1158,7 +1166,9 @@ do
         h.shade = content:CreateTexture(nil, "BACKGROUND") -- a dark plate with a glow of the accent behind the model
         h.shade:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
         h.shade:SetSize(INNER_WIDTH, BOSS_HEAD)
-        h.shade:SetColorTexture(0, 0, 0, 0.42)
+        if not ns.Brush.Ink(h.shade, 0.9) then
+            h.shade:SetColorTexture(0, 0, 0, 0.42)
+        end
         h.glow = content:CreateTexture(nil, "BORDER")
         h.glow:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
         h.glow:SetSize(INNER_WIDTH * 0.6, BOSS_HEAD)
@@ -1345,7 +1355,8 @@ do
         head.shade:Show()
         Gradient(head.glow, "HORIZONTAL", r * 0.22, g * 0.22, b * 0.22, 1, 0, 0, 0, 0) -- (dark accent, not a faint one)
         head.glow:Show()
-        head.line:SetColorTexture(r, g, b, 0.9)
+        ns.Brush.Fill(head.line, r, g, b, 0.9)
+        if ns.Brush.On() then head.line:SetHeight(5) end
         head.line:Show()
         local display, text = BookArt.BossInfo(e.name, e.key, name, npc, look)
         local modelOn = false
@@ -1607,7 +1618,9 @@ do
         local t = CreateFrame("Frame", nil, content)
         t.bg = t:CreateTexture(nil, "BACKGROUND")
         t.bg:SetAllPoints()
-        t.bg:SetColorTexture(0, 0, 0, 0.35)
+        if not ns.Brush.Ink(t.bg, 0.95) then
+            t.bg:SetColorTexture(0, 0, 0, 0.35)
+        end
         t.top = t:CreateTexture(nil, "ARTWORK")
         t.top:SetPoint("TOPLEFT", 0, 0)
         t.top:SetPoint("TOPRIGHT", 0, 0)
@@ -1662,7 +1675,8 @@ do
             local tile = Take("statTile", MakeStatTile)
             tile:SetPoint("TOPLEFT", content, "TOPLEFT", (i - 1) * (w + gap), 0)
             tile:SetSize(w, TILE_H)
-            tile.top:SetColorTexture(r, g, b, 0.9)
+            ns.Brush.Fill(tile.top, r, g, b, 0.9)
+            if ns.Brush.On() then tile.top:SetHeight(5) end
             tile.num:SetText(t[1])
             tile.num:SetTextColor(i >= 3 and GOLD_R or 1, i >= 3 and GOLD_G or 1, i >= 3 and GOLD_B or 1)
             tile.cap:SetText(ns.L(t[2]))
@@ -1724,11 +1738,11 @@ do
                 bar2:SetSize(math.max(3, BAR_W * row.n / most), ITEM_ROW - 12)
                 local cc = not row.me and row.class and ns.ClassColor(row.class)
                 if row.me then
-                    bar2:SetColorTexture(r, g, b, 0.8)
+                    ns.Brush.Bar(bar2, r, g, b, 0.85)
                 elseif cc then
-                    bar2:SetColorTexture(cc.r, cc.g, cc.b, 0.55)
+                    ns.Brush.Bar(bar2, cc.r, cc.g, cc.b, 0.8)
                 else
-                    bar2:SetColorTexture(r, g, b, 0.3)
+                    ns.Brush.Bar(bar2, r, g, b, 0.45)
                 end
                 Label(tostring(row.n), BAR_X + BAR_W + 6, y + 5, 46, "RIGHT"):SetTextColor(1, 1, 1)
                 y = y + ITEM_ROW
@@ -2034,6 +2048,7 @@ local function CreateBook()
     if not (hub or fr.styled) then
         chrome.DecorateFlat(fr, themed)
     end
+    ns.Brush.Dress(fr)
     MakeHeader(fr)
 
     -- the front page: a filter bar (search box, filter buttons) over the dungeon cards

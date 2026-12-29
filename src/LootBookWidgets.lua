@@ -99,8 +99,12 @@ end
 local function SetTab(tab, active)
     local r, g, b = Accent()
     tab.line:SetColorTexture(r, g, b, 1)
-    tab.line:SetShown(active)
-    Gradient(tab.fill, "VERTICAL", r, g, b, 0.34, r, g, b, 0.04)
+    tab.line:SetShown(active and not ns.Brush.On())
+    if ns.Brush.On() then
+        ns.Brush.Head(tab.fill, 0.95)
+    else
+        Gradient(tab.fill, "VERTICAL", r, g, b, 0.34, r, g, b, 0.04)
+    end
     tab.fill:SetShown(active)
     if active then
         tab.label:SetTextColor(1, 1, 1)
@@ -113,7 +117,11 @@ end
 -- A filter button of the front page, one of a joined group: the chosen one is filled with the accent color.
 local function SetChip(chip, active)
     local r, g, b = Accent()
-    chip.fill:SetColorTexture(r, g, b, 0.24)
+    if ns.Brush.On() then
+        ns.Brush.Head(chip.fill, 0.95)
+    else
+        chip.fill:SetColorTexture(r, g, b, 0.24)
+    end
     chip.fill:SetShown(active)
     if active then
         chip.label:SetTextColor(1, 1, 1)
@@ -275,7 +283,16 @@ local function MakeHeader(fr, title)
     rule:SetPoint("TOPLEFT", fr, "TOPLEFT", 1, -HEADER)
     rule:SetPoint("TOPRIGHT", fr, "TOPRIGHT", -1, -HEADER)
     rule:SetHeight(1)
-    rule:SetColorTexture(LINE[1], LINE[2], LINE[3], 0.85)
+    ns.Brush.Fill(rule, LINE[1], LINE[2], LINE[3], 0.85)
+    if ns.Brush.On() then
+        rule:SetHeight(4)
+        if not title then -- the book's own name stands on a stroke (the setup guide is not painted)
+            local stroke = fr:CreateTexture(nil, "ARTWORK", nil, -2)
+            stroke:SetPoint("LEFT", fr, "TOPLEFT", SUMMARY_PAD + 34, -(HEADER / 2))
+            stroke:SetSize(200, 32)
+            ns.Brush.Head(stroke, 0.7)
+        end
+    end
 
     fr.emblem = fr:CreateTexture(nil, "ARTWORK")
     fr.emblem:SetSize(36, 36)
@@ -302,8 +319,10 @@ local function MakeChipGroup(parent)
     group:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
     local bg = group:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    bg:SetColorTexture(0, 0, 0, 0.45)
-    AddEdges(group, "BORDER", 1, 1, 1, 0.12)
+    if not ns.Brush.Ink(bg, 0.85) then
+        bg:SetColorTexture(0, 0, 0, 0.45)
+        AddEdges(group, "BORDER", 1, 1, 1, 0.12)
+    end
     return group
 end
 
