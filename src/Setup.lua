@@ -803,6 +803,7 @@ local function MakeDots(f)
         d:SetPoint("CENTER", f, "TOP", first + (i - 1) * spacing, DOTS_Y)
         d:SetScript("OnClick", function() f:Go(i) end)
         Explain(d, L(s[2]))
+        d.padSkip = true -- LB / RB turn the steps
         f.dots[i] = d
     end
     ns.Theme.OnRestyle(function()
@@ -900,6 +901,7 @@ local function Build()
     f.back:SetPoint("BOTTOMLEFT", PAD - 4, 18)
     f.back:SetScript("OnClick", function() f:Go(step - 1) end)
     f.next = chrome.MakeButton(f, L("setup_next"), 110)
+    f.next.padStart = true -- A walks on through the guide, changing nothing
     f.next:SetPoint("BOTTOMRIGHT", -(PAD - 4), 18)
     f.next:SetScript("OnClick", function()
         if step < #STEPS then

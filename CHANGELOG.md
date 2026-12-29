@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.19.20
+
+- Controller: the setup guide starts on Next and the step dots are skipped.
+
 ## 4.29.19.19
 
 - Fixed a cause of Exit Game being blocked until a reload after using "Move pop-up button" in the settings.
