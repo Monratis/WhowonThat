@@ -309,7 +309,7 @@ return {
         local e = entry(me, "Monra UI")
         t.ok(e ~= nil, "MBS row")
         t.eq(me.ns.Integrations.Status(e), "active")
-        t.eq(e.url, "https://www.curseforge.com/wow/addons/monra-bag-system")
+        t.eq(e.url, "https://www.curseforge.com/wow/addons/monra-ui-replacement")
         t.eq(me.ns.L(e.feature), "Junk auto roll, bag and bank counts, shared accent")
         local I = me.ns.Integrations
         t.eq(I.LinkLabel(entry(me, "Monra - Quest Buddy").url), "CurseForge", "Monra - Quest Buddy's link")

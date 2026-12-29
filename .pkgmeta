@@ -30,7 +30,7 @@ required-dependencies:
   - monralib
 
 optional-dependencies:
-  - monra-bag-system
+  - monra-ui-replacement
   - qtp
   - pawn
   - auctionator

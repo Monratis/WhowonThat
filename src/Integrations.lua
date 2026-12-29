@@ -57,7 +57,7 @@ local GROUPS = {
         { name = "Monra - Quest Buddy", folder = "QuestTrackerPro", feature = "int_feat_quests", active = Global("QuestTrackerProAPI"),
             url = CURSE .. "qtp" },
         { name = "Monra UI", folder = "MonraUIBags", feature = "int_feat_mbs", active = Global("MonraBagSystemAPI"),
-            icon = "Interface\\Icons\\INV_Misc_Bag_08", url = CURSE .. "monra-bag-system" },
+            icon = "Interface\\Icons\\INV_Misc_Bag_08", url = CURSE .. "monra-ui-replacement" },
     } },
 }
 
