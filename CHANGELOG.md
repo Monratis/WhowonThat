@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.29.19.22
+
+- Works with the "Gamepad support" switch of Monra Libraries: off, the game's own roll window stays on a controller.
+
 ## 4.29.19.21
 
 - Window themes other than Canvas and Flat now look different from one another: each has its own frame, its own colours on the rows, the numbers and the status strip, and a cross in its colour.

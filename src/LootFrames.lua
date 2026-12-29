@@ -170,7 +170,7 @@ end
 local function GamepadStyle()
     local mg = _G.MonraGamepad
     if type(mg) == "table" and type(mg.IsGamepadStyle) == "function" then
-        local ok, isPad = pcall(mg.IsGamepadStyle)
+        local ok, isPad = pcall(mg.IsPadInterface or mg.IsGamepadStyle)
         if ok then return isPad == true end
     end
     local style, types = _G.C_InputInterfaceStyle, _G.Enum and _G.Enum.InputDeviceInterfaceType
@@ -212,7 +212,10 @@ ns.RollButtonsWanted = RollButtonsWanted
 local function ButtonsOn()
     if GamepadStyle() then
         -- the game has a roll window of its own there, which the closed route does not reach: ours once it is away
-        return ns.PadRolls.Hold(RollButtonsWanted())
+        -- (controller handling switched off: the game's own roll window stays)
+        local mg = _G.MonraGamepad
+        local off = mg and mg.IsOff and mg.IsOff()
+        return ns.PadRolls.Hold(not off and RollButtonsWanted())
     end
     ns.PadRolls.Hold(false)
     return suppressed
