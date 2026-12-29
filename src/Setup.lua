@@ -872,13 +872,7 @@ local function Build()
         chrome.DecorateFlat(f, themed)
     end
     ns.BookHeader(f, L("setup_title"))
-    local close
-    if f.styled then
-        local ok, x = pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton")
-        close = ok and x or nil
-    else
-        close = ns.Theme.CloseButton(f)
-    end
+    local close = ns.Theme.CloseButton(f)
     if close then
         close:SetPoint("RIGHT", f, "TOPRIGHT", -(PAD - 2), -(HEADER / 2))
         close:SetScript("OnClick", function() f:Hide() end)

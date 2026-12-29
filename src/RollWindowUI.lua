@@ -1339,7 +1339,9 @@ function Rarity.Fate(row, fate)
             RollFX.ShowEdge(row.goldEdge, true, 0.6, 0.12, 0.1, 0.85)
         else
             RollFX.ShowEdge(row.goldEdge, false)
-            ns.Brush.Plate(row.numBg, 0, 0, 0, row.painted and 0.6 or 0.35, row.painted)
+            if not ns.Looks.Number(row.numBg) then
+                ns.Brush.Plate(row.numBg, 0, 0, 0, row.painted and 0.6 or 0.35, row.painted)
+            end
         end
     end
     for _, icon in ipairs({ row.cls, row.choice }) do
@@ -1399,7 +1401,7 @@ local function PaintRollRow(row, p, d, leader, index)
     local dimmed = d.suspenseOn and d.look and d.look.tier.dim and not (p.suspense and not p.shown)
     row.restAlpha = passed and 0.72 or (dimmed and 0.7) or 1 -- dimmed rows stay readable: 0.6 left grey text under 3:1
     row:SetAlpha(row.restAlpha)
-    if not inSuspense then
+    if not inSuspense and not ns.Looks.Row(row, p.isSelf, index, ar, ag, ab) then
         if p.isSelf then
             row.bg:SetColorTexture(ar, ag, ab, 0.07)
         else
@@ -1869,6 +1871,9 @@ function RenderRoll()
         rp.dice:Hide()
     end
     local ar, ag, ab = Theme.Accent()
+    if not rp.nameStroke then
+        ns.Looks.Strip(rp, rp.strip)
+    end
     rp.timer:SetColorTexture(ar, ag, ab, 0.9)
     rp.timerBg:SetShown(not d.done)
     rp.timer:SetShown(not d.done)
@@ -2119,6 +2124,9 @@ function RenderBoard()
         else
             row.bg:SetColorTexture(1, 1, 1, row.painted and 0 or (i % 2 == 0 and 0.045 or 0.02))
             row.edge:Hide()
+        end
+        if ns.Looks.Row(row, e.isSelf, i, ar, ag, ab) then
+            ns.Looks.Number(row.valueBg)
         end
         SetClassIcon(row.cls, e.class)
         local icon = n > 0 and 18 or 13

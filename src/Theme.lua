@@ -100,6 +100,7 @@ local function Colour(frame)
     local edge = look and look.border or FLAT_EDGE
     parts[1]:SetColorTexture(bg[1], bg[2], bg[3], FLAT_BG[4])
     for _, t in ipairs(parts[2]) do t:SetColorTexture(edge[1], edge[2], edge[3], 1) end
+    ns.Looks.Frame(frame, parts[1], parts[2])
 end
 if MonraTheme then
     MonraTheme.OnChanged(function()
@@ -499,7 +500,8 @@ local function Panel(frame)
     return "blizzard"
 end
 
--- The close (X) button in the UI's style; the Blizzard one, or a plain "x" when the template is missing.
+-- The close (X) button: our own plain cross, never the game's default button. Under EllesmereUI, ElvUI and TukUI it
+-- is the game's template, which their skins turn into their own.
 -- With a controller a pop-up or a HUD card does not take the pad by itself: the player hands it over (the "Use
 -- Monra panels and pop-ups" key binding of Monra - Libraries, or /mlib pad), and B hands it back.
 function ns.PadBeside(frame, onCancel)
@@ -517,26 +519,29 @@ function ns.PadBeside(frame, onCancel)
 end
 
 -- a button that is only a grey cross, white under the mouse
-local function PlainCross(parent)
+local function PlainCross(parent, color)
     local b = CreateFrame("Button", nil, parent)
     local x = b:CreateFontString(nil, "OVERLAY")
     SetFont(x, 18, true)
     x:SetPoint("CENTER")
     x:SetText("\195\151") -- the multiplication sign
-    x:SetTextColor(0.8, 0.8, 0.8)
+    local r, g, bl = 0.8, 0.8, 0.8
+    if color then r, g, bl = color[1], color[2], color[3] end
+    x:SetTextColor(r, g, bl)
     b:SetScript("OnEnter", function() x:SetTextColor(1, 1, 1) end)
-    b:SetScript("OnLeave", function() x:SetTextColor(0.8, 0.8, 0.8) end)
+    b:SetScript("OnLeave", function() x:SetTextColor(r, g, bl) end)
     return b
 end
 
 local function CloseButton(parent)
     local kind = Kind()
     local ok, b = false, nil
-    if kind ~= "flat" and not ns.Brush.On() then
+    local skin = ns.Looks.Skin()
+    if (kind == "eui" or kind == "elvui" or kind == "tukui") and not ns.Brush.On() then
         ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelCloseButton")
     end
     if not ok or not b then
-        b = PlainCross(parent)
+        b = PlainCross(parent, skin and skin.accent)
     end
     b:SetSize(20, 20)
     if kind == "eui" and type(euiSkin.CloseButton) == "function" then

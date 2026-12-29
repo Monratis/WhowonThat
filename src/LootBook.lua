@@ -2136,13 +2136,7 @@ local function CreateBook()
     for _, tab in ipairs({ fr.tabBosses, fr.tabRuns, fr.tabStats, fr.tabQuests }) do
         tab.padSkip = true -- LB / RB
     end
-    local x
-    if fr.styled then
-        local ok, b = pcall(CreateFrame, "Button", nil, fr, "UIPanelCloseButton")
-        x = ok and b or nil
-    else
-        x = BW.HubClose(fr) or (ns.Theme and ns.Theme.CloseButton(fr))
-    end
+    local x = BW.HubClose(fr) or (ns.Theme and ns.Theme.CloseButton(fr))
     if x then
         x:SetPoint("RIGHT", fr, "TOPRIGHT", -(SUMMARY_PAD - 2), -(HEADER / 2))
         x:SetScript("OnClick", Close)

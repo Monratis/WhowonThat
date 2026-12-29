@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Window themes other than Canvas and Flat now look different from one another: each has its own frame, its own colours on the rows, the numbers and the status strip, and a cross in its colour.
+- The close button is the addon's own cross everywhere, not the game's default one.
+- Restart the game after this update: it adds a new file.
+
 ## 4.29.19.20
 
 - Controller: the setup guide starts on Next and the step dots are skipped.

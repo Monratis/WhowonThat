@@ -52,6 +52,7 @@ src/SummaryWidgets.lua
 src/SummaryWindow.lua
 src/SummaryButton.lua
 src/Theme.lua
+src/Looks.lua
 src/Brush.lua
 src/RollFX.lua
 src/RollWindowUI.lua
