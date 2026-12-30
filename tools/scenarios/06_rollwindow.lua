@@ -27,6 +27,20 @@ local function shown(c)
 end
 
 return {
+    { "closed on a roll still running: the next roll brings the window back", function(w, t)
+        local me = group(w)
+        me.startRoll(1, item(25, "Worn Shortsword"), 60)
+        w:advance(1)
+        t.ok(shown(me), "open for the first roll")
+        window(me):GetScript("OnMouseUp")(window(me), "RightButton")
+        w:advance(1)
+        t.ok(not shown(me), "closed")
+        me.startRoll(2, item(26, "Rusty Hatchet"), 60)
+        w:advance(1)
+        t.ok(shown(me), "back for the new roll")
+        t.eq(#me.errors, 0)
+    end },
+
     { "by default a result goes to the roll window, not to the chat", function(w, t)
         local me = group(w)
         w:encounter(100, "Hogger")

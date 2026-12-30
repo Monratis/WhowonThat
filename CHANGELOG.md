@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.29.19.24
+
+- The results window comes back with the next roll after you closed it on one still running.
+- Controller: the tooltip of the picked item is smaller, and stands on the side that leaves the results window visible.
+- Controller: rolls can be picked in a fight. In a group, Select stays with the roll window while you fight: Select,
+  D-pad to the item, A / X / B twice to choose. Select again, one roll, a few stray presses or ten seconds without
+  the D-pad (thirty in all) give the buttons back.
+
 ## 4.29.19.23
 
 - Controller: the item picked in the roll window shows its tooltip.

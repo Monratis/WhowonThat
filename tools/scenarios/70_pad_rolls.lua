@@ -12,6 +12,15 @@ local function client(w, binds, clicked)
         env.ClearOverrideBindings = function() for k in pairs(binds) do binds[k] = nil end end
         env.SetOverrideBindingClick = function(_, _, key, name) binds[key] = name end
         env.RollOnLoot = function(id, rollType) clicked[#clicked + 1] = id .. ":" .. rollType end
+        env.RegisterStateDriver = function() end
+        local create = env.CreateFrame
+        env.CreateFrame = function(...)
+            local f = create(...)
+            local attrs = {}
+            f.SetAttribute = function(_, k, v) attrs[k] = v end
+            f.GetAttribute = function(_, k) return attrs[k] end
+            return f
+        end
         return c
     end
     local me = w:addClient({ name = "Monra", class = "MAGE" })
@@ -53,13 +62,13 @@ return {
     { "the picked item's tooltip shows and follows the pick", function(w, t)
         local binds, clicked = {}, {}
         local me = client(w, binds, clicked)
-        local tip = me.env.GameTooltip
         w:advance(1)
         me.startRoll(1, World.item(25, "Worn Shortsword"), 60)
         me.startRoll(2, World.item(26, "Rusty Hatchet"), 60)
         w:advance(1)
-        t.ok(not tip:IsShown(), "nothing before Select")
+        t.ok(not me.env.WhoWonThatPadTip, "nothing before Select")
         press(me, binds, "PADBACK")
+        local tip = me.env.WhoWonThatPadTip
         t.ok(tip:IsShown(), "shown with the pick")
         local first = tip:GetOwner()
         press(me, binds, "PADDUP")
@@ -106,6 +115,65 @@ return {
         w:advance(1)
         me.fire("PLAYER_REGEN_DISABLED") -- the game sends it just before the lockdown
         t.ok(not binds.PADBACK, "given back for the fight")
+        t.eq(#me.errors, 0)
+    end },
+    { "in a fight, in a group: the secure button takes and gives back the keys, the roll is made beside it", function(w, t)
+        local binds, clicked = {}, {}
+        local me = client(w, binds, clicked)
+        w:advance(1)
+        me.env.IsInGroup = function() return true end
+        me.startRoll(1, World.item(25, "Worn Shortsword"), 60)
+        w:advance(1)
+        me.fire("PLAYER_REGEN_DISABLED")
+        me.combat = true
+        local secure = me.env[binds.PADBACK]
+        t.eq(binds.PADBACK, "WhoWonThatPadSecure")
+        local clock
+        local handle = setmetatable({
+            SetBindingClick = function(_, _, key, name) binds[key] = name end,
+            ClearBindings = function() for k in pairs(binds) do binds[k] = nil end end,
+            GetName = function() return "WhoWonThatPadSecure" end,
+            GetAttribute = function(_, k) return secure:GetAttribute(k) end,
+            SetAttribute = function(_, k, v)
+                if k == "state-wwtclock" then clock = v else secure:SetAttribute(k, v) end
+            end,
+        }, {})
+        local function run(attr, ...)
+            local body = secure:GetAttribute(attr):gsub("newstate", "button")
+            local chunk = assert((loadstring or load)("local self, button = ...\n" .. body, attr)) -- (5.1 and 5.4)
+            chunk(handle, ...)
+        end
+        local function hit(key)
+            run("_onclick", key)
+            secure:GetScript("OnClick")(secure, key)
+        end
+        hit("PADBACK")
+        t.ok(binds.PAD1 and binds.PADDUP, "picked in the fight")
+        hit("PAD1")
+        t.count(clicked, 0, "one press rolls nothing")
+        w:advance(0.5)
+        hit("PAD1")
+        t.eq(clicked[1], "1:1", "A twice needs")
+        t.ok(not binds.PAD1 and binds.PADBACK, "the face buttons go back, Select stays")
+        hit("PADBACK")
+        for _ = 1, 50 do run("_onstate-wwtclock", "idle") end
+        t.ok(not binds.PAD1, "left alone, the keys go back")
+        hit("PADBACK")
+        for _, key in ipairs({ "PAD1", "PAD3", "PAD1" }) do hit(key) end
+        t.ok(binds.PAD1, "a changed mind keeps the pick")
+        hit("PAD3")
+        t.ok(not binds.PAD1, "spells pressed by habit end it")
+        hit("PADBACK")
+        for _ = 1, 3 do
+            for _ = 1, 40 do run("_onstate-wwtclock", "idle") end
+            hit("PADLSTICKUP")
+        end
+        t.ok(binds.PAD1, "walking and picking goes on")
+        for _ = 1, 30 do run("_onstate-wwtclock", "idle") end
+        t.ok(not binds.PAD1, "but thirty seconds in all end it")
+        t.count(clicked, 1, "nothing else was rolled")
+        me.combat = false
+        me.fire("PLAYER_REGEN_ENABLED")
         t.eq(#me.errors, 0)
     end },
 }

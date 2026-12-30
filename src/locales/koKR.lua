@@ -235,6 +235,7 @@ ns.locales.koKR = {
     pad_again = "%s 한 번 더: %s",
     pad_choose = "주사위 선택",
     pad_back = "게임으로 돌아가기",
+    pad_none = "선택할 주사위가 없습니다",
     rb_mover_label = "주사위 버튼 (입찰 / 차비)",
     toast_mover_label = "획득 알림",
     rw_pos_reset = "주사위 창의 위치와 크기를 초기화했습니다.",

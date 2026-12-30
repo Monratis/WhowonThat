@@ -245,14 +245,13 @@ end
 
 local Layout, Remove, Chosen, DemoAutoTick, Add
 
-local function FillSlotTip(self)
-    local shown = self.rollID and GameTooltip.SetLootRollItem
-        and pcall(GameTooltip.SetLootRollItem, GameTooltip, self.rollID)
+local function FillSlotTip(self, tip)
+    local shown = self.rollID and tip.SetLootRollItem and pcall(tip.SetLootRollItem, tip, self.rollID)
     if not shown and self.link then
-        pcall(GameTooltip.SetHyperlink, GameTooltip, self.link)
+        pcall(tip.SetHyperlink, tip, self.link)
     end
-    ns.AddQuestTooltip(GameTooltip, self.link)
-    GameTooltip:Show()
+    ns.AddQuestTooltip(tip, self.link)
+    tip:Show()
 end
 
 local function SlotEnter(self)
@@ -260,26 +259,55 @@ local function SlotEnter(self)
         return
     end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    FillSlotTip(self)
+    FillSlotTip(self, GameTooltip)
 end
 
--- The same tooltip for a row picked with a controller: beside the row, so it covers neither its buttons nor the
--- rows above. Left of it where there is room, else right.
-local TIP_ROOM = 340
+-- The tooltip of the row picked with a controller: a small one of our own (the game's stays free, with no comparison
+-- windows beside it), on the side of the row where it does not cover the results window.
+local TIP_ROOM, TIP_SCALE = 260, 0.75
+local padTip
+
+local function Across(frame, side)
+    local x = frame[side](frame)
+    return x and x * frame:GetEffectiveScale()
+end
+
+local function TipOnLeft(row)
+    local left = row.GetLeft and Across(row, "GetLeft")
+    if not left then
+        return true
+    end
+    local window = _G.WhoWonThatRollWindow
+    local mine = window and window:IsShown() and window.GetRight and Across(window, "GetLeft")
+    local beside = mine and mine < left -- the results window stands left of the rows
+    local scale = UIParent:GetEffectiveScale()
+    local right, screen = Across(row, "GetRight"), UIParent:GetWidth()
+    local roomRight = right and screen and screen * scale - right >= TIP_ROOM * scale
+    if beside and roomRight then
+        return false
+    end
+    return left >= TIP_ROOM * scale
+end
+
 function ns.RowTooltip(row)
     local slot = row.slot
-    if not GameTooltip or not (slot.rollID or slot.link) then
+    if not (slot.rollID or slot.link) then
         return
     end
-    GameTooltip:SetOwner(slot, "ANCHOR_NONE")
-    GameTooltip:ClearAllPoints()
-    local left = row.GetLeft and row:GetLeft()
-    if left and left < TIP_ROOM then
-        GameTooltip:SetPoint("BOTTOMLEFT", row, "BOTTOMRIGHT", 8, 0)
-    else
-        GameTooltip:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", -8, 0)
+    if not padTip then
+        padTip = CreateFrame("GameTooltip", "WhoWonThatPadTip", UIParent, "GameTooltipTemplate")
+        padTip:SetScale(TIP_SCALE)
+        padTip:SetClampedToScreen(true)
     end
-    FillSlotTip(slot)
+    padTip:SetOwner(slot, "ANCHOR_NONE")
+    padTip:ClearAllPoints()
+    if TipOnLeft(row) then
+        padTip:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", -8, 0)
+    else
+        padTip:SetPoint("BOTTOMLEFT", row, "BOTTOMRIGHT", 8, 0)
+    end
+    FillSlotTip(slot, padTip)
+    return padTip
 end
 
 -- The auto roll countdown on a button (nil hides it). A letter under it is dimmed so the number stays readable.

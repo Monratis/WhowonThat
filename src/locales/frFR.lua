@@ -235,6 +235,7 @@ ns.locales.frFR = {
     pad_again = "%s encore : %s",
     pad_choose = "Choisir un jet",
     pad_back = "Retour au jeu",
+    pad_none = "Aucun jet à choisir",
     rb_mover_label = "Boutons de jet (Besoin / Cupidité)",
     toast_mover_label = "Message de gain (Vous avez gagné)",
     rw_pos_reset = "Position et taille de la fenêtre des jets réinitialisées.",

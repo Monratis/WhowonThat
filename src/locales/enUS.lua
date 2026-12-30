@@ -240,6 +240,7 @@ ns.locales.enUS = {
     pad_again = "%s again: %s",
     pad_choose = "Choose a roll",
     pad_back = "Back to the game",
+    pad_none = "No roll to pick",
     rb_mover_label = "Roll buttons (Need / Greed)",
     toast_mover_label = "Win message (You won)",
     rw_pos_reset = "Roll window position and size reset.",

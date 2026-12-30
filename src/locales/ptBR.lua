@@ -235,6 +235,7 @@ ns.locales.ptBR = {
     pad_again = "%s de novo: %s",
     pad_choose = "Escolher rolagem",
     pad_back = "Voltar ao jogo",
+    pad_none = "Nenhuma rolagem para escolher",
     rb_mover_label = "Botões de rolagem (Necessidade / Ganância)",
     toast_mover_label = "Aviso de vitória (Você ganhou)",
     rw_pos_reset = "Posição e tamanho da janela de rolagens redefinidos.",

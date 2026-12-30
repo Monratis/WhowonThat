@@ -1,8 +1,8 @@
 -- Who Won That: the roll buttons with a controller (WoW Forever's Gamepad style). Our rows stay, the game's own
 -- controller roll window is kept out of sight and Controller Forever's stands down.
 -- While a roll is up, Select picks the rows: D-pad up / down the item, A Need, X Greed, B Pass,
--- Select again gives the buttons back. Until then A / B / X stay yours. Bindings cannot change in a fight, so
--- a fight gives them back and a roll is picked after it.
+-- Select again gives the buttons back. Until then A / B / X stay yours. An addon cannot bind keys in a fight, the
+-- game's restricted code can: in a group, Select stays ours through a fight and picks the same way (see SECURE).
 -- No roll by accident: a choice is pressed twice (the second not at once), one roll gives the buttons back, and so do
 -- a pick left alone, a game menu or question, and a row that changed under the pick.
 local _, ns = ...
@@ -98,6 +98,104 @@ local function Button(key, action)
 end
 
 local Sync
+
+-- SECURE: one hidden button every key of a fight's pick clicks. Its restricted snippet takes and gives back the
+-- bindings (Select; a second press of a choice; a few choices with none pressed twice; ten seconds without the D-pad,
+-- thirty in all, counted in the state driver's looks, as restricted code has no clock); what the press means is done
+-- beside it, by the hook below. It cannot tell whether there is a roll to pick, so it never holds on for long.
+local SECURE_NAME = "WhoWonThatPadSecure"
+local secure, claimed
+local RELEASE = [[
+    self:ClearBindings()
+    self:SetBindingClick(true, "PADBACK", self:GetName(), "PADBACK")
+    self:SetAttribute("picking", nil)
+    self:SetAttribute("armed", nil)
+]]
+local PRESS = [[
+    local picking = self:GetAttribute("picking")
+    if button == "PADBACK" and not picking then
+        self:SetAttribute("picking", true)
+        self:SetAttribute("armed", nil)
+        self:SetAttribute("idle", 0)
+        self:SetAttribute("total", 0)
+        self:SetAttribute("tries", 0)
+        local name = self:GetName()
+        self:SetBindingClick(true, "PAD1", name, "PAD1")
+        self:SetBindingClick(true, "PAD2", name, "PAD2")
+        self:SetBindingClick(true, "PAD3", name, "PAD3")
+        self:SetBindingClick(true, "PADDUP", name, "PADDUP")
+        self:SetBindingClick(true, "PADDDOWN", name, "PADDDOWN")
+        self:SetBindingClick(true, "PADLSTICKUP", name, "PADLSTICKUP")
+        self:SetBindingClick(true, "PADLSTICKDOWN", name, "PADLSTICKDOWN")
+        self:SetAttribute("state-wwtclock", "tick")
+        return
+    end
+    if not picking then return end
+    if button == "PAD1" or button == "PAD2" or button == "PAD3" then
+        if self:GetAttribute("armed") ~= button then
+            -- a choice that only changes is no sign of a pick: spells pressed by habit end it
+            local tries = (self:GetAttribute("tries") or 0) + 1
+            self:SetAttribute("tries", tries)
+            self:SetAttribute("armed", button)
+            self:SetAttribute("age", 0)
+            if tries < 4 then return end
+        end
+    elseif button ~= "PADBACK" then
+        self:SetAttribute("idle", 0)
+        self:SetAttribute("armed", nil)
+        return
+    end
+]] .. RELEASE
+local TICK = [[
+    if newstate ~= "idle" or not self:GetAttribute("picking") then return end
+    local idle = (self:GetAttribute("idle") or 0) + 1
+    local total = (self:GetAttribute("total") or 0) + 1
+    local age = (self:GetAttribute("age") or 0) + 1
+    self:SetAttribute("idle", idle)
+    self:SetAttribute("total", total)
+    self:SetAttribute("age", age)
+    if age == 20 then self:SetAttribute("armed", nil) end
+    -- (the left stick is also how one walks: the D-pad's ten seconds alone would never run out)
+    if idle < 50 and total < 150 then
+        self:SetAttribute("state-wwtclock", "tick")
+        return
+    end
+]] .. RELEASE
+
+local function Pick()
+    local e = Open()[index]
+    pickedId = e and e.id
+    return e
+end
+
+local function Pressed(_, key)
+    if not claimed then return end
+    if key == "PADBACK" then
+        if secure:GetAttribute("picking") then
+            focused, armed, lastInput = true, nil, GetTime()
+            if not Pick() and UIErrorsFrame then UIErrorsFrame:AddMessage(L("pad_none"), 1, 0.82, 0) end
+        else
+            Drop()
+        end
+    elseif ROLLS[key] then
+        Roll(ROLLS[key])
+        if not secure:GetAttribute("picking") then Drop() end
+    else
+        Move((key == "PADDUP" or key == "PADLSTICKUP") and 1 or -1)
+    end
+    Sync()
+end
+
+local function Prepare()
+    if secure or InCombatLockdown() or not (RegisterStateDriver and SetOverrideBindingClick) then return end
+    secure = CreateFrame("Button", SECURE_NAME, UIParent, "SecureHandlerClickTemplate,SecureHandlerStateTemplate")
+    secure:Hide()
+    secure:RegisterForClicks("AnyUp")
+    secure:SetAttribute("_onclick", PRESS)
+    secure:SetAttribute("_onstate-wwtclock", TICK)
+    RegisterStateDriver(secure, "wwtclock", "idle")
+    secure:HookScript("OnClick", Pressed)
+end
 
 local function Bind(mode)
     if mode == bound or InCombatLockdown() then return end
@@ -211,18 +309,16 @@ local function Tab(prompt)
     tab:SetShown(bound ~= nil)
 end
 
--- What the picked item is: its tooltip while the pick lasts. Never takes the tooltip back from something else
--- that is showing one, and only ever hides its own.
-local tipSlot, tipId
+-- What the picked item is: its tooltip while the pick lasts.
+local tip, tipSlot, tipId
 local function Tip(e)
     local slot = e and e.row.slot
-    local mine = tipSlot and GameTooltip and GameTooltip:GetOwner() == tipSlot
     if not slot then
-        if mine then GameTooltip:Hide() end
+        if tip then tip:Hide() end
         tipSlot, tipId = nil, nil
-    elseif slot ~= tipSlot or e.id ~= tipId or not GameTooltip:IsShown() then
+    elseif slot ~= tipSlot or e.id ~= tipId or not (tip and tip:IsShown()) then
         tipSlot, tipId = slot, e.id
-        ns.RowTooltip(e.row)
+        tip = ns.RowTooltip(e.row)
     end
 end
 
@@ -238,7 +334,17 @@ end
 function Sync()
     local list = ns.RollButtonsActive() and Open() or {}
     index = math.max(1, math.min(index, #list))
-    if focused then
+    local fight = claimed and InCombatLockdown()
+    if fight then
+        -- the keys are the secure button's to give and take: a changed row is picked anew, with nothing pressed yet
+        if not secure:GetAttribute("picking") then
+            Drop()
+        else
+            local e = list[index]
+            focused = true
+            if not e or e.id ~= pickedId then armed, pickedId = nil, e and e.id end
+        end
+    elseif focused then
         -- left alone, or the rows changed under the pick: the buttons go back rather than land on another item
         local e = list[index]
         if not e or e.id ~= pickedId or GetTime() - lastInput > IDLE then Drop() end
@@ -255,7 +361,11 @@ function Sync()
         Drop()
         list = {}
     end
-    Bind(#list > 0 and (focused and "focus" or "offer") or nil)
+    if not fight then
+        Bind(#list > 0 and (focused and "focus" or "offer") or nil)
+    else
+        bound = #list > 0 and "fight" or nil -- (the tab shows while there is something to pick)
+    end
     Show(list[index])
 end
 PadRolls.Sync = Sync
@@ -274,15 +384,31 @@ end
 owner = CreateFrame("Frame")
 owner:RegisterEvent("PLAYER_LOGIN")
 owner:RegisterEvent("PLAYER_REGEN_DISABLED")
+owner:RegisterEvent("PLAYER_REGEN_ENABLED")
 owner:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         ClaimFromControllerForever()
-    else
-        -- the last moment before the lockdown
-        Drop()
-        Bind(nil)
-        Show(nil)
+        Prepare()
+        return
     end
+    Drop()
+    if event == "PLAYER_REGEN_DISABLED" then
+        -- the last moment before the lockdown; alone there are no rolls, so Select stays the game's
+        Bind(nil)
+        if secure and ns.db and ns.RollButtonsActive() and IsInGroup() then
+            secure:SetAttribute("picking", nil)
+            SetOverrideBindingClick(secure, true, "PADBACK", SECURE_NAME, "PADBACK")
+            claimed = true
+        end
+    else
+        if claimed then
+            claimed, bound = false, nil
+            ClearOverrideBindings(secure)
+            secure:SetAttribute("picking", nil)
+        end
+        Prepare()
+    end
+    Show(nil)
 end)
 
 local elapsed = 0

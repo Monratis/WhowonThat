@@ -235,6 +235,7 @@ ns.locales.deDE = {
     pad_again = "%s nochmal: %s",
     pad_choose = "Wurf wählen",
     pad_back = "Zurück zum Spiel",
+    pad_none = "Kein Wurf zur Auswahl",
     rb_mover_label = "Würfelknöpfe (Bedarf / Gier)",
     toast_mover_label = "Gewinnmeldung (Du hast gewonnen)",
     rw_pos_reset = "Position und Größe des Würfelfensters zurückgesetzt.",

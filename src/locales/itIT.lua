@@ -235,6 +235,7 @@ ns.locales.itIT = {
     pad_again = "%s di nuovo: %s",
     pad_choose = "Scegli il tiro",
     pad_back = "Torna al gioco",
+    pad_none = "Nessun tiro da scegliere",
     rb_mover_label = "Pulsanti dei tiri (Necessità / Avidità)",
     toast_mover_label = "Messaggio di vincita (Hai vinto)",
     rw_pos_reset = "Posizione e dimensioni della finestra dei tiri ripristinate.",

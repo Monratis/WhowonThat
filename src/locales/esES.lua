@@ -235,6 +235,7 @@ ns.locales.esES = {
     pad_again = "%s otra vez: %s",
     pad_choose = "Elegir tirada",
     pad_back = "Volver al juego",
+    pad_none = "No hay ninguna tirada que elegir",
     rb_mover_label = "Botones de tirada (Necesidad / Codicia)",
     toast_mover_label = "Aviso de premio (Has ganado)",
     rw_pos_reset = "Posición y tamaño de la ventana de tiradas restablecidos.",

@@ -1561,7 +1561,9 @@ function Early.OpenFromRoll(rollID, link)
         end
     end
     MarkAway(d)
-    if current then
+    if current and current.dismissed then
+        Follow.Pick(d) -- the window was closed on the last one: a new roll brings it back
+    elseif current then
         RenderRoll() -- the "+N" counter
     else
         Advance()

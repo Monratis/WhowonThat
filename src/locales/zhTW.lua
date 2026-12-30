@@ -235,6 +235,7 @@ ns.locales.zhTW = {
     pad_again = "再按 %s：%s",
     pad_choose = "選擇擲骰",
     pad_back = "返回遊戲",
+    pad_none = "沒有可選擇的擲骰",
     rb_mover_label = "擲骰按鈕（需求 / 貪婪）",
     toast_mover_label = "贏得物品提示",
     rw_pos_reset = "擲骰視窗的位置和大小已重置。",
