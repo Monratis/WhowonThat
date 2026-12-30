@@ -245,11 +245,7 @@ end
 
 local Layout, Remove, Chosen, DemoAutoTick, Add
 
-local function SlotEnter(self)
-    if not GameTooltip or not (self.rollID or self.link) then
-        return
-    end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+local function FillSlotTip(self)
     local shown = self.rollID and GameTooltip.SetLootRollItem
         and pcall(GameTooltip.SetLootRollItem, GameTooltip, self.rollID)
     if not shown and self.link then
@@ -257,6 +253,33 @@ local function SlotEnter(self)
     end
     ns.AddQuestTooltip(GameTooltip, self.link)
     GameTooltip:Show()
+end
+
+local function SlotEnter(self)
+    if not GameTooltip or not (self.rollID or self.link) then
+        return
+    end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    FillSlotTip(self)
+end
+
+-- The same tooltip for a row picked with a controller: beside the row, so it covers neither its buttons nor the
+-- rows above. Left of it where there is room, else right.
+local TIP_ROOM = 340
+function ns.RowTooltip(row)
+    local slot = row.slot
+    if not GameTooltip or not (slot.rollID or slot.link) then
+        return
+    end
+    GameTooltip:SetOwner(slot, "ANCHOR_NONE")
+    GameTooltip:ClearAllPoints()
+    local left = row.GetLeft and row:GetLeft()
+    if left and left < TIP_ROOM then
+        GameTooltip:SetPoint("BOTTOMLEFT", row, "BOTTOMRIGHT", 8, 0)
+    else
+        GameTooltip:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", -8, 0)
+    end
+    FillSlotTip(slot)
 end
 
 -- The auto roll countdown on a button (nil hides it). A letter under it is dimmed so the number stays readable.

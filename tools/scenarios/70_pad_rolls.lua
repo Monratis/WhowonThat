@@ -50,6 +50,24 @@ return {
         t.ok(not binds.PAD1, "a pick left alone gives them back")
         t.eq(#me.errors, 0)
     end },
+    { "the picked item's tooltip shows and follows the pick", function(w, t)
+        local binds, clicked = {}, {}
+        local me = client(w, binds, clicked)
+        local tip = me.env.GameTooltip
+        w:advance(1)
+        me.startRoll(1, World.item(25, "Worn Shortsword"), 60)
+        me.startRoll(2, World.item(26, "Rusty Hatchet"), 60)
+        w:advance(1)
+        t.ok(not tip:IsShown(), "nothing before Select")
+        press(me, binds, "PADBACK")
+        t.ok(tip:IsShown(), "shown with the pick")
+        local first = tip:GetOwner()
+        press(me, binds, "PADDUP")
+        t.ok(tip:IsShown() and tip:GetOwner() ~= first, "follows the D-pad")
+        press(me, binds, "PADBACK")
+        t.ok(not tip:IsShown(), "gone with the pick")
+        t.eq(#me.errors, 0)
+    end },
     { "D-pad up moves to the roll above", function(w, t)
         local binds, clicked = {}, {}
         local me = client(w, binds, clicked)

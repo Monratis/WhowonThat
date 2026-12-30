@@ -211,12 +211,28 @@ local function Tab(prompt)
     tab:SetShown(bound ~= nil)
 end
 
+-- What the picked item is: its tooltip while the pick lasts. Never takes the tooltip back from something else
+-- that is showing one, and only ever hides its own.
+local tipSlot, tipId
+local function Tip(e)
+    local slot = e and e.row.slot
+    local mine = tipSlot and GameTooltip and GameTooltip:GetOwner() == tipSlot
+    if not slot then
+        if mine then GameTooltip:Hide() end
+        tipSlot, tipId = nil, nil
+    elseif slot ~= tipSlot or e.id ~= tipId or not GameTooltip:IsShown() then
+        tipSlot, tipId = slot, e.id
+        ns.RowTooltip(e.row)
+    end
+end
+
 local function Show(e)
     local prompt = _G.WhoWonThatRollButtons
     if not prompt then return end
     Tab(prompt)
     Mark(focused and e or nil)
     Frame("row", focused and e and e.row or nil, 1, 0.82, 0)
+    Tip(focused and e or nil)
 end
 
 function Sync()

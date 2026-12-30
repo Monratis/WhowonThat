@@ -217,6 +217,7 @@ local function MakeSearchBox(parent, styled, onSearch, key, hintKey)
     if not ok or not box then
         box = MakeFlatSearchBox(parent, hintKey)
     end
+    box.monraField = true -- the pad keyboard may fill it
     box:SetSize(250, FILTER_HEIGHT - 2)
     box:SetPoint("LEFT", parent, "LEFT", 6, 0) -- the game's search box draws its left cap outside itself
     box:SetAutoFocus(false)

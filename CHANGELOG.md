@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.29.19.23
+
+- Controller: the item picked in the roll window shows its tooltip.
+- Controller: the on-screen keyboard fills the loot book search.
+
 ## 4.29.19.22
 
 - Works with the "Gamepad support" switch of Monra Libraries: off, the game's own roll window stays on a controller.

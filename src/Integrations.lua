@@ -113,7 +113,7 @@ local function ShowLink(name, url)
     Popup.Dialogs["WWT_LINK"] = Popup.Dialogs["WWT_LINK"] or {
         text = "%s\n\n" .. L("int_copy"),
         button1 = _G.CLOSE or _G.OKAY or "Close",
-        hasEditBox = 1, editBoxWidth = 340, timeout = 0, whileDead = 1, hideOnEscape = 1,
+        hasEditBox = 1, copy = true, editBoxWidth = 340, timeout = 0, whileDead = 1, hideOnEscape = 1,
         OnShow = function(self)
             local box = EditBoxOf(self)
             if box then

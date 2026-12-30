@@ -342,7 +342,8 @@ function Wow.new(opts)
             f.AddLine = function(self, t) self._lines[#self._lines + 1] = t end
             f.AddDoubleLine = function(self, a, b) self._lines[#self._lines + 1] = tostring(a) .. " " .. tostring(b) end
             f.ClearLines = function(self) self._lines = {} end
-            f.SetOwner = function() end
+            f.SetOwner = function(self, owner) self._owner = owner end
+            f.GetOwner = function(self) return self._owner end
             f._shown = false
         end
         if kind == "Button" or kind == "CheckButton" then
